@@ -17,6 +17,8 @@ import { ZERO_MODS, type Mods } from "../data/upgrades";
 import { STARTER_WEAPONS, WEAPONS } from "../data/weapons";
 import { CHAPTERS, LOSE_KEEP, REPLAY_3STAR, stageById, STAGES } from "../data/stages";
 import type { RunResult, StageResult } from "./result";
+import { BAG_SIZE, ENHANCE, GEAR_DROPS, GEAR_SLOTS, MERGE_LEVEL, SALVAGE, type GearSlot } from "../data/gear";
+import { gearMods, makeItem, mergeItems, newGear, rollRarity, slotDef, validItem, type GearItem, type GearState } from "./gear";
 import type { Loadout } from "./state";
 export { runResult, stageResult, type RunResult, type StageResult } from "./result";
 
@@ -62,6 +64,8 @@ export interface Profile {
   officers: string[];
   crew: string[];
   captain: { xp: number; level: number };
+  /** Trang bị tàu: túi đồ, món đang lắp mỗi ô, cấp cường hóa ô. */
+  gear: GearState;
   /** Hải trình: số sao cao nhất mỗi màn (đã thắng ≥ 1), rương chương đã mở ("1:0" = chương 1, mốc đầu). */
   campaign: { stars: Record<string, number>; chests: string[]; last: string };
   best: number;
@@ -91,6 +95,7 @@ export function newProfile(): Profile {
     crew: [],
     captain: { xp: 0, level: 1 },
     campaign: { stars: {}, chests: [], last: "" },
+    gear: newGear(),
     best: 0,
     runs: 0,
     sound: true,
@@ -136,6 +141,16 @@ export function parseProfile(json: string | null): Profile {
     p.campaign = { stars: {}, chests: [], last: typeof cp.last === "string" ? cp.last : "" };
     for (const [id, n] of Object.entries(cp.stars ?? {})) if (stageById(id)) p.campaign.stars[id] = Math.max(0, Math.min(3, num(n, 0)));
     if (Array.isArray(cp.chests)) p.campaign.chests = cp.chests.filter((c) => typeof c === "string");
+    const gr = (o.gear ?? {}) as Partial<GearState>;
+    p.gear = newGear();
+    if (Array.isArray(gr.items)) p.gear.items = gr.items.filter(validItem).slice(0, BAG_SIZE + 6);
+    for (const S of GEAR_SLOTS) {
+      const u = gr.equipped?.[S.id];
+      if (u && p.gear.items.some((x) => x.uid === u && x.slot === S.id)) p.gear.equipped[S.id] = u;
+      p.gear.slotLv[S.id] = Math.max(0, Math.floor(num(gr.slotLv?.[S.id], 0)));
+    }
+    p.gear.seed = num(gr.seed, p.gear.seed) >>> 0;
+    p.gear.nextId = Math.max(num(gr.nextId, 1), ...p.gear.items.map((x) => Number(x.uid) + 1 || 1));
     p.best = num(o.best, 0);
     p.runs = num(o.runs, 0);
     p.sound = o.sound !== false;
@@ -265,6 +280,49 @@ export function buildingBlock(p: Profile, id: BuildingId): string | null {
   return null;
 }
 
+// ---------------- trang bị ----------------
+
+/** Ô trang bị đã mở theo cấp thuyền trưởng. */
+export function slotOpen(p: Profile, slot: GearSlot): boolean {
+  return p.captain.level >= slotDef(slot).unlock;
+}
+
+/** Cấp cường hóa tối đa của ô (theo cấp thuyền trưởng). */
+export function enhanceMax(p: Profile): number {
+  return ENHANCE.perCaptain * p.captain.level;
+}
+
+export function enhanceBlock(p: Profile, slot: GearSlot): string | null {
+  if (!slotOpen(p, slot)) return `Mở ở cấp thuyền trưởng ${slotDef(slot).unlock}`;
+  const lv = p.gear.slotLv[slot] ?? 0;
+  if (lv >= enhanceMax(p)) return "Cần lên cấp thuyền trưởng";
+  if (!canAfford(p, ENHANCE.cost(lv))) return "Chưa đủ tài nguyên";
+  return null;
+}
+
+/** Thêm một món vào túi; túi đầy thì món tự phân rã thành vàng, thép. */
+function addItem(p: Profile, it: GearItem, report?: RunReport): void {
+  if (p.gear.items.length >= BAG_SIZE) {
+    give(p, SALVAGE[it.rarity] ?? {});
+    if (report) report.salvaged++;
+    return;
+  }
+  p.gear.items.push(it);
+  report?.gear.push(it);
+}
+
+/** Một món rơi ở ô ngẫu nhiên trong các ô đã mở. */
+function dropItem(p: Profile, rarity: number): GearItem {
+  const open = GEAR_SLOTS.filter((s) => slotOpen(p, s.id));
+  const S = open[Math.floor(gearPick(p, open.length))]!;
+  return makeItem(p.gear, S.id, rarity);
+}
+
+function gearPick(p: Profile, n: number): number {
+  p.gear.seed = (Math.imul(p.gear.seed, 1664525) + 1013904223) >>> 0;
+  return (p.gear.seed / 4294967296) * n;
+}
+
 // ---------------- lệnh ----------------
 
 export type Command =
@@ -280,7 +338,12 @@ export type Command =
   | { t: "setSound"; on: boolean }
   | { t: "finishRun"; result: RunResult }
   | { t: "finishStage"; result: StageResult }
-  | { t: "claimChest"; chapter: number; index: number };
+  | { t: "claimChest"; chapter: number; index: number }
+  | { t: "equipGear"; uid: string }
+  | { t: "unequipGear"; slot: GearSlot }
+  | { t: "enhanceSlot"; slot: GearSlot }
+  | { t: "mergeGear"; uids: string[] }
+  | { t: "salvageGear"; uids: string[] };
 
 // ---------------- hải trình ----------------
 
@@ -313,6 +376,9 @@ export interface RunReport {
   blueprints: string[];
   duplicateShards: number;
   best: boolean;
+  /** Trang bị rơi (và số món tự phân rã vì túi đầy). */
+  gear: GearItem[];
+  salvaged: number;
   /** Màn chơi: thưởng màn, thưởng lần đầu, sao (cũ → mới), thua giữ lại phần nào. */
   stage?: { id: string; won: boolean; reward: Cost; first: Cost; starsBefore: number; stars: number; kept: number };
 }
@@ -414,6 +480,7 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       if (chapterStars(p, cmd.chapter) < tier.stars) return fail(`Cần ${tier.stars} sao`);
       p.campaign.chests.push(key);
       give(p, tier.reward);
+      if (tier.gear !== undefined) addItem(p, dropItem(p, tier.gear));
       return { ok: true, profile: p };
     }
     case "finishStage": {
@@ -424,7 +491,10 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       const before = p.campaign.stars[R.stage] ?? 0;
       // thua: giữ một nửa số đã cất về bến (đồ bỏ túi, bản vẽ giữ hết)
       const keep = R.won ? 1 : LOSE_KEEP;
-      const loot: RunResult = { ...R, gold: Math.floor(R.gold * keep), wood: Math.floor(R.wood * keep), iron: Math.floor(R.iron * keep) };
+      // thắng màn: thêm kinh nghiệm thuyền trưởng theo thứ tự màn (lần đầu gấp đôi)
+      const X = CAPTAIN.stageXp;
+      const xp = R.won ? (X.base + X.perStage * def.n) * (before === 0 ? X.firstMult : 1) : 0;
+      const loot: RunResult = { ...R, runXp: R.runXp + xp, gold: Math.floor(R.gold * keep), wood: Math.floor(R.wood * keep), iron: Math.floor(R.iron * keep) };
       const r = collect(p, loot);
       const reward: Cost = {}, first: Cost = {};
       if (R.won) {
@@ -436,6 +506,12 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
           give(p, first);
         }
         p.campaign.stars[R.stage] = Math.max(before, Math.max(1, Math.min(3, R.stars)));
+        // trang bị rơi: mỗi lần thắng 1 món, thêm 1 món nếu 3 sao; lần đầu có món ≥ Lục (boss ≥ Lam)
+        const n = GEAR_DROPS.perWin + (R.stars >= 3 ? GEAR_DROPS.bonusPerStar3 : 0);
+        for (let k = 0; k < n; k++) {
+          const min = k === 0 && before === 0 ? (def.kind === "boss" ? GEAR_DROPS.bossFirstMin : GEAR_DROPS.firstMin) : 0;
+          addItem(p, dropItem(p, rollRarity(p.gear, GEAR_DROPS.odds, min)), r);
+        }
       }
       p.campaign.last = R.stage;
       r.stage = { id: R.stage, won: R.won, reward, first, starsBefore: before, stars: p.campaign.stars[R.stage] ?? 0, kept: keep };
@@ -444,6 +520,40 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
     case "finishRun": {
       return { ok: true, profile: p, report: collect(p, cmd.result) };
     }
+    case "equipGear": {
+      const it = p.gear.items.find((x) => x.uid === cmd.uid);
+      if (!it) return fail("Không có món này");
+      if (!slotOpen(p, it.slot)) return fail(`Ô mở ở cấp thuyền trưởng ${slotDef(it.slot).unlock}`);
+      p.gear.equipped[it.slot] = it.uid;
+      return { ok: true, profile: p };
+    }
+    case "unequipGear": {
+      if (!p.gear.equipped[cmd.slot]) return fail("Ô trống");
+      delete p.gear.equipped[cmd.slot];
+      return { ok: true, profile: p };
+    }
+    case "enhanceSlot": {
+      const why = enhanceBlock(p, cmd.slot);
+      if (why) return fail(why);
+      pay(p, ENHANCE.cost(p.gear.slotLv[cmd.slot] ?? 0));
+      p.gear.slotLv[cmd.slot] = (p.gear.slotLv[cmd.slot] ?? 0) + 1;
+      return { ok: true, profile: p };
+    }
+    case "mergeGear": {
+      if (p.captain.level < MERGE_LEVEL) return fail(`Ghép đồ mở ở cấp thuyền trưởng ${MERGE_LEVEL}`);
+      const r = mergeItems(p.gear, cmd.uids);
+      if (typeof r === "string") return fail(r);
+      return { ok: true, profile: p };
+    }
+    case "salvageGear": {
+      const eq = new Set(Object.values(p.gear.equipped));
+      const list = p.gear.items.filter((x) => cmd.uids.includes(x.uid) && !eq.has(x.uid));
+      if (!list.length) return fail("Không có món nào để phân rã");
+      for (const it of list) give(p, SALVAGE[it.rarity] ?? {});
+      const gone = new Set(list.map((x) => x.uid));
+      p.gear.items = p.gear.items.filter((x) => !gone.has(x.uid));
+      return { ok: true, profile: p };
+    }
   }
 }
 
@@ -451,7 +561,7 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
 function collect(p: Profile, R: RunResult): RunReport {
   const r: RunReport = {
     gold: R.gold, wood: R.wood, iron: R.iron, pearls: R.pearls, shards: R.shards,
-    captainXp: 0, captainLevels: 0, blueprints: [], duplicateShards: 0, best: false,
+    captainXp: 0, captainLevels: 0, blueprints: [], duplicateShards: 0, best: false, gear: [], salvaged: 0,
   };
   give(p, { gold: r.gold, wood: r.wood, iron: r.iron, pearls: r.pearls, shards: r.shards });
   for (const w of R.blueprints) {
@@ -495,6 +605,7 @@ export function defaultLoadout(shipId = "sloop"): Loadout {
     shipId,
     ship,
     level: 1,
+    elements: {},
     weapons: { ...ship.loadout },
     weaponLevel: 1,
     mods,
@@ -518,11 +629,14 @@ export function loadoutFromProfile(p: Profile): Loadout {
     const o = OFFICERS.find((x) => x.id === id2);
     if (o) for (const [k, v] of Object.entries(o.stats) as [keyof Mods, number][]) mods[k] += v;
   }
+  const G = gearMods(p.gear, (s) => slotOpen(p, s));
+  for (const [k, v] of Object.entries(G.mods) as [keyof Mods, number][]) mods[k] += v;
   const harbor = p.buildings.harbor ?? 0;
   return {
     shipId: id,
     ship,
     level,
+    elements: G.elements,
     weapons: equipOf(p, id),
     weaponLevel: (p.buildings.forge ?? 1) >= 2 ? 2 : 1,
     mods,

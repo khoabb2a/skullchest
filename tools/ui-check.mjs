@@ -307,6 +307,7 @@ async function run(name, width, height, touch) {
   await wait(3600);
   check(await ev(() => window.__rdl.mode === "end" && !document.getElementById("stageEndO").hidden), "bảng kết quả màn");
   check(await ev(() => (window.__rdl.profile.campaign.stars["1-1"] ?? 0) >= 1), "lưu sao màn 1-1");
+  check(await ev(() => window.__rdl.profile.gear.items.length >= 1), "thắng màn rơi trang bị");
   await shot("stage-win");
   await page.click("#seNextB");
   await wait(500);
@@ -321,6 +322,43 @@ async function run(name, width, height, touch) {
   await page.click("#seHomeB");
   await wait(500);
   check(await ev(() => window.__rdl.mode === "hub"), "về đảo sau màn");
+
+  // ---- trang bị: lắp món vừa rơi, cường hóa ô ----
+  await page.click('#hubTabs button[data-tab="gear"]');
+  await wait(250);
+  check((await page.locator("#hubBody .gslot").count()) === 6, "6 ô trang bị");
+  await page.locator("#hubBody .gtile").first().click();
+  await wait(200);
+  const eqBtn = page.locator('#hubBody button[data-act="equipGear"]');
+  if (await eqBtn.count()) await eqBtn.first().click();
+  await wait(200);
+  check(await ev(() => Object.keys(window.__rdl.profile.gear.equipped).length >= 1), "lắp một món trang bị");
+  const before = await ev(() => JSON.stringify(window.__rdl.profile.gear.slotLv));
+  const enh = page.locator('#hubBody button[data-act="enhance"]:not([disabled])');
+  if (await enh.count()) await enh.first().click();
+  await wait(200);
+  check(await ev((b) => JSON.stringify(window.__rdl.profile.gear.slotLv) !== b, before), "cường hóa một ô");
+  await shot("hub-gear");
+
+  // ---- nhật ký đầu vào: lái thật vài giây, rút lui, chạy lại khớp ----
+  await ev(() => window.__rdl.stage("1-2"));
+  await wait(500);
+  if (!touch) {
+    await page.keyboard.down("w");
+    await wait(900);
+    await page.keyboard.down("a");
+    await wait(500);
+    await page.keyboard.up("a");
+    await page.keyboard.up("w");
+  } else await wait(1200);
+  await ev(() => document.getElementById("pauseB").click());
+  await wait(200);
+  await page.click("#quitB");
+  await wait(500);
+  const rp = await ev(() => window.__rdl.verifyReplay());
+  check(!!rp && rp.ok, `chạy lại nhật ký đầu vào khớp (${rp ? `${rp.steps} bước, ${rp.frames} khung` : "không có"})`);
+  await page.click("#seHomeB");
+  await wait(400);
 
   console.log(`  lỗi console: ${errors.length}`);
   for (const e of errors.slice(0, 8)) console.log("    " + e);

@@ -6,7 +6,10 @@ import type { CardOffer, GameState } from "../core/state";
 import { BLUEPRINT_COST, BUILDINGS, CAPTAIN, OFFICERS, SHIP_GROWTH, SHIP_LEVELS, SHIP_MAX_LEVEL, type BuildingId, type Cost } from "../data/progression";
 import { PLAYER_SHIPS, SHIPS, SKILL_INFO } from "../data/ships";
 import { CHAPTERS, KIND_INFO, NEXT_CHAPTERS, STAGES, type StageDef, type Star3 } from "../data/stages";
-import { chapterStars, currentStage, stageUnlocked } from "../core/profile";
+import { chapterStars, currentStage, enhanceBlock, enhanceMax, loadoutFromProfile, slotOpen, stageUnlocked } from "../core/profile";
+import { ENHANCE, GEAR_PASSIVES, GEAR_SLOTS, MERGE_LEVEL, RARITIES, SALVAGE, STAT_NAME, type GearSlot } from "../data/gear";
+import { mainValue, mergeGroups, slotDef, subValue, type GearItem } from "../core/gear";
+import { combatPower } from "../core/power";
 import type { HardpointDef, Rarity } from "../data/types";
 import { WEAPONS } from "../data/weapons";
 import { icon, portrait } from "./icons";
@@ -141,7 +144,31 @@ export function showStarter(onHover: (id: string) => void, onPick: (id: string) 
 
 // ---------------- Hang ổ ----------------
 
-export type HubTab = "ships" | "forge" | "tavern" | "build";
+export type HubTab = "ships" | "gear" | "forge" | "tavern" | "build";
+
+/** Lực chiến hiện tại của tàu đang dùng (tàu, cấp, trang bị, sĩ quan, vũ khí). */
+export function powerOf(p: Profile): number {
+  return combatPower(loadoutFromProfile(p));
+}
+
+const pct = (v: number, stat: string): string => (stat === "armor" ? `+${Math.round(v)}` : stat === "regen" ? `+${(v * 100).toFixed(2).replace(".", ",")}%` : `+${(v * 100).toFixed(1).replace(".", ",").replace(",0", "")}%`);
+
+export function itemName(it: GearItem): string {
+  return `${slotDef(it.slot).name} ${RARITIES[it.rarity]!.name}`;
+}
+
+/** Các dòng chỉ số của một món (ở cấp cường hóa ô đang có). */
+export function itemLines(it: GearItem, slotLv: number): string {
+  const S = slotDef(it.slot);
+  const lines = [`<b>${pct(mainValue(it, slotLv), S.main)} ${STAT_NAME[S.main]}</b>`, ...it.subs.map((st) => `${pct(subValue(it, st), st)} ${STAT_NAME[st]}`)];
+  const P = GEAR_PASSIVES.find((x) => x.id === it.passive);
+  if (P) lines.push(`<span class="gold">${esc(P.name)}: ${esc(P.desc)}</span>`);
+  return lines.join("<br>");
+}
+
+function itemTile(it: GearItem, sel: boolean, worn: boolean): string {
+  return `<button class="gtile${sel ? " sel" : ""}" data-act="pickGear" data-id="${it.uid}" style="--rc:${RARITIES[it.rarity]!.color}" title="${esc(itemName(it))}">${ic(slotDef(it.slot).icon)}${worn ? `<span class="worn">${ic("check")}</span>` : ""}</button>`;
+}
 
 const SHIP_TEXT: Record<string, string> = {
   speed: "tốc độ", reload: "tốc độ bắn", maxHp: "máu", damage: "sát thương", armorPct: "giáp", cargo: "ô hàng", pickup: "tầm vớt hàng",
@@ -156,10 +183,14 @@ function growthText(id: string): string {
 
 export class HubScreen {
   tab: HubTab = "ships";
+  /** Món đang xem trong túi đồ. */
+  private sel = "";
   constructor(
     private getProfile: () => Profile,
     /** Chạy một lệnh hồ sơ (main lưu, dựng lại đảo); trả về kết quả để báo người chơi. */
     private run: (cmd: Command, okMsg: string) => CommandResult,
+    /** Báo một dòng ở góc Hang ổ. */
+    private say: (msg: string) => void = () => {},
   ) {
     $("hubTabs").querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => {
       b.onclick = () => {
@@ -174,13 +205,13 @@ export class HubScreen {
     $("hubRes").innerHTML = resHtml(p.res);
     const need = captainNeed(p.captain.level);
     const next = p.captain.level < CAPTAIN.krakenLevel ? ` · cấp ${CAPTAIN.krakenLevel}: mở Kraken Vực Thẳm` : "";
-    $("hubCap").innerHTML = `<span>Thuyền trưởng cấp ${p.captain.level}</span><div class="meter xp" title="${Math.floor(p.captain.xp)}/${need} kinh nghiệm"><b style="width:${Math.min(100, (p.captain.xp / need) * 100)}%"></b></div><span class="note wideOnly">${Math.floor(p.captain.xp)}/${need}${next}</span>`;
+    $("hubCap").innerHTML = `<span>Thuyền trưởng cấp ${p.captain.level}</span><span class="power" title="Lực chiến">${ic("volley")}${powerOf(p)}</span><div class="meter xp" title="${Math.floor(p.captain.xp)}/${need} kinh nghiệm"><b style="width:${Math.min(100, (p.captain.xp / need) * 100)}%"></b></div><span class="note wideOnly">${Math.floor(p.captain.xp)}/${need}${next}</span>`;
     $("hubTabs").querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => {
       b.classList.toggle("on", b.dataset.tab === this.tab);
       b.setAttribute("aria-selected", String(b.dataset.tab === this.tab));
     });
     const body = $("hubBody");
-    body.innerHTML = this.tab === "ships" ? this.ships(p) : this.tab === "forge" ? this.forge(p) : this.tab === "tavern" ? this.tavern(p) : this.build(p);
+    body.innerHTML = this.tab === "ships" ? this.ships(p) : this.tab === "gear" ? this.gear(p) : this.tab === "forge" ? this.forge(p) : this.tab === "tavern" ? this.tavern(p) : this.build(p);
     body.querySelectorAll<HTMLElement>("[data-act]").forEach((el) => {
       const go = (): void => this.act(el.dataset.act!, el.dataset.id ?? "", (el as HTMLSelectElement).value);
       if (el.tagName === "SELECT") el.onchange = go;
@@ -198,6 +229,21 @@ export class HubScreen {
     else if (act === "hire") this.run({ t: "hire", officer: id }, `${OFFICERS.find((o) => o.id === id)!.name} gia nhập!`);
     else if (act === "crew") this.run({ t: "toggleCrew", officer: id }, p.crew.includes(id) ? "Ở lại quán" : "Lên tàu");
     else if (act === "build") this.run({ t: "upgradeBuilding", building: id as BuildingId }, `${BUILDINGS.find((b) => b.id === id)!.name} cấp ${(p.buildings[id as BuildingId] ?? 0) + 1}`);
+    else if (act === "pickGear") this.sel = this.sel === id ? "" : id;
+    else if (act === "equipGear") this.run({ t: "equipGear", uid: id }, "Đã lắp");
+    else if (act === "unequipGear") this.run({ t: "unequipGear", slot: id as GearSlot }, "Đã tháo");
+    else if (act === "enhance") this.run({ t: "enhanceSlot", slot: id as GearSlot }, `${slotDef(id as GearSlot).name} cấp ${(p.gear.slotLv[id as GearSlot] ?? 0) + 1}`);
+    else if (act === "salvage") {
+      if (this.run({ t: "salvageGear", uids: [id] }, "Đã phân rã").ok) this.sel = "";
+    } else if (act === "mergeAll") {
+      let n = 0;
+      for (let guard = 0; guard < 40; guard++) {
+        const g = mergeGroups(this.getProfile().gear)[0];
+        if (!g || !this.run({ t: "mergeGear", uids: g }, "").ok) break;
+        n++;
+      }
+      this.say(n ? `Ghép được ${n} món mới` : "Chưa đủ 3 món cùng loại để ghép");
+    }
     this.render();
   }
 
@@ -224,6 +270,38 @@ export class HubScreen {
       return `<div class="item${cur ? " cur" : ""}${!own ? " dim" : ""}">${shipCardHtml(id, Math.max(1, lv)).replace("</h3>", own ? ` <span class="badge">Cấp ${lv}</span></h3>` : "</h3>")}${act}</div>`;
     });
     return `<div class="items">${items.join("")}</div><p class="note">Xưởng đóng tàu cấp ${p.buildings.shipyard}. Vũ khí tháo ra lắp sang tàu khác được, miễn phí.</p>`;
+  }
+
+  private gear(p: Profile): string {
+    const G = p.gear;
+    const slots = GEAR_SLOTS.map((S) => {
+      const open = slotOpen(p, S.id);
+      const lv = G.slotLv[S.id] ?? 0;
+      if (!open) return `<div class="item dim gslot"><h3>${ic(S.icon)}${esc(S.name)}</h3><p class="note">Mở ở cấp thuyền trưởng ${S.unlock}</p></div>`;
+      const it = G.items.find((x) => x.uid === G.equipped[S.id]);
+      const why = enhanceBlock(p, S.id);
+      return `<div class="item gslot${it ? " cur" : ""}"><h3>${ic(S.icon)}${esc(S.name)} <span class="badge">Cấp ${lv}/${enhanceMax(p)}</span></h3>
+        ${it ? `<p style="color:${RARITIES[it.rarity]!.color}">${esc(itemName(it))}</p><p class="stats">${itemLines(it, lv)}</p><div class="row2"><button data-act="unequipGear" data-id="${S.id}">Tháo</button></div>` : `<p class="note">Trống: chọn một món ${esc(S.name.toLowerCase())} trong túi để lắp.</p>`}
+        <div class="row2">${costHtml(ENHANCE.cost(lv), p.res)}<button data-act="enhance" data-id="${S.id}" ${why ? "disabled" : ""}>Cường hóa +${Math.round(ENHANCE.perLevel * 100)}%</button></div>${why && why !== "Chưa đủ tài nguyên" ? `<span class="why">${esc(why)}</span>` : ""}</div>`;
+    }).join("");
+    const worn = new Set(Object.values(G.equipped));
+    const bag = [...G.items].sort((a, b) => b.rarity - a.rarity || GEAR_SLOTS.findIndex((s) => s.id === a.slot) - GEAR_SLOTS.findIndex((s) => s.id === b.slot));
+    const sel = G.items.find((x) => x.uid === this.sel);
+    let detail = "";
+    if (sel) {
+      const lv = G.slotLv[sel.slot] ?? 0;
+      const cur = G.items.find((x) => x.uid === G.equipped[sel.slot]);
+      const isWorn = worn.has(sel.uid);
+      detail = `<div class="item gdetail" style="border-color:${RARITIES[sel.rarity]!.color}"><h3 style="color:${RARITIES[sel.rarity]!.color}">${ic(slotDef(sel.slot).icon)}${esc(itemName(sel))}</h3><p class="stats">${itemLines(sel, lv)}</p>
+        ${cur && cur !== sel ? `<p class="note">Đang lắp: ${esc(itemName(cur))}</p>` : ""}
+        <div class="row2">${isWorn ? `<span class="badge">Đang lắp</span>` : `<button class="pri" data-act="equipGear" data-id="${sel.uid}" ${slotOpen(p, sel.slot) ? "" : "disabled"}>Lắp</button><button data-act="salvage" data-id="${sel.uid}">Phân rã ${costHtml(SALVAGE[sel.rarity] ?? {})}</button>`}</div></div>`;
+    }
+    const canMerge = p.captain.level >= MERGE_LEVEL;
+    return `<div class="items gslots">${slots}</div>
+      <div class="sect">Túi đồ (${G.items.length}) <button data-act="mergeAll" ${canMerge ? "" : "disabled"} title="Ghép 3 món cùng ô, cùng phẩm chất thành 1 món cao hơn">Ghép hết</button>${canMerge ? "" : ` <span class="note">Ghép đồ mở ở cấp thuyền trưởng ${MERGE_LEVEL}</span>`}</div>
+      ${detail}
+      <div class="bag">${bag.map((it) => itemTile(it, it.uid === this.sel, worn.has(it.uid))).join("") || `<p class="note">Chưa có món nào. Thắng màn để nhận trang bị.</p>`}</div>
+      <p class="note">Cường hóa nâng cấp của ô, không phải của món: thay món mới vào ô vẫn giữ cấp cường hóa.</p>`;
   }
 
   private forge(p: Profile): string {
@@ -381,7 +459,12 @@ export class MapScreen {
       <p>${esc(d.tip)}</p>
       <p><b class="gold">Mục tiêu:</b> ${esc(goalText(d))} · giới hạn ${fmtTime(d.time)}</p>
       <div class="starsL">${starRow(st >= 1, "Thắng màn")}${starRow(st >= 2, "Không chìm lần nào")}${starRow(st >= 3, star3Text(d.star3))}</div>
-      <p><b class="gold">Thưởng:</b> ${costHtml(d.reward)}${st === 0 ? ` · <b class="gold">Lần đầu:</b> ${costHtml(d.first)}` : ""}</p>
+      <p><b class="gold">Thưởng:</b> ${costHtml(d.reward)}${st === 0 ? ` · <b class="gold">Lần đầu:</b> ${costHtml(d.first)}` : ""} · trang bị</p>
+      ${(() => {
+        const pw = powerOf(p);
+        const ok = pw >= d.power, near = pw >= d.power * 0.8;
+        return `<p><b class="gold">Lực chiến gợi ý:</b> ${d.power} · của bạn <b class="${ok ? "okc" : near ? "gold" : "noc"}">${pw}</b>${ok ? "" : near ? " (lái khéo vẫn qua được)" : " (nên nâng cấp tàu, trang bị)"}</p>`;
+      })()}
       <div class="row"><button class="pri" id="sailStageB">Ra khơi</button><button id="closeStageB">Đóng</button></div>`;
     box.hidden = false;
     $("sailStageB").onclick = () => this.onSail(id);
@@ -400,6 +483,7 @@ export function stageEndHtml(d: StageDef, stars: [boolean, boolean, boolean], wo
   const keep = S && !S.won ? `<p class="note">Thua màn: giữ lại ${Math.round(S.kept * 100)}% số đã cất về bến.</p>` : "";
   const rw = S && S.won ? `<h3>Thưởng màn</h3><p>${costHtml(S.reward)}${Object.keys(S.first).length ? ` · <b class="gold">Lần đầu:</b> ${costHtml(S.first)}` : ""}</p>` : "";
   const cap = `<p>Thuyền trưởng +${r.captainXp} kinh nghiệm${r.captainLevels ? ` · <b class="gold">lên cấp!</b>` : ""}</p>`;
+  const gear = r.gear.length ? `<h3>Trang bị</h3><p class="gearDrop">${r.gear.map((it) => `<span style="color:${RARITIES[it.rarity]!.color}">${ic(slotDef(it.slot).icon)}${esc(itemName(it))}</span>`).join(" ")}</p>` : "";
   const bps = r.blueprints.length ? `<p>Bản vẽ mới: ${r.blueprints.map((w) => esc(WEAPONS[w]?.name ?? w)).join(", ")}</p>` : "";
-  return `${list}<h3>Mang về</h3><p>${got}</p>${keep}${rw}${cap}${bps}`;
+  return `${list}<h3>Mang về</h3><p>${got}</p>${keep}${rw}${gear}${cap}${bps}`;
 }

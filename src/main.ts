@@ -101,7 +101,11 @@ function runCommand(cmd: Command, okMsg = ""): CommandResult {
   return r;
 }
 
-const hub = new HubScreen(() => profile, runCommand);
+const hub = new HubScreen(() => profile, runCommand, (msg) => {
+  $("hubMsg").textContent = msg;
+  clearTimeout(msgTimer);
+  msgTimer = window.setTimeout(() => ($("hubMsg").textContent = ""), 2200);
+});
 const map = new MapScreen(() => profile, (id) => startStage(id), runCommand);
 
 function homeKey(): string {

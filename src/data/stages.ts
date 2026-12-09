@@ -84,7 +84,7 @@ export const STAGES: StageDef[] = [
     id: "1-1", chapter: 1, n: 1, name: "Bến Cá Kình", kind: "raid", seed: 101, time: 180,
     map: { radius: R, islands: 3, chests: 2, dist: [30, 40], rocks: 4 },
     goal: 6, merchants: 2, patrols: [], wanted: false,
-    star3: { kind: "time", value: 150 }, power: 100,
+    star3: { kind: "time", value: 150 }, power: 110,
     reward: { gold: 80, wood: 4 }, first: { gold: 150, wood: 10, iron: 4 },
     tip: "Chất rương ở đảo, chở về bến. Trúng đạn là rơi món trên cùng.",
   },
@@ -101,7 +101,7 @@ export const STAGES: StageDef[] = [
     map: { radius: R, islands: 2, chests: 2, dist: [24, 30], rocks: 7 },
     goal: 3, merchants: 1, patrols: [], wanted: false,
     waves: [["navy_patrol"], ["navy_patrol"], ["navy_captain"]],
-    star3: { kind: "time", value: 150 }, power: 150,
+    star3: { kind: "time", value: 150 }, power: 135,
     reward: { gold: 100, iron: 5 }, first: { gold: 180, wood: 8, iron: 10 },
     tip: "Ba đợt hải quân kéo tới, đợt cuối là tàu chỉ huy.",
   },
@@ -109,7 +109,7 @@ export const STAGES: StageDef[] = [
     id: "1-4", chapter: 1, n: 4, name: "Đuổi Thuyền Vàng", kind: "chase", seed: 104, time: 150,
     map: { radius: R, islands: 2, chests: 2, dist: [24, 32], rocks: 6 },
     goal: 1, merchants: 1, patrols: [], wanted: false, escorts: 1,
-    star3: { kind: "time", value: 90 }, power: 170,
+    star3: { kind: "time", value: 90 }, power: 145,
     reward: { gold: 140 }, first: { gold: 220, iron: 8 },
     tip: "Thuyền vàng chạy vòng quanh vịnh. Cắt đường, đừng đuổi sau đuôi.",
   },
@@ -117,7 +117,7 @@ export const STAGES: StageDef[] = [
     id: "1-5", chapter: 1, n: 5, name: "Pháo Đài Cát Vàng", kind: "fort", seed: 105, time: 210,
     map: { radius: R, islands: 2, chests: 3, dist: [26, 32], rocks: 5, towers: 3 },
     goal: 3, merchants: 2, patrols: [{ at: 60, count: 1 }], wanted: false,
-    star3: { kind: "hp", value: 50 }, power: 200,
+    star3: { kind: "hp", value: 50 }, power: 155,
     reward: { gold: 120, iron: 8 }, first: { gold: 240, wood: 12, iron: 14, pearls: 1 },
     tip: "Ba tháp pháo canh đảo. Đạn cối có vòng đỏ báo trước: lái ra khỏi vòng.",
   },
@@ -125,7 +125,7 @@ export const STAGES: StageDef[] = [
     id: "1-6", chapter: 1, n: 6, name: "Ổ Buôn Lậu", kind: "raid", seed: 106, time: 240,
     map: { radius: R, islands: 3, chests: 4, dist: [34, 44], rocks: 7 },
     goal: 10, merchants: 4, patrols: [{ at: 50, count: 1 }, { at: 160, count: 2 }], wanted: true, whaleAt: 95,
-    star3: { kind: "haul", value: 5 }, power: 230,
+    star3: { kind: "haul", value: 5 }, power: 175,
     reward: { gold: 130, wood: 8 }, first: { gold: 260, wood: 16, iron: 10 },
     tip: "Cướp nhiều là bị truy nã. Cá voi trồi lên thì giảm buồm giữ hàng.",
   },
@@ -134,7 +134,7 @@ export const STAGES: StageDef[] = [
     map: { radius: R, islands: 2, chests: 2, dist: [24, 32], rocks: 8 },
     goal: 3, merchants: 1, patrols: [], wanted: false, traderAt: 25,
     waves: [["navy_patrol", "navy_patrol"], ["navy_patrol", "navy_patrol"], ["navy_captain"]],
-    star3: { kind: "hp", value: 40 }, power: 270,
+    star3: { kind: "hp", value: 40 }, power: 190,
     reward: { gold: 140, iron: 8 }, first: { gold: 280, wood: 10, iron: 16, pearls: 1 },
     tip: "Tàu buôn lưu động ghé đầu màn: mua thẻ trước khi hải quân tới.",
   },
@@ -142,7 +142,7 @@ export const STAGES: StageDef[] = [
     id: "1-8", chapter: 1, n: 8, name: "Vịnh Rùa", kind: "chase", seed: 108, time: 160,
     map: { radius: R, islands: 3, chests: 2, dist: [24, 34], rocks: 8 },
     goal: 1, merchants: 1, patrols: [{ at: 70, count: 1 }], wanted: false, escorts: 2,
-    star3: { kind: "time", value: 110 }, power: 300,
+    star3: { kind: "time", value: 110 }, power: 200,
     reward: { gold: 170 }, first: { gold: 300, iron: 14, pearls: 1 },
     tip: "Hai tàu hộ tống bám sát thuyền vàng. Hạ hộ tống trước hay lao thẳng vào?",
   },
@@ -150,7 +150,7 @@ export const STAGES: StageDef[] = [
     id: "1-9", chapter: 1, n: 9, name: "Đồn Đá Đen", kind: "fort", seed: 109, time: 240,
     map: { radius: R, islands: 2, chests: 3, dist: [26, 34], rocks: 7, towers: 4 },
     goal: 4, merchants: 2, patrols: [{ at: 30, count: 1 }, { at: 120, count: 2 }], wanted: false,
-    star3: { kind: "time", value: 180 }, power: 330,
+    star3: { kind: "time", value: 180 }, power: 220,
     reward: { gold: 150, iron: 12 }, first: { gold: 320, wood: 16, iron: 20, pearls: 1 },
     tip: "Bốn tháp và tuần tra đi kèm. Dùng kỹ năng riêng của tàu.",
   },
@@ -159,7 +159,7 @@ export const STAGES: StageDef[] = [
     map: { radius: R, islands: 2, chests: 2, dist: [26, 32], rocks: 6 },
     goal: 1, merchants: 2, patrols: [], wanted: false, waveDelay: 25,
     waves: [["navy_admiral"], ["navy_patrol", "navy_patrol"]],
-    star3: { kind: "hp", value: 50 }, power: 380,
+    star3: { kind: "hp", value: 50 }, power: 240,
     reward: { gold: 220, iron: 15 }, first: { gold: 450, wood: 20, iron: 30, pearls: 2, rubies: 20 },
     tip: "Soái hạm bọc thép tới sau 25 giây: cướp vài tàu buôn để lên cấp trước.",
   },
@@ -169,7 +169,7 @@ export interface ChapterDef {
   id: number;
   name: string;
   /** Rương chương: mở khi tổng sao trong chương đạt mốc. */
-  chests: { stars: number; reward: Cost }[];
+  chests: { stars: number; reward: Cost; gear?: number }[];
 }
 
 export const CHAPTERS: ChapterDef[] = [
@@ -178,8 +178,8 @@ export const CHAPTERS: ChapterDef[] = [
     name: "Vịnh Ngọc Bích",
     chests: [
       { stars: 10, reward: { gold: 200, wood: 15, iron: 10 } },
-      { stars: 20, reward: { gold: 350, iron: 20, pearls: 1, rubies: 10 } },
-      { stars: 30, reward: { gold: 600, wood: 30, iron: 30, pearls: 2, rubies: 30 } },
+      { stars: 20, reward: { gold: 350, iron: 20, pearls: 1, rubies: 10 }, gear: 2 },
+      { stars: 30, reward: { gold: 600, wood: 30, iron: 30, pearls: 2, rubies: 30 }, gear: 3 },
     ],
   },
 ];

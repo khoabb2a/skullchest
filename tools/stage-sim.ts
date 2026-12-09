@@ -6,7 +6,10 @@ import { SHIPS } from "../src/data/ships";
 import { STAGES, type StageDef } from "../src/data/stages";
 import { chooseCard } from "../src/core/cards";
 import { createGame, step } from "../src/core/game";
-import { applyCommand, loadoutFromProfile, newProfile, type Command, type Profile } from "../src/core/profile";
+import { applyCommand, loadoutFromProfile, newProfile, slotOpen, type Command, type Profile } from "../src/core/profile";
+import { mergeGroups } from "../src/core/gear";
+import { combatPower } from "../src/core/power";
+import { GEAR_SLOTS } from "../src/data/gear";
 import { stageResult } from "../src/core/result";
 import { starCount } from "../src/core/stage";
 import { quantize, Recorder, replay, stateHash } from "../src/core/replay";
@@ -159,6 +162,14 @@ function spend(prof: { p: Profile }): string[] {
     if (prof.p.res.gold >= 350) tryDo("Pháo thủ", { t: "hire", officer: "gunner" });
     tryDo("Bến cảng", { t: "upgradeBuilding", building: "harbor" });
     tryDo("Xưởng tàu 2", { t: "upgradeBuilding", building: "shipyard" });
+    // trang bị: ghép hết, lắp món tốt nhất mỗi ô, cường hóa ô khi còn dư vàng
+    for (const g of mergeGroups(prof.p.gear)) tryDo("Ghép đồ", { t: "mergeGear", uids: g });
+    for (const S of GEAR_SLOTS) {
+      if (!slotOpen(prof.p, S.id)) continue;
+      const best = prof.p.gear.items.filter((x) => x.slot === S.id).sort((a, b) => b.rarity - a.rarity)[0];
+      if (best && prof.p.gear.equipped[S.id] !== best.uid) tryDo("Lắp đồ", { t: "equipGear", uid: best.uid });
+      if (prof.p.res.gold > 600) tryDo("Cường hóa", { t: "enhanceSlot", slot: S.id });
+    }
     if (did.length === before) break;
   }
   return did;
@@ -169,14 +180,14 @@ for (const def of STAGES) {
   let log: StageLog | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     plays++;
-    log = playStage(def, 9000 + plays, loadoutFor(prof.p.ship, prof.p.ships[prof.p.ship]!.level));
+    log = playStage(def, 9000 + plays, loadoutFromProfile(prof.p));
     const res = applyCommand(prof.p, { t: "finishStage", result: stageResult(log.st) });
     prof.p = res.profile;
     if (log.won) break;
   }
-  const did = spend(prof);
+  const did = [...new Set(spend(prof))];
   console.log(
-    `${def.id.padEnd(5)} ${log!.won ? "thắng" : "THUA "} ${log!.stars}★ ${Math.round(log!.time)}s · lượt chơi ${plays} · thuyền trưởng cấp ${prof.p.captain.level} · ` +
+    `${def.id.padEnd(5)} ${log!.won ? "thắng" : "THUA "} ${log!.stars}★ ${Math.round(log!.time)}s · lượt chơi ${plays} · lực chiến ${combatPower(loadoutFromProfile(prof.p))}/${def.power} · thuyền trưởng cấp ${prof.p.captain.level} · đồ ${prof.p.gear.items.length} · ` +
       `${prof.p.res.gold} vàng ${prof.p.res.wood} gỗ ${prof.p.res.iron} thép ${prof.p.res.pearls} ngọc${did.length ? ` → ${did.join(", ")}` : ""}`,
   );
 }

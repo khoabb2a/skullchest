@@ -313,3 +313,21 @@ button.danger { background: var(--red); color: #fff; }
   .stageP p { font-size: 18px; }
   .stageP .starsL { font-size: 17px; }
 }
+
+/* trang bị */
+.power { display: inline-flex; align-items: center; gap: 3px; color: var(--gold); margin-left: 10px; }
+.power .ic { width: 20px; height: 20px; }
+.items.gslots { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.gslot .stats { font-size: 17px; line-height: 1.15; }
+.bag { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.gtile { width: 46px; height: 46px; padding: 4px; border: 3px solid var(--rc); background: #252b55; position: relative; box-shadow: 0 2px 0 var(--shadow); }
+.gtile .ic { width: 30px; height: 30px; }
+.gtile.sel { outline: 3px solid #fff; }
+.gtile .worn { position: absolute; right: -6px; top: -6px; }
+.gtile .worn .ic { width: 16px; height: 16px; }
+.gdetail { margin: 6px 0; border-width: 3px; }
+.gdetail .stats { font-size: 18px; line-height: 1.2; }
+.sect button { font-size: 18px; padding: 1px 8px; margin-left: 8px; }
+.okc { color: #5fd38a; } .noc { color: #ff8a7a; }
+.gearDrop { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
+.gearDrop .ic { width: 20px; height: 20px; vertical-align: middle; }

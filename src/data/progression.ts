@@ -163,6 +163,8 @@ export const CAPTAIN = {
   growth: 1.5,
   /** Thưởng mỗi lần lên cấp thuyền trưởng. */
   reward: { gold: 100, shards: 1 } as Cost,
+  /** Kinh nghiệm thuyền trưởng khi thắng màn thứ n của chương: base + perStage × n (lần đầu nhân firstMult). */
+  stageXp: { base: 20, perStage: 8, firstMult: 2 },
   /** Kraken Vực Thẳm chỉ xuất hiện từ cấp này (chuyến đầu không gặp boss). */
   krakenLevel: 2,
 };

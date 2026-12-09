@@ -66,7 +66,7 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     nextLevelXp: BALANCE.xp.firstLevel,
     runXp: 0,
     mods: { ...loadout.mods },
-    elements: {},
+    elements: { ...loadout.elements },
     tags: { blackpowder: 0, rapid: 0, seaspirit: 0, control: 0 },
     cardsTaken: {},
     choice: null,

@@ -192,6 +192,8 @@ export interface Loadout {
   ship: ShipClassDef;
   /** Cấp tàu (1..4); phần vẽ dùng để trang trí thân tàu. */
   level: number;
+  /** Nguyên tố gắn vào mọi vũ khí từ trang bị (tỉ lệ). */
+  elements: Partial<Record<StatusEffectType, number>>;
   weapons: Record<string, string>;
   weaponLevel: number;
   mods: Mods;
