@@ -1,0 +1,198 @@
+// Mô phỏng chương 1 không giao diện: bot chơi từng màn với từng dòng tàu, đo thắng/thua, thời gian, sao,
+// số lần lên cấp, tài nguyên mang về; rồi chơi nối cả chương với hồ sơ (bot tiêu tiền qua lệnh) để xem nhịp
+// kinh tế. Chạy: npm run stage-sim
+import { BALANCE } from "../src/data/balance";
+import { SHIPS } from "../src/data/ships";
+import { STAGES, type StageDef } from "../src/data/stages";
+import { chooseCard } from "../src/core/cards";
+import { createGame, step } from "../src/core/game";
+import { applyCommand, loadoutFromProfile, newProfile, type Command, type Profile } from "../src/core/profile";
+import { stageResult } from "../src/core/result";
+import { starCount } from "../src/core/stage";
+import { quantize, Recorder, replay, stateHash } from "../src/core/replay";
+import { emptyInput, type CardOffer, type GameState, type Loadout, type PlayerInput } from "../src/core/state";
+
+const DT = BALANCE.fixedDt;
+
+function orbit(st: GameState, tx: number, tz: number, radius = 6): PlayerInput {
+  const p = st.player;
+  const dx = p.x - tx, dz = p.z - tz;
+  const d = Math.hypot(dx, dz) || 1;
+  const ang = Math.atan2(dz, dx) + 0.6;
+  return { ...emptyInput(), target: d > radius + 8 ? { x: tx, z: tz } : { x: tx + Math.cos(ang) * radius, z: tz + Math.sin(ang) * radius } };
+}
+
+function dodge(st: GameState): PlayerInput | null {
+  const p = st.player;
+  for (const g of st.telegraphs) {
+    const d = Math.hypot(p.x - g.x, p.z - g.z);
+    if (d < g.r + p.cls.radius + 1) {
+      const k = 6 / (d || 1);
+      return { ...emptyInput(), target: { x: p.x + (p.x - g.x) * k, z: p.z + (p.z - g.z) * k } };
+    }
+  }
+  return null;
+}
+
+function pickCard(st: GameState): number {
+  const c = st.choice!;
+  const score = (o: CardOffer): number => {
+    if (o.kind === "heal") return st.player.hp < st.player.cls.maxHp * 0.5 ? 9 : 0.5;
+    if (o.kind === "level") return 5;
+    if (o.kind === "weapon") return o.rarity === "common" ? 1.5 : o.rarity === "rare" ? 4.5 : 6;
+    if (o.cardId === "powder" || o.cardId === "reload") return 4;
+    if (o.cardId === "hull" || o.cardId === "planks") return 3;
+    return 2;
+  };
+  let best = 0;
+  c.forEach((o, i) => {
+    if (score(o) > score(c[best]!)) best = i;
+  });
+  return best;
+}
+
+export interface StageLog {
+  st: GameState;
+  won: boolean;
+  stars: number;
+  time: number;
+  levels: number;
+}
+
+/** Bot chơi một màn: mục tiêu theo loại màn, né vòng đỏ, về bến sửa khi yếu, dùng kỹ năng riêng khi có địch. */
+export function playStage(def: StageDef, seed: number, loadout: Loadout, rec?: Recorder): StageLog {
+  const st = createGame({ seed, loadout: structuredClone(loadout), stage: def });
+  let levels = 0;
+  while (!st.over) {
+    if (st.choice) {
+      const i = pickCard(st);
+      rec?.action("card", i);
+      chooseCard(st, i);
+    }
+    const p = st.player, S = st.stage!;
+    let input = dodge(st) ?? emptyInput();
+    if (!input.target) {
+      const hostile = st.ships
+        .filter((s) => s !== p && s.sinking === 0 && !s.hidden && s.faction === "navy")
+        .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      const near = hostile.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 12);
+      const full = st.cargo.length >= p.cls.cargoCapacity - 1;
+      const home = { x: st.home.dockX, z: st.home.dockZ };
+      const need = def.goal - S.progress;
+      const target = S.targets.map((id) => st.ships.find((s) => s.id === id && s.sinking === 0)).find(Boolean);
+      if (p.hp < p.cls.maxHp * 0.3 && def.kind !== "boss") input.target = home;
+      else if (def.kind === "raid") {
+        const loot = st.loot.filter((L) => !full && (L.kind === "chest" || L.kind === "crate" || L.kind === "ironbox") && Math.hypot(L.x - p.x, L.z - p.z) < 14)[0];
+        const merchant = st.ships.find((s) => s.cls.id === "merchant" && s.sinking === 0 && Math.hypot(s.x - p.x, s.z - p.z) < 14);
+        if ((st.cargo.length >= need && st.cargo.length > 0) || full) input.target = home;
+        else if (near) input = orbit(st, near.x, near.z);
+        else if (loot) input.target = { x: loot.x, z: loot.z };
+        else if (merchant) input = orbit(st, merchant.x, merchant.z);
+        else {
+          const I = st.islands.filter((x) => x.kind === "treasure" && x.chests > 0).sort((a, b) => Math.hypot(a.dockX - p.x, a.dockZ - p.z) - Math.hypot(b.dockX - p.x, b.dockZ - p.z))[0];
+          input.target = I ? { x: I.dockX, z: I.dockZ } : home;
+        }
+      } else if (def.kind === "chase") {
+        // áp sát song song bên mạn thuyền vàng để cả loạt mạn cùng bắn (không đuổi sau đuôi)
+        if (near && target && Math.hypot(near.x - p.x, near.z - p.z) < 8) input = orbit(st, near.x, near.z);
+        else if (target) {
+          const side = (p.x - target.x) * Math.cos(target.a) - (p.z - target.z) * Math.sin(target.a) >= 0 ? 1 : -1;
+          input.target = { x: target.x + Math.cos(target.a) * 5 * side + Math.sin(target.a) * 1.5, z: target.z - Math.sin(target.a) * 5 * side + Math.cos(target.a) * 1.5 };
+        }
+      } else if (def.kind === "fort") {
+        if (near && Math.hypot(near.x - p.x, near.z - p.z) < 9) input = orbit(st, near.x, near.z);
+        else if (target) input = orbit(st, target.x, target.z, 7.5);
+      } else if (hostile[0]) input = orbit(st, hostile[0].x, hostile[0].z, p.cls.maxSpeed > 7 ? 8 : 6.5);
+      else input.target = home;
+      // kỹ năng riêng khi có địch gần; Vá tàu khi yếu
+      // (Lướt sóng không dùng bừa: bot không biết né đá)
+      if (near && st.loadout.signature !== "dash") input.skills = [st.loadout.signature];
+      if (p.hp < p.cls.maxHp * 0.35 && st.cargo.length) input.skills = [...input.skills, "patch"];
+    }
+    const q = quantize(input);
+    rec?.input(q);
+    step(st, q, DT);
+    for (const e of st.events) if (e.type === "levelup") levels++;
+  }
+  const S = st.stage!;
+  return { st, won: S.result === "won", stars: starCount(S), time: S.doneAt, levels };
+}
+
+function loadoutFor(ship: string, level: number): Loadout {
+  const p = newProfile();
+  p.ships[ship] = { level, branch: "" };
+  p.ship = ship;
+  return loadoutFromProfile(p);
+}
+
+const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN;
+
+console.log("Chương 1 — bot chơi từng màn (4 lần mỗi tàu, tàu cấp theo tiến độ dự kiến):\n");
+const SHIPS4 = ["sloop", "brig", "frigate", "junk"];
+let bad = 0;
+for (const def of STAGES.filter((s) => !process.env.ONLY || s.id === process.env.ONLY)) {
+  const level = def.n <= 2 ? 1 : def.n <= 5 ? 2 : def.n <= 8 ? 3 : 4;
+  const parts: string[] = [];
+  for (const ship of SHIPS4) {
+    const logs = [1, 2, 3, 4].map((k) => playStage(def, 7000 + def.n * 31 + k, loadoutFor(ship, level)));
+    const wins = logs.filter((l) => l.won);
+    const t = median(wins.map((l) => l.time));
+    parts.push(`${SHIPS[ship]!.name.split(" ")[0]} ${wins.length}/4 thắng · ${Number.isFinite(t) ? Math.round(t) + "s" : "—"} · ${median(logs.map((l) => l.stars))}★ · lên cấp ${median(logs.map((l) => l.levels))}`);
+    if (wins.length < 2) bad++;
+  }
+  console.log(`${def.id.padEnd(5)} ${def.name.padEnd(18)} (tàu cấp ${level}, ${def.time}s): ${parts.join(" | ")}`);
+}
+
+console.log("\nCả chương với hồ sơ (Xuồng, bot tiêu tiền qua lệnh, mỗi màn chơi tới khi thắng, tối đa 3 lần):");
+function spend(prof: { p: Profile }): string[] {
+  const did: string[] = [];
+  const tryDo = (label: string, cmd: Command): void => {
+    const r = applyCommand(prof.p, cmd);
+    if (r.ok) {
+      prof.p = r.profile;
+      did.push(label);
+    }
+  };
+  for (let guard = 0; guard < 6; guard++) {
+    const before = did.length;
+    tryDo(`Cấp tàu ${prof.p.ships[prof.p.ship]!.level + 1}`, { t: "upgradeShip", ship: prof.p.ship });
+    if (prof.p.res.gold >= 350) tryDo("Pháo thủ", { t: "hire", officer: "gunner" });
+    tryDo("Bến cảng", { t: "upgradeBuilding", building: "harbor" });
+    tryDo("Xưởng tàu 2", { t: "upgradeBuilding", building: "shipyard" });
+    if (did.length === before) break;
+  }
+  return did;
+}
+const prof = { p: applyCommand(newProfile(), { t: "chooseStarter", ship: process.env.SHIP ?? "sloop" }).profile };
+let plays = 0;
+for (const def of STAGES) {
+  let log: StageLog | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    plays++;
+    log = playStage(def, 9000 + plays, loadoutFor(prof.p.ship, prof.p.ships[prof.p.ship]!.level));
+    const res = applyCommand(prof.p, { t: "finishStage", result: stageResult(log.st) });
+    prof.p = res.profile;
+    if (log.won) break;
+  }
+  const did = spend(prof);
+  console.log(
+    `${def.id.padEnd(5)} ${log!.won ? "thắng" : "THUA "} ${log!.stars}★ ${Math.round(log!.time)}s · lượt chơi ${plays} · thuyền trưởng cấp ${prof.p.captain.level} · ` +
+      `${prof.p.res.gold} vàng ${prof.p.res.wood} gỗ ${prof.p.res.iron} thép ${prof.p.res.pearls} ngọc${did.length ? ` → ${did.join(", ")}` : ""}`,
+  );
+}
+console.log("\nNhật ký đầu vào: ghi lại trận của bot, chạy lại từ seed + đầu vào, so dấu vân tay:");
+let replayBad = 0;
+for (const id of ["1-1", "1-3", "1-5", "1-8", "1-10"]) {
+  const def = STAGES.find((s) => s.id === id)!;
+  const L = loadoutFor("brig", 3);
+  const rec = new Recorder(4242, id, L);
+  const log = playStage(def, 4242, L, rec);
+  const R = rec.finish(log.st);
+  const again = replay(R);
+  const ok = stateHash(again) === R.hash;
+  if (!ok) replayBad++;
+  console.log(`${id}: ${R.steps} bước · ${R.frames.length} khung · ${R.actions.length} hành động · ${(JSON.stringify(R).length / 1024).toFixed(1)} KB · ${ok ? "khớp" : "LỆCH"}`);
+}
+if (replayBad) console.log(`Có ${replayBad} trận chạy lại không khớp!`);
+
+console.log(bad ? `\nCó ${bad} cặp màn/tàu thắng dưới 2/4 lần — chỉnh số trong src/data/stages.ts.` : "\nMọi màn đều thắng được với cả 4 tàu.");

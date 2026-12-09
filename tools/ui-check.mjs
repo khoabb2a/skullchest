@@ -94,6 +94,11 @@ async function run(name, width, height, touch) {
   });
   await page.click("#sailB");
   await wait(500);
+  check(await ev(() => window.__rdl.mode === "map"), "nút Ra khơi mở bản đồ chương");
+  await shot("map");
+  // các sự kiện lớn (cá voi, tàu buôn lưu động, kho báu, Kraken) kiểm trên chuyến biển mở
+  await ev(() => window.__rdl.start(false));
+  await wait(500);
   check(await ev(() => window.__rdl.mode === "play" && window.__rdl.state.player.cls.id === "brig"), "ra khơi bằng Tàu Lướt");
   check(await ev(() => window.__rdl.state.player.weapons.some((w) => w.weaponId === "mortar" && w.level === 2)), "Súng cối lắp sẵn, cấp 2 (Lò rèn cấp 2)");
   check(await ev(() => !!window.__rdl.state.happen.kraken), "Kraken mở (thuyền trưởng cấp 2)");
@@ -285,6 +290,37 @@ async function run(name, width, height, touch) {
   await wait(500);
   check(await ev(() => window.__rdl.mode === "hub"), "về Hang ổ");
   await shot("hub-return");
+
+  // ---- hải trình: thắng 1-1, sang 1-2, thua vì hết giờ ----
+  await page.click("#sailB");
+  await wait(500);
+  await page.click('.node[data-stage="1-1"]');
+  await wait(300);
+  check(await page.locator("#stageP").isVisible(), "bảng thông tin màn 1-1");
+  await shot("stage-panel");
+  await page.click("#sailStageB");
+  await wait(900);
+  check(await ev(() => window.__rdl.mode === "play" && window.__rdl.state.stage?.def.id === "1-1"), "ra khơi màn 1-1");
+  check(await page.locator("#obj").isVisible(), "dòng mục tiêu màn trên HUD");
+  await shot("stage-play");
+  await ev(() => { const S = window.__rdl.state.stage; S.progress = S.def.goal; });
+  await wait(3600);
+  check(await ev(() => window.__rdl.mode === "end" && !document.getElementById("stageEndO").hidden), "bảng kết quả màn");
+  check(await ev(() => (window.__rdl.profile.campaign.stars["1-1"] ?? 0) >= 1), "lưu sao màn 1-1");
+  await shot("stage-win");
+  await page.click("#seNextB");
+  await wait(500);
+  check(await ev(() => window.__rdl.mode === "map") && (await page.locator("#stageP").isVisible()), "màn tiếp: bản đồ mở sẵn bảng 1-2");
+  await page.click("#sailStageB");
+  await wait(700);
+  await ev(() => { const st = window.__rdl.state; st.t = st.stage.def.time - 0.2; });
+  await wait(3600);
+  check(await ev(() => window.__rdl.mode === "end" && window.__rdl.state.stage.result === "lost"), "hết giờ: thua màn");
+  check(await ev(() => !(window.__rdl.profile.campaign.stars["1-2"] ?? 0)), "thua không có sao");
+  await shot("stage-lose");
+  await page.click("#seHomeB");
+  await wait(500);
+  check(await ev(() => window.__rdl.mode === "hub"), "về đảo sau màn");
 
   console.log(`  lỗi console: ${errors.length}`);
   for (const e of errors.slice(0, 8)) console.log("    " + e);

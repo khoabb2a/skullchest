@@ -1,0 +1,267 @@
+import { BALANCE, LOOT } from "../data/balance";
+import { SHIPS } from "../data/ships";
+import { STAGE_RESPAWNS, SWEEP_RADIUS, type StageDef } from "../data/stages";
+import type { CargoKind } from "../data/types";
+import { isCargo, spawnShip } from "./actions";
+import { TAU } from "./math";
+import type { GameState, Ship, StageState } from "./state";
+import { freeSeaPoint, islandRadiusAt } from "./world";
+
+// Màn chơi (GDD v2): mục tiêu theo loại màn, đợt địch, tháp pháo, thuyền vàng, thắng/thua, tính sao.
+// Lõi thuần: không DOM, không three. main.ts đọc state.stage để vẽ HUD và bảng kết quả.
+
+export function newStageState(def: StageDef): StageState {
+  return {
+    def, progress: 0, wave: -1, waveIds: [], nextWaveAt: def.waveDelay ?? 4, targets: [], delivered: 0,
+    result: "", reason: "", endT: 0, doneAt: 0, hpAtEnd: 0, swept: [], stars: [false, false, false],
+  };
+}
+
+/** Độ dài màn (hoặc chuyến biển mở) tính bằng giây. */
+export function runLength(state: GameState): number {
+  return state.stage ? state.stage.def.time : BALANCE.runSeconds;
+}
+
+const alive = (state: GameState, id: number): Ship | undefined => state.ships.find((s) => s.id === id && s.alive && s.sinking === 0);
+
+/** Đặt địch ban đầu của màn: tàu buôn, tháp pháo, thuyền vàng và hộ tống. */
+export function setupStage(state: GameState): void {
+  const S = state.stage!;
+  const D = S.def;
+  for (let i = 0; i < D.merchants; i++) spawnShip(state, SHIPS.merchant!);
+  if (D.kind === "fort") {
+    const I = state.islands.find((x) => x.fort)!;
+    const n = D.map.towers ?? D.goal;
+    // tháp đứng trên bãi đá ngầm sát bờ, rải đều quanh đảo, mặt quay ra biển
+    for (let k = 0; k < n; k++) {
+      const a = I.dockAngle + Math.PI / n + (k / n) * TAU;
+      const r = islandRadiusAt(I, a) + 1.3;
+      const t = spawnShip(state, SHIPS.fort_tower!, [I.x + Math.cos(a) * r, I.z + Math.sin(a) * r]);
+      t.v = 0;
+      t.a = Math.atan2(Math.cos(a), Math.sin(a));
+      S.targets.push(t.id);
+    }
+  }
+  if (D.kind === "chase") {
+    const [x, z] = freeSeaPoint(state.rng, state.islands, state.radius * 0.45, state.radius - 14, 0, 0, 0);
+    const g = spawnShip(state, SHIPS.gold_ship!, [x, z]);
+    S.targets.push(g.id);
+    for (let k = 0; k < (D.escorts ?? 0); k++) {
+      const e = spawnShip(state, SHIPS.navy_patrol!, [x + (k ? -3 : 3), z + 2.5]);
+      e.ai.guard = g.id;
+      e.ai.side = k % 2 ? -1 : 1;
+    }
+  }
+}
+
+/** Ra một đợt địch ở mép biển, phía xa người chơi. */
+function spawnWave(state: GameState): void {
+  const S = state.stage!;
+  const list = S.def.waves?.[S.wave] ?? [];
+  const p = state.player;
+  const [cx, cz] = freeSeaPoint(state.rng, state.islands, state.radius * 0.55, state.radius - 10, p.x, p.z, state.radius * 0.6);
+  S.waveIds = list.map((id, k) => {
+    const a = (k / Math.max(1, list.length)) * TAU;
+    const s = spawnShip(state, SHIPS[id]!, [cx + Math.cos(a) * 3.5 * Math.min(1, k), cz + Math.sin(a) * 3.5 * Math.min(1, k)]);
+    s.a = Math.atan2(p.x - s.x, p.z - s.z);
+    return s.id;
+  });
+  if (S.def.kind === "boss" && S.wave === 0) S.targets = [S.waveIds[0]!];
+  state.events.push({ type: "wave", n: S.wave + 1, total: S.def.waves?.length ?? 1 });
+}
+
+/** Một món vừa chở về bến (gọi từ stepDocks). */
+export function stageDelivered(state: GameState): void {
+  const S = state.stage;
+  if (!S || S.result) return;
+  S.delivered++;
+  if (S.def.kind === "raid") {
+    S.progress = S.delivered;
+    state.events.push({ type: "goalUp", progress: S.progress, goal: S.def.goal });
+  }
+}
+
+/** Tàu người chơi chìm: quá số lần hồi sinh thì thua màn. Trả về true nếu màn đã thua. */
+export function stagePlayerSunk(state: GameState): boolean {
+  const S = state.stage;
+  if (!S || S.result) return false;
+  if (state.stats.timesSunk > STAGE_RESPAWNS) {
+    lose(state, `Tàu chìm lần thứ ${state.stats.timesSunk}`);
+    return true;
+  }
+  return false;
+}
+
+function lose(state: GameState, reason: string): void {
+  const S = state.stage!;
+  S.result = "lost";
+  S.reason = reason;
+  S.doneAt = state.t;
+  S.endT = state.t + 2.6;
+  state.events.push({ type: "stageEnd", won: false, reason });
+}
+
+function win(state: GameState): void {
+  const S = state.stage!;
+  const p = state.player;
+  S.result = "won";
+  S.doneAt = state.t;
+  S.endT = state.t + 2.2;
+  S.hpAtEnd = p.sinking > 0 ? 0 : Math.max(0, p.hp / p.cls.maxHp);
+  p.invuln = 99;
+  // hàng trên boong và hàng trôi quanh đó đổi thành thưởng (thủy thủ vớt nốt)
+  S.swept = [...state.cargo];
+  state.cargo = [];
+  for (let i = state.loot.length - 1; i >= 0; i--) {
+    const L = state.loot[i]!;
+    if (isCargo(L.kind) && Math.hypot(L.x - p.x, L.z - p.z) < SWEEP_RADIUS) {
+      S.swept.push(L.kind as CargoKind);
+      state.loot.splice(i, 1);
+    }
+  }
+  const st3 = S.def.star3;
+  S.stars = [
+    true,
+    state.stats.timesSunk === 0,
+    st3.kind === "hp" ? S.hpAtEnd * 100 >= st3.value : st3.kind === "time" ? state.t <= st3.value : state.stats.biggestHaul >= st3.value,
+  ];
+  state.events.push({ type: "stageEnd", won: true, reason: "" });
+}
+
+/** Số sao đạt được (0 nếu chưa thắng). */
+export function starCount(S: StageState): number {
+  return S.result === "won" ? S.stars.filter(Boolean).length : 0;
+}
+
+/** Sao đang giữ được trong lúc chơi (để HUD sáng/tắt): thắng, không chìm, mục tiêu riêng. */
+export function liveStars(state: GameState): [boolean, boolean, boolean] {
+  const S = state.stage!;
+  if (S.result) return S.stars;
+  const st3 = S.def.star3, p = state.player;
+  return [
+    false,
+    state.stats.timesSunk === 0,
+    st3.kind === "hp" ? p.hp / p.cls.maxHp * 100 >= st3.value : st3.kind === "time" ? state.t <= st3.value : Math.max(state.stats.biggestHaul, state.haul) >= st3.value,
+  ];
+}
+
+/** Giá trị hàng (vàng đã cộng Kế toán, gỗ, sắt) của một danh sách món. */
+export function cargoValue(state: GameState, kinds: CargoKind[]): { gold: number; wood: number; iron: number } {
+  let gold = 0, wood = 0, iron = 0;
+  for (const k of kinds) {
+    const L = LOOT[k];
+    gold += Math.round(L.gold * (1 + state.mods.bankGold));
+    wood += L.wood;
+    iron += L.iron;
+  }
+  return { gold, wood, iron };
+}
+
+/** Một bước của màn: giữ tàu buôn, tuần tra, đợt địch, kiểm tra thắng/thua. */
+export function stepStage(state: GameState, dt: number): void {
+  const S = state.stage!;
+  const D = S.def;
+  if (S.result) {
+    if (state.t >= S.endT) {
+      state.over = true;
+      state.choice = null;
+      state.events.push({ type: "end" });
+    }
+    return;
+  }
+  // tàu buôn: giữ đủ số (chỉ tàu buôn thường, không tính thuyền vàng)
+  const merchants = state.ships.filter((s) => s.cls.id === "merchant" && s.sinking === 0).length;
+  if (merchants < D.merchants && state.rng.next() < dt / BALANCE.spawn.merchantRespawn) spawnShip(state, SHIPS.merchant!);
+  // tuần tra theo lịch của màn (+ truy nã nếu màn có)
+  stepPatrols(state, dt);
+
+  const waves = D.waves ?? [];
+  if (D.kind === "fleet") {
+    if (S.wave < 0) {
+      if (state.t >= S.nextWaveAt) {
+        S.wave = 0;
+        spawnWave(state);
+      }
+    } else if (S.waveIds.every((id) => !alive(state, id))) {
+      if (S.progress < S.wave + 1) {
+        // đợt vừa sạch: tính tiến độ, nghỉ 3 giây rồi ra đợt kế
+        S.progress = S.wave + 1;
+        state.events.push({ type: "goalUp", progress: S.progress, goal: waves.length });
+        if (S.progress >= waves.length) {
+          win(state);
+          return;
+        }
+        S.nextWaveAt = state.t + 3;
+      } else if (state.t >= S.nextWaveAt) {
+        S.wave++;
+        spawnWave(state);
+      }
+    }
+  }
+  if (D.kind === "boss") {
+    if (S.wave < 0) {
+      if (state.t >= S.nextWaveAt) {
+        S.wave = 0;
+        spawnWave(state);
+      }
+    } else {
+      // đợt 2 ra khi boss còn nửa máu; thắng khi boss chìm
+      const boss = state.ships.find((s) => s.id === S.targets[0]);
+      if (S.wave === 0 && boss && boss.hp < boss.cls.maxHp * 0.5 && waves.length > 1) {
+        S.wave = 1;
+        spawnWave(state);
+      }
+      if (!alive(state, S.targets[0] ?? -1)) {
+        S.progress = 1;
+        win(state);
+        return;
+      }
+    }
+  }
+  if (D.kind === "fort") {
+    const left = S.targets.filter((id) => alive(state, id)).length;
+    const down = S.targets.length - left;
+    if (down !== S.progress) {
+      S.progress = down;
+      state.events.push({ type: "towerDown", left });
+    }
+    if (left === 0) {
+      win(state);
+      return;
+    }
+  }
+  if (D.kind === "chase" && S.targets.length && !alive(state, S.targets[0]!)) {
+    S.progress = 1;
+    win(state);
+    return;
+  }
+  if (D.kind === "raid" && S.progress >= D.goal) {
+    win(state);
+    return;
+  }
+  if (state.t >= D.time) lose(state, "Hết giờ");
+}
+
+function stepPatrols(state: GameState, dt: number): void {
+  const D = state.stage!.def, S = BALANCE.spawn, W = BALANCE.wanted;
+  if (D.wanted && state.wanted > 0 && state.t - state.lastCrime > W.calmAfter) {
+    const before = Math.floor(state.wanted);
+    state.wanted = Math.max(0, state.wanted - dt / W.decaySeconds);
+    if (Math.floor(state.wanted) !== before) state.events.push({ type: "wanted", stars: Math.floor(state.wanted) });
+  }
+  if (!D.patrols.length) return;
+  const stars = D.wanted ? Math.floor(state.wanted) : 0;
+  let want = 0;
+  for (const e of D.patrols) if (state.t >= e.at) want = e.count;
+  if (want === 0) return;
+  want = Math.min(W.maxPatrols, want + stars);
+  // tàu của đợt / hộ tống không tính vào tuần tra
+  const busy = new Set([...(state.stage!.waveIds ?? [])]);
+  const navy = state.ships.filter((s) => s.cls.id === "navy_patrol" && s.sinking === 0 && !busy.has(s.id) && s.ai.guard === undefined).length;
+  const gap = S.navyMinGap * Math.max(0.4, 1 - W.gapPerStar * stars);
+  if (navy < want && state.t - state.lastNavySpawn > gap) {
+    state.lastNavySpawn = state.t;
+    spawnShip(state, SHIPS.navy_patrol!);
+    state.events.push({ type: "navy" });
+  }
+}

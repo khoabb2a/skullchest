@@ -10,7 +10,7 @@ import { makeIsland, type HomeLevels, type IslandModel } from "./islands";
 import { Birds } from "./life";
 import { flashMaterial, glowUniforms, litMaterial } from "./materials";
 import { Sparks } from "./sparks";
-import { makeKrakenHead, makeTentacle, makeTreasureMark, makeWhale, mineGeometry, projectileGeometry } from "./monsters";
+import { makeKrakenHead, makeTentacle, makeTower, makeTreasureMark, makeWhale, mineGeometry, projectileGeometry } from "./monsters";
 import { PAL } from "./palette";
 import { PixelRenderer } from "./pixel";
 import { hullLength, makeLoot, makeShip, makeStack, type ShipModel } from "./ships";
@@ -47,6 +47,8 @@ interface ShipView {
   monster: "" | "kraken" | "tentacle";
   /** Hướng đang quay (quái quay dần về phía tàu người chơi). */
   face: number;
+  /** Tháp pháo: đứng yên trên bãi đá, không bập bềnh, không vệt sóng; bị phá thì sụp xuống. */
+  fixed: boolean;
 }
 
 type FlatMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -363,7 +365,7 @@ export class GameView {
     this.shiftK += ((this.lowerPlayer ? 1 : 0) - this.shiftK) * Math.min(1, realDt * 5);
     const t = this.t;
     glowUniforms.uT.value = t;
-    this.setSky(state.endless ? 0.3 : Math.min(1, state.t / BALANCE.runSeconds));
+    this.setSky(state.endless ? 0.3 : state.stage ? 0.12 + 0.62 * Math.min(1, state.t / state.stage.def.time) : Math.min(1, state.t / BALANCE.runSeconds));
 
     // tàu và quái
     const seen = new Set<number>();
@@ -374,8 +376,9 @@ export class GameView {
       if (!v) {
         const mk = s.cls.model;
         const monster = mk === "kraken" || mk === "tentacle" ? mk : "";
-        const model = mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : makeShip(s.cls, s === pl ? state.loadout.level : 1);
-        v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z) };
+        const model =
+          mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : mk === "tower" ? monsterModel(makeTower()) : makeShip(s.cls, s === pl ? state.loadout.level : 1);
+        v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z), fixed: mk === "tower" };
         model.group.rotation.order = "YXZ";
         this.world.add(model.group);
         this.ships.set(s.id, v);
@@ -401,6 +404,12 @@ export class GameView {
           const ra = Math.random() * Math.PI * 2, rr = s.cls.radius * (0.7 + Math.random() * 0.5);
           this.wake.spawn(x + Math.cos(ra) * rr, z + Math.sin(ra) * rr, Math.cos(ra) * 0.8, Math.sin(ra) * 0.8, 1.0, 0.34, 0.5);
         }
+        continue;
+      }
+      if (v.fixed) {
+        g.position.set(x, -sink * 0.9, z);
+        g.rotation.set(sink * 0.12, a, sink * 0.18);
+        g.visible = sink < 2.8;
         continue;
       }
       g.position.set(x, Math.sin(t * 2.2 + v.phase) * 0.05 - sink * 0.6, z);

@@ -1,5 +1,6 @@
 import type { CargoKind, Faction, LootKind, Rarity, ShipClassDef, SkillId, StatusEffectType, WeaponTag } from "../data/types";
 export type { SkillId } from "../data/types";
+import type { StageDef } from "../data/stages";
 import type { Mods } from "../data/upgrades";
 import type { Rng } from "./math";
 
@@ -20,6 +21,8 @@ export interface Island {
   maxChests: number;
   /** Chỉ số chủ đề của đảo kho báu (theo tên, để phần vẽ dựng cột mốc riêng); -1 với Hang ổ và bãi đá. */
   theme: number;
+  /** Đảo pháo đài (màn Chiếm đảo): có tháp pháo canh, không có rương. */
+  fort?: boolean;
 }
 
 export interface Weapon {
@@ -53,8 +56,8 @@ export interface Ship {
   alive: boolean;
   /** Thời gian đã chìm (giây), 0 khi còn nổi. */
   sinking: number;
-  /** Trạng thái AI. */
-  ai: { tx: number; tz: number; flee: number; side: number };
+  /** Trạng thái AI. guard: id tàu đang hộ tống (thuyền vàng). */
+  ai: { tx: number; tz: number; flee: number; side: number; guard?: number };
   hitFlash: number;
   /** Đang lặn dưới nước (xúc tu, Kraken giai đoạn 1): không bị nhắm, đạn bay qua. */
   hidden: boolean;
@@ -243,6 +246,10 @@ export type GameEvent =
   | { type: "slam"; x: number; z: number; hit: boolean }
   | { type: "krakenDead"; x: number; z: number }
   | { type: "blueprint"; weaponId: string }
+  | { type: "wave"; n: number; total: number }
+  | { type: "towerDown"; left: number }
+  | { type: "goalUp"; progress: number; goal: number }
+  | { type: "stageEnd"; won: boolean; reason: string }
   | { type: "end" };
 
 
@@ -284,8 +291,36 @@ export interface RunStats {
   goldBanked: number;
 }
 
+/** Trạng thái màn chơi (null = Biển êm / chuyến biển mở). */
+export interface StageState {
+  def: StageDef;
+  /** Cướp hàng: số món đã chở về bến; Diệt hạm: số đợt đã xong; Chiếm đảo: số tháp đã phá; Đuổi tàu, Boss: 0/1. */
+  progress: number;
+  /** Diệt hạm, Boss: đợt đang đánh (−1 = chưa ra), id tàu của đợt, lúc ra đợt kế. */
+  wave: number;
+  waveIds: number[];
+  nextWaveAt: number;
+  /** Thuyền vàng / tháp pháo / boss. */
+  targets: number[];
+  /** Số món đã chở về bến (mọi loại màn). */
+  delivered: number;
+  result: "" | "won" | "lost";
+  reason: string;
+  /** Lúc kết thúc hẳn (chờ hiệu ứng chìm vài giây sau khi có kết quả). */
+  endT: number;
+  /** Lúc có kết quả, phần máu còn khi thắng (0..1). */
+  doneAt: number;
+  hpAtEnd: number;
+  /** Hàng còn trên boong và hàng trôi vớt được lúc thắng (đổi thành thưởng). */
+  swept: CargoKind[];
+  stars: [boolean, boolean, boolean];
+}
+
 export interface GameState {
   seed: number;
+  /** Bán kính vùng biển (màn chơi nhỏ hơn Biển êm). */
+  radius: number;
+  stage: StageState | null;
   rng: Rng;
   t: number;
   /** Chuyến không giới hạn thời gian (chế độ biển êm). */

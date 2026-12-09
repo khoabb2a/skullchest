@@ -145,6 +145,21 @@ export const WEAPONS: Record<string, WeaponDef> = {
 };
 
 /** Vũ khí có sẵn trong kho thẻ khi chưa học bản vẽ nào. */
+/** Vũ khí chỉ địch dùng (tháp pháo): không có bản vẽ, không vào kho thẻ. */
+export const ENEMY_WEAPONS: Record<string, WeaponDef> = {
+  fort_gun: {
+    id: "fort_gun", name: "Pháo tháp", rarity: "common", tags: ["blackpowder"], allowed: ["deck"],
+    damage: 14, count: 1, spreadDeg: 4, armorPen: 4, range: 9, cooldown: 1.6, projectileSpeed: 15, look: "ball",
+    desc: "Pháo nhỏ trên tháp canh",
+  },
+  fort_mortar: {
+    id: "fort_mortar", name: "Cối tháp", rarity: "common", tags: ["blackpowder"], allowed: ["deck"],
+    damage: 55, count: 1, spreadDeg: 0, armorPen: 10, range: 13, cooldown: 5.5, projectileSpeed: 8, aoe: 2.2, lob: true, look: "mortar",
+    desc: "Đạn cối có vòng đỏ báo trước điểm rơi",
+  },
+};
+Object.assign(WEAPONS, ENEMY_WEAPONS);
+
 export const STARTER_WEAPONS = ["bronze_cannon", "swivel_gun", "grapeshot", "chainshot"];
 
 /** Mỗi cấp vũ khí trong chuyến: +20% sát thương, nạp nhanh hơn 8%. Tối đa cấp 5. */

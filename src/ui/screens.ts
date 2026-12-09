@@ -5,6 +5,8 @@ import {
 import type { CardOffer, GameState } from "../core/state";
 import { BLUEPRINT_COST, BUILDINGS, CAPTAIN, OFFICERS, SHIP_GROWTH, SHIP_LEVELS, SHIP_MAX_LEVEL, type BuildingId, type Cost } from "../data/progression";
 import { PLAYER_SHIPS, SHIPS, SKILL_INFO } from "../data/ships";
+import { CHAPTERS, KIND_INFO, NEXT_CHAPTERS, STAGES, type StageDef, type Star3 } from "../data/stages";
+import { chapterStars, currentStage, stageUnlocked } from "../core/profile";
 import type { HardpointDef, Rarity } from "../data/types";
 import { WEAPONS } from "../data/weapons";
 import { icon, portrait } from "./icons";
@@ -286,4 +288,118 @@ export function endReport(state: GameState, r: RunReport | null): string {
   const cap = `<h3>Thuyền trưởng</h3><p>+${r.captainXp} kinh nghiệm${r.captainLevels ? ` · <b>lên cấp ${r.captainLevels > 1 ? `${r.captainLevels} lần` : ""}!</b>` : ""}</p>`;
   void state;
   return `<h3>Mang về Hang ổ</h3><p>${got}</p>${cap}${bps}${dup}`;
+}
+
+// ---------------- hải trình: bản đồ chương ----------------
+
+export function fmtTime(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+export function star3Text(s: Star3): string {
+  return s.kind === "hp" ? `Còn từ ${s.value}% máu khi thắng` : s.kind === "time" ? `Xong trong ${fmtTime(s.value)}` : `Một lần cập bến cất từ ${s.value} món`;
+}
+
+/** Mục tiêu của màn, viết cho người chơi. */
+export function goalText(d: StageDef): string {
+  switch (d.kind) {
+    case "raid":
+      return `Chở ${d.goal} món hàng về bến`;
+    case "fleet":
+      return `Sống sót qua ${d.goal} đợt tàu địch`;
+    case "chase":
+      return "Hạ thuyền vàng";
+    case "fort":
+      return `Phá ${d.goal} tháp pháo`;
+    case "boss":
+      return `Hạ ${SHIPS[d.waves?.[0]?.[0] ?? ""]?.name ?? "boss"}`;
+  }
+}
+
+/** Vị trí các nút màn trên bản đồ (phần trăm): đường hải trình uốn lượn từ trái sang phải. */
+const NODE_POS: [number, number][] = [
+  [7, 70], [16, 42], [26, 66], [35, 36], [45, 62], [54, 32], [63, 58], [72, 30], [81, 56], [92, 38],
+];
+
+export class MapScreen {
+  constructor(
+    private getProfile: () => Profile,
+    private onSail: (id: string) => void,
+    private run: (cmd: Command, okMsg: string) => CommandResult,
+  ) {}
+
+  render(selected?: string): void {
+    const p = this.getProfile();
+    const C = CHAPTERS[0]!;
+    const stars = chapterStars(p, C.id);
+    $("mapH").textContent = `Chương ${C.id}: ${C.name}`;
+    $("mapStars").innerHTML = `<span>${ic("star")}${stars}/${STAGES.filter((s) => s.chapter === C.id).length * 3}</span>`;
+    $("mapChests").innerHTML = C.chests
+      .map((t, i) => {
+        const done = p.campaign.chests.includes(`${C.id}:${i}`);
+        const can = !done && stars >= t.stars;
+        return `<button data-chest="${i}" class="${done ? "done" : can ? "pri" : ""}" ${can ? "" : "disabled"} title="Rương chương: ${t.stars} sao">${ic("chest")}${t.stars}${ic("star")} <span class="chR">${done ? "Đã mở" : costHtml(t.reward)}</span></button>`;
+      })
+      .join("");
+    $("mapChests").querySelectorAll<HTMLButtonElement>("button[data-chest]").forEach((b) => {
+      b.onclick = () => {
+        this.run({ t: "claimChest", chapter: C.id, index: Number(b.dataset.chest) }, "Mở rương chương!");
+        this.render();
+      };
+    });
+    const cur = currentStage(p);
+    const list = STAGES.filter((s) => s.chapter === C.id);
+    const pts = list.map((_, i) => NODE_POS[i] ?? [50, 50]);
+    const route = `<svg class="route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(([x, y]) => `${x},${y}`).join(" ")}" fill="none" stroke="#f4f1e6" stroke-width="0.6" stroke-dasharray="1.6 1.4" opacity="0.65"/></svg>`;
+    const nodes = list
+      .map((d, i) => {
+        const [x, y] = pts[i]!;
+        const open = stageUnlocked(p, d.id);
+        const st = p.campaign.stars[d.id] ?? 0;
+        const cls = `node${d.kind === "boss" ? " boss" : ""}${open ? "" : " locked"}${d.id === cur ? " cur" : ""}`;
+        const starRow = open ? `<span class="st">${[0, 1, 2].map((k) => `<i class="ic">${icon(k < st ? "star" : "starOff")}</i>`).join("")}</span>` : "";
+        return `<button class="${cls}" style="left:${x}%;top:${y}%" data-stage="${d.id}" ${open ? "" : "disabled"} aria-label="Màn ${d.id} ${esc(d.name)}"><i class="ic">${icon(open ? KIND_INFO[d.kind].icon : "cross")}</i><b>${d.id}</b>${starRow}</button>`;
+      })
+      .join("");
+    $("mapPath").innerHTML = route + nodes + `<span class="mapNext">Sắp mở: ${esc(NEXT_CHAPTERS[0]!)}</span>`;
+    $("stageP").hidden = true;
+    $("mapPath").querySelectorAll<HTMLButtonElement>(".node[data-stage]").forEach((b) => (b.onclick = () => this.showStage(b.dataset.stage!)));
+    if (selected) this.showStage(selected);
+  }
+
+  /** Bảng thông tin màn: loại, mục tiêu, giới hạn giờ, 3 sao, thưởng, nút ra khơi. */
+  showStage(id: string): void {
+    const p = this.getProfile();
+    const d = STAGES.find((s) => s.id === id);
+    if (!d) return;
+    const st = p.campaign.stars[id] ?? 0;
+    const K = KIND_INFO[d.kind];
+    const starRow = (on: boolean, text: string): string => `<span><i class="ic">${icon(on ? "star" : "starOff")}</i>${esc(text)}</span>`;
+    const box = $("stageP");
+    box.innerHTML = `<h3><i class="ic">${icon(K.icon)}</i>${d.id} · ${esc(d.name)} <span class="badge">${esc(K.name)}</span></h3>
+      <p>${esc(d.tip)}</p>
+      <p><b class="gold">Mục tiêu:</b> ${esc(goalText(d))} · giới hạn ${fmtTime(d.time)}</p>
+      <div class="starsL">${starRow(st >= 1, "Thắng màn")}${starRow(st >= 2, "Không chìm lần nào")}${starRow(st >= 3, star3Text(d.star3))}</div>
+      <p><b class="gold">Thưởng:</b> ${costHtml(d.reward)}${st === 0 ? ` · <b class="gold">Lần đầu:</b> ${costHtml(d.first)}` : ""}</p>
+      <div class="row"><button class="pri" id="sailStageB">Ra khơi</button><button id="closeStageB">Đóng</button></div>`;
+    box.hidden = false;
+    $("sailStageB").onclick = () => this.onSail(id);
+    $("closeStageB").onclick = () => (box.hidden = true);
+  }
+}
+
+// ---------------- kết quả màn ----------------
+
+export function stageEndHtml(d: StageDef, stars: [boolean, boolean, boolean], won: boolean, r: RunReport | null): string {
+  const starRow = (on: boolean, text: string): string => `<span><i class="ic">${icon(on ? "star" : "starOff")}</i>${esc(text)}</span>`;
+  const list = `<div class="starsL">${starRow(won && stars[0], "Thắng màn")}${starRow(won && stars[1], "Không chìm lần nào")}${starRow(won && stars[2], star3Text(d.star3))}</div>`;
+  if (!r) return list;
+  const S = r.stage;
+  const got = r.gold + r.wood + r.iron + r.pearls + r.shards > 0 ? costHtml({ gold: r.gold, wood: r.wood, iron: r.iron, pearls: r.pearls, shards: r.shards }) : "Không có hàng nào";
+  const keep = S && !S.won ? `<p class="note">Thua màn: giữ lại ${Math.round(S.kept * 100)}% số đã cất về bến.</p>` : "";
+  const rw = S && S.won ? `<h3>Thưởng màn</h3><p>${costHtml(S.reward)}${Object.keys(S.first).length ? ` · <b class="gold">Lần đầu:</b> ${costHtml(S.first)}` : ""}</p>` : "";
+  const cap = `<p>Thuyền trưởng +${r.captainXp} kinh nghiệm${r.captainLevels ? ` · <b class="gold">lên cấp!</b>` : ""}</p>`;
+  const bps = r.blueprints.length ? `<p>Bản vẽ mới: ${r.blueprints.map((w) => esc(WEAPONS[w]?.name ?? w)).join(", ")}</p>` : "";
+  return `${list}<h3>Mang về</h3><p>${got}</p>${keep}${rw}${cap}${bps}`;
 }

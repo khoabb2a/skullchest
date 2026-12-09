@@ -11,7 +11,7 @@
 <div id="game"></div>
 
 <div class="hud" id="hud" hidden>
-  <div id="clock"><div id="bar"><div id="mark"></div></div><div id="clockT"></div><div id="wanted" aria-label="Truy nã"></div></div>
+  <div id="clock"><div id="bar"><div id="mark"></div></div><div id="clockT"></div><div id="wanted" aria-label="Truy nã"></div><div id="obj" class="pnl" hidden><span id="objT"></span><span id="objS"></span></div></div>
   <div id="tr">
     <div id="pocket" class="pnl" hidden></div>
     <div id="gold" class="pnl"><i class="ic" data-icon="coin"></i><span id="goldN">0</span></div>
@@ -51,6 +51,27 @@
     <h2>Chọn con tàu đầu tiên</h2>
     <p class="note">Mỗi tàu một lối chơi, nâng cấp theo hướng riêng. Ba tàu còn lại đóng sau ở Xưởng.</p>
     <div id="starterRow" class="items starterRow"></div>
+  </div>
+</div>
+<div class="ov" id="mapO" hidden>
+  <div class="card map">
+    <div class="mapTop">
+      <h2 id="mapH">Vịnh Ngọc Bích</h2>
+      <div id="mapStars" class="res"></div>
+      <div class="row"><button id="mapBackB">Về đảo</button></div>
+    </div>
+    <div id="mapChests" class="chests"></div>
+    <div id="mapPath" class="mapPath"></div>
+    <div id="stageP" class="stageP" hidden></div>
+  </div>
+</div>
+<div class="ov" id="stageEndO" hidden>
+  <div class="card wide stageEnd">
+    <h2 id="seH"></h2>
+    <div id="seStars" class="bigStars"></div>
+    <p class="note" id="seWhy"></p>
+    <div id="seBody"></div>
+    <div class="row"><button class="pri" id="seNextB">Màn tiếp</button><button id="seAgainB">Đánh lại</button><button id="seHomeB">Về đảo</button></div>
   </div>
 </div>
 <div class="ov" id="hubO" hidden>

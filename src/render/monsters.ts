@@ -165,3 +165,31 @@ export function makeTreasureMark(): THREE.Group {
   g.add(mesh(b));
   return g;
 }
+
+/** Tháp pháo canh đảo (màn Chiếm đảo): bệ đá ngầm, thân tháp tròn, lỗ châu mai, pháo trên đỉnh, cờ hải quân. */
+export function makeTower(): THREE.Group {
+  const b = new Builder();
+  // bệ đá nhô khỏi mặt nước
+  b.cyl(1.15, 1.35, 0.55, 8, PAL.stoneDark, { y: -0.3 });
+  b.cyl(1.0, 1.15, 0.25, 8, PAL.stone, { y: 0.2 });
+  // thân tháp: hai tầng đá, dải gạch tối ở giữa
+  b.cyl(0.72, 0.82, 1.3, 8, PAL.stone, { y: 0.45 });
+  b.cyl(0.74, 0.74, 0.12, 8, PAL.stoneDark, { y: 1.2 });
+  b.cyl(0.78, 0.72, 0.5, 8, PAL.stone, { y: 1.32 });
+  // lỗ châu mai quanh đỉnh
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    b.box(0.22, 0.22, 0.18, PAL.stoneDark, { x: Math.cos(a) * 0.7, y: 1.92, z: Math.sin(a) * 0.7, ry: -a });
+  }
+  // cửa sổ sáng ban đêm, cửa gỗ
+  b.box(0.16, 0.22, 0.05, PAL.window, { y: 1.45, z: 0.77 }, 1);
+  b.box(0.3, 0.42, 0.05, PAL.woodDark, { y: 0.62, z: 0.8 });
+  // pháo trên đỉnh và cột cờ
+  b.add(new THREE.CylinderGeometry(0.08, 0.11, 0.7, 6), PAL.black, { y: 1.98, z: 0.32, rx: Math.PI / 2 });
+  b.cyl(0.03, 0.03, 1.0, 4, PAL.woodDark, { x: -0.35, y: 1.82, z: -0.35 });
+  b.box(0.5, 0.28, 0.02, PAL.red, { x: -0.6, y: 2.62, z: -0.35 });
+  const g = new THREE.Group();
+  g.add(mesh(b));
+  return g;
+}
+

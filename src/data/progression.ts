@@ -135,7 +135,7 @@ export const SHIP_LEVELS: { cost: Cost; yard: number }[] = [
 
 /** Mỗi cấp tàu trên cấp 1 cộng thêm (theo dòng tàu: mỗi tàu mạnh lên đúng chỉ số đặc trưng). armorPct: +% giáp gốc. */
 export const SHIP_GROWTH: Record<string, Partial<Mods> & { armorPct?: number }> = {
-  sloop: { speed: 0.05, reload: 0.06, maxHp: 0.1 },
+  sloop: { speed: 0.05, reload: 0.06, maxHp: 0.12, damage: 0.03 },
   brig: { maxHp: 0.08, damage: 0.05, reload: 0.04 },
   frigate: { maxHp: 0.12, damage: 0.06, armorPct: 0.08 },
   junk: { cargo: 1, maxHp: 0.1, pickup: 0.05 },

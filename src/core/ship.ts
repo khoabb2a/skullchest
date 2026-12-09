@@ -126,7 +126,7 @@ export function collide(state: GameState, s: Ship): boolean {
     if (into > 0.2 && s.v > BALANCE.ship.hardHitSpeed) hard = true;
     s.v *= 1 - clamp(into, 0, 1) * 0.65;
   }
-  const R = BALANCE.worldRadius;
+  const R = state.radius;
   const d = Math.hypot(s.x, s.z);
   if (d > R) {
     s.x *= R / d;
@@ -156,7 +156,7 @@ export function avoidHeading(state: GameState, s: Ship, tx: number, tz: number):
 
 export function randomTarget(rng: Rng, state: GameState, s: Ship): void {
   for (let k = 0; k < 60; k++) {
-    const a = rng.range(0, Math.PI * 2), d = rng.range(15, BALANCE.worldRadius - 12);
+    const a = rng.range(0, Math.PI * 2), d = rng.range(15, state.radius - 12);
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (state.islands.every((I) => islandDistance(I, x, z) > 5)) {
       s.ai.tx = x;

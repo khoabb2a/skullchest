@@ -15,7 +15,10 @@ import { PLAYER_SHIPS, SHIPS } from "../data/ships";
 import type { ShipClassDef, SkillId } from "../data/types";
 import { ZERO_MODS, type Mods } from "../data/upgrades";
 import { STARTER_WEAPONS, WEAPONS } from "../data/weapons";
-import type { GameState, Loadout } from "./state";
+import { CHAPTERS, LOSE_KEEP, REPLAY_3STAR, stageById, STAGES } from "../data/stages";
+import type { RunResult, StageResult } from "./result";
+import type { Loadout } from "./state";
+export { runResult, stageResult, type RunResult, type StageResult } from "./result";
 
 // Hồ sơ người chơi (Đảo chính): tài nguyên, tàu, bản vẽ, sĩ quan, công trình, cấp thuyền trưởng.
 // Thuần dữ liệu và hàm, không đụng bộ nhớ trình duyệt (src/platform/storage.ts lo việc lưu).
@@ -59,6 +62,8 @@ export interface Profile {
   officers: string[];
   crew: string[];
   captain: { xp: number; level: number };
+  /** Hải trình: số sao cao nhất mỗi màn (đã thắng ≥ 1), rương chương đã mở ("1:0" = chương 1, mốc đầu). */
+  campaign: { stars: Record<string, number>; chests: string[]; last: string };
   best: number;
   runs: number;
   sound: boolean;
@@ -85,6 +90,7 @@ export function newProfile(): Profile {
     officers: [],
     crew: [],
     captain: { xp: 0, level: 1 },
+    campaign: { stars: {}, chests: [], last: "" },
     best: 0,
     runs: 0,
     sound: true,
@@ -126,6 +132,10 @@ export function parseProfile(json: string | null): Profile {
     if (Array.isArray(o.officers)) p.officers = o.officers.filter((id) => OFFICERS.some((x) => x.id === id));
     if (Array.isArray(o.crew)) p.crew = o.crew.filter((id) => p.officers.includes(id)).slice(0, crewSlots(p));
     if (o.captain) p.captain = { xp: num(o.captain.xp, 0), level: Math.max(1, num(o.captain.level, 1)) };
+    const cp = (o.campaign ?? {}) as Partial<Profile["campaign"]>;
+    p.campaign = { stars: {}, chests: [], last: typeof cp.last === "string" ? cp.last : "" };
+    for (const [id, n] of Object.entries(cp.stars ?? {})) if (stageById(id)) p.campaign.stars[id] = Math.max(0, Math.min(3, num(n, 0)));
+    if (Array.isArray(cp.chests)) p.campaign.chests = cp.chests.filter((c) => typeof c === "string");
     p.best = num(o.best, 0);
     p.runs = num(o.runs, 0);
     p.sound = o.sound !== false;
@@ -257,18 +267,6 @@ export function buildingBlock(p: Profile, id: BuildingId): string | null {
 
 // ---------------- lệnh ----------------
 
-/** Kết quả một chuyến/màn, rút gọn từ trạng thái lõi để cộng vào hồ sơ (dữ liệu thuần, gửi máy chủ được). */
-export interface RunResult {
-  gold: number;
-  wood: number;
-  iron: number;
-  pearls: number;
-  shards: number;
-  /** Kinh nghiệm thuyền trưởng kiếm trong chuyến (Ngọc Biển). */
-  runXp: number;
-  blueprints: string[];
-}
-
 export type Command =
   | { t: "chooseStarter"; ship: string }
   | { t: "buildShip"; ship: string }
@@ -280,7 +278,29 @@ export type Command =
   | { t: "toggleCrew"; officer: string }
   | { t: "upgradeBuilding"; building: BuildingId }
   | { t: "setSound"; on: boolean }
-  | { t: "finishRun"; result: RunResult };
+  | { t: "finishRun"; result: RunResult }
+  | { t: "finishStage"; result: StageResult }
+  | { t: "claimChest"; chapter: number; index: number };
+
+// ---------------- hải trình ----------------
+
+/** Màn mở khi màn trước đã thắng (màn đầu luôn mở). */
+export function stageUnlocked(p: Profile, id: string): boolean {
+  const i = STAGES.findIndex((s) => s.id === id);
+  if (i < 0) return false;
+  return i === 0 || (p.campaign.stars[STAGES[i - 1]!.id] ?? 0) > 0;
+}
+
+/** Tổng sao trong một chương. */
+export function chapterStars(p: Profile, chapter: number): number {
+  return STAGES.filter((s) => s.chapter === chapter).reduce((n, s) => n + (p.campaign.stars[s.id] ?? 0), 0);
+}
+
+/** Màn nên đánh tiếp: màn mở đầu tiên chưa thắng, hoặc màn cuối. */
+export function currentStage(p: Profile): string {
+  const s = STAGES.find((x) => stageUnlocked(p, x.id) && !(p.campaign.stars[x.id] ?? 0));
+  return s?.id ?? STAGES[STAGES.length - 1]!.id;
+}
 
 export interface RunReport {
   gold: number;
@@ -293,6 +313,8 @@ export interface RunReport {
   blueprints: string[];
   duplicateShards: number;
   best: boolean;
+  /** Màn chơi: thưởng màn, thưởng lần đầu, sao (cũ → mới), thua giữ lại phần nào. */
+  stage?: { id: string; won: boolean; reward: Cost; first: Cost; starsBefore: number; stars: number; kept: number };
 }
 
 export interface CommandResult {
@@ -307,14 +329,6 @@ export interface CommandResult {
 
 export function captainNeed(level: number): number {
   return Math.round(CAPTAIN.base * Math.pow(CAPTAIN.growth, level - 1));
-}
-
-/** Rút kết quả chuyến từ trạng thái lõi. */
-export function runResult(s: GameState): RunResult {
-  return {
-    gold: s.stats.gold, wood: s.stats.wood, iron: s.stats.iron, pearls: s.pocket.pearls, shards: s.pocket.shards,
-    runXp: s.runXp, blueprints: [...s.blueprints],
-  };
 }
 
 /** Áp một lệnh lên bản sao hồ sơ. Không bao giờ sửa hồ sơ truyền vào. */
@@ -391,39 +405,79 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
     case "setSound":
       p.sound = cmd.on;
       return { ok: true, profile: p };
-    case "finishRun": {
+    case "claimChest": {
+      const C = CHAPTERS.find((c) => c.id === cmd.chapter);
+      const tier = C?.chests[cmd.index];
+      const key = `${cmd.chapter}:${cmd.index}`;
+      if (!C || !tier) return fail("Không có rương này");
+      if (p.campaign.chests.includes(key)) return fail("Đã mở rương này");
+      if (chapterStars(p, cmd.chapter) < tier.stars) return fail(`Cần ${tier.stars} sao`);
+      p.campaign.chests.push(key);
+      give(p, tier.reward);
+      return { ok: true, profile: p };
+    }
+    case "finishStage": {
       const R = cmd.result;
-      const r: RunReport = {
-        gold: R.gold, wood: R.wood, iron: R.iron, pearls: R.pearls, shards: R.shards,
-        captainXp: 0, captainLevels: 0, blueprints: [], duplicateShards: 0, best: false,
-      };
-      give(p, { gold: r.gold, wood: r.wood, iron: r.iron, pearls: r.pearls, shards: r.shards });
-      for (const w of R.blueprints) {
-        if (!WEAPONS[w]?.blueprint) continue;
-        if (p.blueprints.includes(w)) {
-          r.duplicateShards += 3;
-          give(p, { shards: 3 });
-        } else {
-          p.blueprints.push(w);
-          r.blueprints.push(w);
+      const def = stageById(R.stage);
+      if (!def) return fail("Không có màn này");
+      if (!stageUnlocked(p, R.stage)) return fail("Màn chưa mở");
+      const before = p.campaign.stars[R.stage] ?? 0;
+      // thua: giữ một nửa số đã cất về bến (đồ bỏ túi, bản vẽ giữ hết)
+      const keep = R.won ? 1 : LOSE_KEEP;
+      const loot: RunResult = { ...R, gold: Math.floor(R.gold * keep), wood: Math.floor(R.wood * keep), iron: Math.floor(R.iron * keep) };
+      const r = collect(p, loot);
+      const reward: Cost = {}, first: Cost = {};
+      if (R.won) {
+        const k = before >= 3 ? REPLAY_3STAR : 1;
+        for (const [key, v] of Object.entries(def.reward) as [keyof Cost, number][]) reward[key] = Math.round(v * k);
+        give(p, reward);
+        if (before === 0) {
+          Object.assign(first, def.first);
+          give(p, first);
         }
+        p.campaign.stars[R.stage] = Math.max(before, Math.max(1, Math.min(3, R.stars)));
       }
-      r.captainXp = Math.round(R.runXp + R.gold / CAPTAIN.goldPerXp);
-      p.captain.xp += r.captainXp;
-      while (p.captain.xp >= captainNeed(p.captain.level)) {
-        p.captain.xp -= captainNeed(p.captain.level);
-        p.captain.level++;
-        r.captainLevels++;
-        give(p, CAPTAIN.reward);
-      }
-      if (R.gold > p.best) {
-        p.best = R.gold;
-        r.best = true;
-      }
-      p.runs++;
+      p.campaign.last = R.stage;
+      r.stage = { id: R.stage, won: R.won, reward, first, starsBefore: before, stars: p.campaign.stars[R.stage] ?? 0, kept: keep };
       return { ok: true, profile: p, report: r };
     }
+    case "finishRun": {
+      return { ok: true, profile: p, report: collect(p, cmd.result) };
+    }
   }
+}
+
+/** Cộng tài nguyên, bản vẽ, kinh nghiệm thuyền trưởng của một chuyến/màn vào hồ sơ (đã sao chép). */
+function collect(p: Profile, R: RunResult): RunReport {
+  const r: RunReport = {
+    gold: R.gold, wood: R.wood, iron: R.iron, pearls: R.pearls, shards: R.shards,
+    captainXp: 0, captainLevels: 0, blueprints: [], duplicateShards: 0, best: false,
+  };
+  give(p, { gold: r.gold, wood: r.wood, iron: r.iron, pearls: r.pearls, shards: r.shards });
+  for (const w of R.blueprints) {
+    if (!WEAPONS[w]?.blueprint) continue;
+    if (p.blueprints.includes(w)) {
+      r.duplicateShards += 3;
+      give(p, { shards: 3 });
+    } else {
+      p.blueprints.push(w);
+      r.blueprints.push(w);
+    }
+  }
+  r.captainXp = Math.round(R.runXp + R.gold / CAPTAIN.goldPerXp);
+  p.captain.xp += r.captainXp;
+  while (p.captain.xp >= captainNeed(p.captain.level)) {
+    p.captain.xp -= captainNeed(p.captain.level);
+    p.captain.level++;
+    r.captainLevels++;
+    give(p, CAPTAIN.reward);
+  }
+  if (R.gold > p.best) {
+    p.best = R.gold;
+    r.best = true;
+  }
+  p.runs++;
+  return r;
 }
 
 // ---------------- ra khơi ----------------

@@ -75,6 +75,12 @@ const SAIL_TRADER_MAIN = [
 ];
 const SAIL_TRADER_TOP = ["twwttwwtt", "twwttwwtt", "twwttwwtt", "twwttwwtt", "twwttwwtt"];
 
+// Thuyền vàng: buồm vàng kem, đồng xu lớn giữa buồm chính
+const SAIL_GOLD_MAIN = ["yywwyywwyyw", "yywwyywwyyw", "yywwdddwyyw", "yywdyyydwyw", "yywdyddydyw", "yywdyyydwyw", "yywwdddwyyw", "yywwyywwyyw"];
+const SAIL_GOLD_TOP = ["ywwyywwyy", "ywwyywwyy", "ywwyywwyy", "ywwyywwyy"];
+// tàu chỉ huy hải quân: buồm trắng viền xanh, sọc xanh giữa
+const SAIL_CAPTAIN_MAIN = ["bbbbbbbbbbb", "bwwwwwwwwwb", "bwwwbbbwwwb", "bwwwwwwwwwb", "bwwwbbbwwwb", "bwwwwwwwwwb", "bbbbbbbbbbb"];
+
 // Thuyền Mành: buồm vải nâu đỏ có nẹp tre ngang (kiểu thuyền buồm phương Đông), buồm chính có mặt trời
 const SAIL_JUNK = ["rrrrrrr", "rrrrrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr"];
 const SAIL_JUNK_MAIN = ["rrrrrrr", "rrrrrrr", "kkkkkkk", "rrryrrr", "rryyyrr", "kkyyykk", "rryyyrr", "rrryrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr"];
@@ -101,6 +107,18 @@ const SPECS: Record<string, HullSpec & { kind: Kind }> = {
     sails: { main: SAIL_JUNK_MAIN, top: SAIL_JUNK, fore: SAIL_JUNK, pal: { r: 0xc06a32, k: 0x4a2a1c, y: PAL.gold } },
     flag: ["rrrrr", "ryyyr", "rrrr."], flagPal: { r: PAL.crimson, y: PAL.gold },
     masts: [{ z: -0.05, h: 4.0, s: 1 }, { z: 1.0, h: 3.25, s: 0.78 }, { z: -1.2, h: 2.95, s: 0.68 }], quarter: 1.1, brace: 0.5, cargoZ: 0.45,
+  },
+  goldship: {
+    kind: "merchant", len: 4.0, beam: 0.95, deck: 0.62, hull: 0x5a3a52, hullDark: 0x3c2438, trim: PAL.gold,
+    sails: { main: SAIL_GOLD_MAIN, top: SAIL_GOLD_TOP, pal: { y: PAL.gold, w: PAL.cream, d: PAL.goldDark } },
+    flag: ["yyyyy", "ydddy", "yyyyy"], flagPal: { y: PAL.gold, d: PAL.goldDark },
+    masts: [{ z: -0.2, h: 4.0, s: 1.02 }, { z: 1.05, h: 3.5, s: 0.84 }], quarter: 1.0, brace: 0.55,
+  },
+  captain: {
+    kind: "navy", len: 4.0, beam: 0.86, deck: 0.66, hull: PAL.hullNavy, hullDark: PAL.hullNavyDark, trim: PAL.trimGold,
+    sails: { main: SAIL_CAPTAIN_MAIN, top: SAIL_NAVY_TOP, pal: { w: PAL.white, b: PAL.navyBlue } },
+    flag: ["rrrrrrrr", "ryyyyrr.", "rrrrrr.."], flagPal: { r: PAL.red, y: PAL.gold },
+    masts: [{ z: -0.2, h: 4.4, s: 1.06 }, { z: 1.05, h: 3.8, s: 0.86 }], quarter: 0.9, brace: -0.5,
   },
   merchant: {
     kind: "merchant", len: 3.6, beam: 0.86, deck: 0.6, hull: PAL.hullMerchant, hullDark: PAL.hullMerchantDark, trim: PAL.trimGreen,
@@ -391,7 +409,11 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
         b.box(0.03, 0.36, 0.06, PAL.goldDark, { x: side * (halfWidth(t, S.beam) + 0.012), y: sheer(t, S.deck) - 0.34, z });
       }
   // hàng hoá cố định trên boong tàu buôn
-  if (kind === "merchant") {
+  if (cls.model === "goldship") {
+    lootInto(b, "chest", { x: 0.28, y: S.deck - 0.03, z: 0.35, ry: 0.2 });
+    lootInto(b, "chest", { x: -0.26, y: S.deck - 0.03, z: 0.2, ry: -0.3 });
+    lootInto(b, "chest", { x: 0.0, y: S.deck + 0.3, z: 0.28, ry: 0.5 });
+  } else if (kind === "merchant") {
     lootInto(b, "crate", { x: 0.32, y: S.deck - 0.03, z: 0.95 });
     lootInto(b, "crate", { x: -0.3, y: S.deck - 0.03, z: 1.05, ry: 0.4 });
     lootInto(b, "ironbox", { x: 0.05, y: S.deck - 0.03, z: -0.35, ry: 0.2 });
@@ -419,7 +441,7 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
   const cargoY = sheer((cz + L / 2) / L, S.deck) - 0.03;
   cargo.position.set(0, cargoY, cz);
   g.add(cargo);
-  if (kind === "navy") g.scale.setScalar(1.12);
+  if (kind === "navy") g.scale.setScalar(cls.model === "captain" ? 1.2 : 1.12);
   if (kind === "admiral") g.scale.setScalar(1.1);
   return { group: g, body, cargo, cargoY };
 }

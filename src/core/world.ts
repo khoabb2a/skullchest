@@ -33,29 +33,47 @@ function makeIsland(rng: Rng, id: number, kind: Island["kind"], name: string, x:
   return I;
 }
 
-/** Sinh bản đồ Vịnh Ngọc Bích từ seed: Hang ổ ở giữa, 4 đảo kho báu, ~10 bãi đá. */
-export function generateIslands(seed: number): Island[] {
+/** Bố cục bản đồ: số đảo kho báu, rương mỗi đảo, khoảng cách từ bến, số bãi đá, đảo pháo đài. */
+export interface MapLayout {
+  radius: number;
+  islands: number;
+  chests: number;
+  dist: [number, number];
+  rocks: number;
+  /** Có đảo pháo đài (màn Chiếm đảo): thêm một đảo không rương. */
+  fort?: boolean;
+}
+
+/** Bản đồ biển mở (Biển êm): Hang ổ ở giữa, 4 đảo kho báu xa, ~10 bãi đá. */
+export const OPEN_SEA: MapLayout = { radius: BALANCE.worldRadius, islands: 4, chests: 4, dist: [40, 54], rocks: 10 };
+
+/** Sinh bản đồ từ seed: bến (Hang ổ) ở giữa, đảo kho báu rải quanh, bãi đá ngẫu nhiên. */
+export function generateIslands(seed: number, L: MapLayout = OPEN_SEA): Island[] {
   const rng = makeRng(seed ^ 0x9e3779b9);
   const out: Island[] = [];
   let id = 0;
   out.push(makeIsland(rng, id++, "home", "Hang ổ", 0, 0, 5, 0));
 
+  const n = L.islands + (L.fort ? 1 : 0);
   const base = rng.range(0, TAU);
   const names = [...TREASURE_NAMES];
-  for (let i = 0; i < 4; i++) {
-    const a = base + (i / 4) * TAU + rng.range(-0.35, 0.35);
-    const d = rng.range(40, 54);
+  for (let i = 0; i < n; i++) {
+    const a = base + (i / n) * TAU + rng.range(-0.3, 0.3);
+    const fort = !!L.fort && i === n - 1;
+    const d = fort ? L.dist[1] : rng.range(L.dist[0], L.dist[1]);
     const name = names.splice(rng.int(0, names.length - 1), 1)[0] ?? `Đảo ${i + 1}`;
-    out.push(makeIsland(rng, id++, "treasure", name, Math.cos(a) * d, Math.sin(a) * d, rng.range(4.8, 5.8), 4));
+    const I = makeIsland(rng, id++, "treasure", name, Math.cos(a) * d, Math.sin(a) * d, fort ? rng.range(5.6, 6.2) : rng.range(4.8, 5.8), fort ? 0 : L.chests);
+    if (fort) I.fort = true;
+    out.push(I);
   }
 
-  const R = BALANCE.worldRadius - 16;
-  for (let k = 0, n = 0; k < 300 && n < 10; k++) {
+  const R = L.radius - 16;
+  for (let k = 0, m = 0; k < 300 && m < L.rocks; k++) {
     const x = rng.range(-R, R), z = rng.range(-R, R);
-    if (Math.hypot(x, z) < 15) continue;
+    if (Math.hypot(x, z) < 15 || Math.hypot(x, z) > R) continue;
     if (out.some((I) => Math.hypot(I.x - x, I.z - z) < I.r + 9)) continue;
     out.push(makeIsland(rng, id++, "rock", "", x, z, rng.range(1.3, 2.4), 0));
-    n++;
+    m++;
   }
   return out;
 }

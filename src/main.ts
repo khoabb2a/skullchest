@@ -6,8 +6,10 @@ import { audioOn, setAudio, sfx, unlockAudio } from "./audio/sfx";
 import { chooseCard, openChoice } from "./core/cards";
 import { createGame, endRun, spawnShip, step, useSkill } from "./core/game";
 import { buyOffer, robTrader } from "./core/happen";
-import { applyCommand, defaultLoadout, loadoutFromProfile, parseProfile, runResult, type Command, type CommandResult, type RunReport } from "./core/profile";
+import { applyCommand, currentStage, defaultLoadout, loadoutFromProfile, parseProfile, runResult, stageResult, stageUnlocked, type Command, type CommandResult, type RunReport } from "./core/profile";
+import { nextStage, stageById } from "./data/stages";
 import { emptyInput, type GameEvent, type GameState } from "./core/state";
+import { quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/replay";
 import { BALANCE } from "./data/balance";
 import { SHIPS } from "./data/ships";
 import type { ShipClassDef } from "./data/types";
@@ -17,7 +19,8 @@ import { InputManager } from "./input/input";
 import { loadNumber, loadText, saveText } from "./platform/storage";
 import { GameView, type Snapshot } from "./render/view";
 import { Hud } from "./ui/hud";
-import { endReport, HubScreen, showChoice, showStarter, showTrade } from "./ui/screens";
+import { ICONS } from "./ui/icons";
+import { endReport, HubScreen, MapScreen, showChoice, showStarter, showTrade, stageEndHtml } from "./ui/screens";
 
 // Vòng lặp: logic chạy bước cố định 30 lần/giây, phần vẽ nội suy theo tốc độ màn hình.
 // Chế độ: màn đầu → Hang ổ (nâng cấp giữa các chuyến) → ra khơi (chọn thẻ thì thời gian chậm lại,
@@ -31,7 +34,7 @@ addEventListener("error", (e) => {
   b.textContent = `Lỗi: ${e.message}`;
 });
 
-type Mode = "title" | "starter" | "hub" | "play" | "pause" | "trade" | "end";
+type Mode = "title" | "starter" | "hub" | "map" | "play" | "pause" | "trade" | "end";
 
 // hồ sơ Hang ổ (kỷ lục của bản M0 chuyển sang luôn)
 let profile = parseProfile(loadText("profile"));
@@ -46,6 +49,9 @@ let state: GameState = createGame({ seed: 1, endless: true, loadout: loadoutFrom
 let mode: Mode = "title";
 const prev = new Map<number, Snapshot>();
 let shownChoice: GameState["choice"] = null;
+/** Nhật ký đầu vào của màn đang chơi (để sau này máy chủ chạy lại xác nhận), và của màn vừa xong. */
+let recorder: Recorder | null = null;
+let lastReplay: ReplayLog | null = null;
 let lastStars = 0;
 
 const input = new InputManager({
@@ -82,6 +88,9 @@ function runCommand(cmd: Command, okMsg = ""): CommandResult {
     saveProfile();
   }
   const msg = r.ok ? okMsg : (r.reason ?? "");
+  if (mode === "map" && msg) {
+    if (r.ok) sfx.coin();
+  }
   if (mode === "hub") {
     $("hubMsg").textContent = msg;
     clearTimeout(msgTimer);
@@ -93,6 +102,7 @@ function runCommand(cmd: Command, okMsg = ""): CommandResult {
 }
 
 const hub = new HubScreen(() => profile, runCommand);
+const map = new MapScreen(() => profile, (id) => startStage(id), runCommand);
 
 function homeKey(): string {
   return `${profile.ship}|${profile.ships[profile.ship]?.level ?? 0}|${Object.values(profile.buildings).join(",")}`;
@@ -116,7 +126,7 @@ function snapshot(): void {
 }
 
 function hideOverlays(): void {
-  for (const id of ["titleO", "starterO", "hubO", "endO", "pauseO", "tradeO"]) $(id).hidden = true;
+  for (const id of ["titleO", "starterO", "hubO", "mapO", "endO", "stageEndO", "pauseO", "tradeO"]) $(id).hidden = true;
   showChoice(null, pickCard);
   shownChoice = null;
   input.cardKeys = false;
@@ -154,8 +164,74 @@ function needStarter(then: () => void): boolean {
   return true;
 }
 
+/** Bản đồ chương (Hải trình): chọn màn để ra khơi. */
+function toMap(select?: string): void {
+  if (needStarter(() => toMap())) return;
+  mode = "map";
+  if (worldKey !== homeKey() || state.stage || !state.endless) titleWorld();
+  hud.show(false);
+  hideOverlays();
+  $("mapO").hidden = false;
+  map.render(select);
+}
+
+/** Ra khơi một màn của chương. */
+function startStage(id: string): void {
+  const def = stageById(id);
+  if (!def || !stageUnlocked(profile, id)) return;
+  const seed = (Math.random() * 1e9) | 0;
+  const loadout = loadoutFromProfile(profile);
+  recorder = new Recorder(seed, id, loadout);
+  state = createGame({ seed, loadout: structuredClone(loadout), stage: def });
+  view.titleFocus = null;
+  view.setWorld(state, {});
+  snapshot();
+  input.clear();
+  hideOverlays();
+  hud.clearToasts();
+  mode = "play";
+  lastStars = 0;
+  hud.show(true);
+  hud.setSignature(state.loadout.signature);
+  input.signature = state.loadout.signature;
+  hud.toast(`${def.id} ${def.name}: ${goalLine(id)}`, 3, true);
+  sfx.bell();
+}
+
+function goalLine(id: string): string {
+  const d = stageById(id)!;
+  return d.kind === "raid" ? `chở ${d.goal} món về bến` : d.kind === "fleet" ? `sống sót qua ${d.goal} đợt` : d.kind === "chase" ? "hạ thuyền vàng" : d.kind === "fort" ? `phá ${d.goal} tháp pháo` : "hạ soái hạm";
+}
+
+/** Kết thúc màn: cộng thưởng qua lệnh finishStage, hiện sao và phần thưởng. */
+function showStageEnd(): void {
+  mode = "end";
+  hideOverlays();
+  hud.show(false);
+  const S = state.stage!;
+  const won = S.result === "won";
+  lastReplay = recorder?.finish(state) ?? null;
+  recorder = null;
+  const r = runCommand({ t: "finishStage", result: stageResult(state) });
+  $("seH").textContent = won ? `Thắng! ${S.def.id} ${S.def.name}` : `Thua màn ${S.def.id}`;
+  $("seStars").innerHTML = [0, 1, 2].map((i) => `<i class="ic ${won && S.stars[i] ? "on" : ""}">${won && S.stars[i] ? ICONS.star : ICONS.starOff}</i>`).join("");
+  $("seWhy").textContent = won ? "" : S.reason;
+  $("seBody").innerHTML = stageEndHtml(S.def, S.stars, won, r.report ?? null);
+  const nx = nextStage(S.def.id);
+  const canNext = won && !!nx;
+  $("seNextB").hidden = !canNext;
+  $("seNextB").onclick = () => nx && toMap(nx.id);
+  $("seAgainB").onclick = () => startStage(S.def.id);
+  $("stageEndO").hidden = false;
+  if (won) {
+    sfx.level();
+    [0, 1, 2].forEach((i) => S.stars[i] && setTimeout(() => sfx.card(), 250 * i + 200));
+  } else sfx.horn(0.8);
+}
+
 function newRun(endless: boolean): void {
   if (needStarter(() => newRun(endless))) return;
+  recorder = null;
   state = createGame({ seed: (Math.random() * 1e9) | 0, endless, loadout: loadoutFromProfile(profile) });
   view.titleFocus = null;
   view.setWorld(state, profile.buildings);
@@ -226,7 +302,8 @@ function showEnd(): void {
 function togglePause(): void {
   if (mode === "play") {
     mode = "pause";
-    $("pauseC").innerHTML = "";
+    $("pauseC").innerHTML = state.stage ? `<p>${state.stage.def.id} ${state.stage.def.name}: ${goalLine(state.stage.def.id)}</p>` : "";
+    $("quitB").textContent = state.stage ? "Rút lui (thua màn)" : "Kết thúc chuyến";
     $("pauseO").hidden = false;
   } else if (mode === "pause") {
     mode = "play";
@@ -247,6 +324,7 @@ function act<T>(f: () => T): T {
 function pickCard(i: number): void {
   if (mode !== "play" || !state.choice) return;
   unlockAudio();
+  recorder?.action("card", i);
   if (act(() => chooseCard(state, i))) sfx.card();
 }
 
@@ -259,6 +337,7 @@ function openTrade(): void {
 
 function renderTrade(): void {
   showTrade(state, (i) => {
+    recorder?.action("buy", i);
     const why = act(() => buyOffer(state, i));
     if (why) hud.toast(why, 1.6, true);
     else sfx.coin();
@@ -461,8 +540,25 @@ function handleEvents(events: GameEvent[]): void {
         sfx.level();
         hud.toast(`Nhận bản vẽ ${WEAPONS[e.weaponId]?.name ?? ""}!`, 2.6, true);
         break;
+      case "wave":
+        sfx.horn(0.9);
+        hud.toast(e.n === e.total ? `Đợt cuối ${e.n}/${e.total}!` : `Đợt ${e.n}/${e.total} tới!`, 2.4, true);
+        break;
+      case "towerDown":
+        view.addShake(0.35);
+        hud.toast(e.left ? `Phá một tháp pháo! Còn ${e.left}` : "Phá hết tháp pháo!", 2, true);
+        break;
+      case "goalUp":
+        if (state.stage?.def.kind === "raid" && e.progress < e.goal) hud.toast(`Chở về ${e.progress}/${e.goal} món`, 1.2);
+        break;
+      case "stageEnd":
+        hud.clearToasts();
+        hud.toast(e.won ? "THẮNG!" : e.reason === "Hết giờ" ? "Hết giờ!" : "Thua màn", 2.2, true);
+        if (e.won) sfx.level();
+        break;
       case "end":
-        showEnd();
+        if (state.stage) showStageEnd();
+        else showEnd();
         break;
       default:
         break;
@@ -473,7 +569,7 @@ function handleEvents(events: GameEvent[]): void {
 // ---------------- nút giao diện ----------------
 $("startB").onclick = () => {
   unlockAudio();
-  newRun(false);
+  toMap();
 };
 $("easyB").onclick = () => {
   unlockAudio();
@@ -485,8 +581,10 @@ $("hubB").onclick = () => {
 };
 $("sailB").onclick = () => {
   unlockAudio();
-  newRun(false);
+  toMap();
 };
+$("mapBackB").onclick = toHub;
+$("seHomeB").onclick = toHub;
 $("hubBackB").onclick = toTitle;
 $("againB").onclick = () => newRun(state.endless);
 $("toHubB").onclick = toHub;
@@ -494,11 +592,14 @@ $("resB").onclick = togglePause;
 $("pauseB").onclick = togglePause;
 $("quitB").onclick = () => {
   $("pauseO").hidden = true;
+  recorder?.action("quit");
   endRun(state);
-  showEnd();
+  if (state.stage) showStageEnd();
+  else showEnd();
 };
 $("leaveB").onclick = closeTrade;
 $("robB").onclick = () => {
+  recorder?.action("rob");
   act(() => robTrader(state));
   closeTrade();
 };
@@ -540,7 +641,9 @@ function frame(now: number): void {
     while (acc >= DT) {
       acc -= DT;
       snapshot();
-      step(state, input.read(), DT);
+      const inp = quantize(input.read());
+      recorder?.input(inp);
+      step(state, inp, DT);
       handleEvents(state.events);
       if (mode !== "play") break;
     }
@@ -549,7 +652,7 @@ function frame(now: number): void {
       showChoice(state.choice, pickCard);
       input.cardKeys = !!state.choice;
     }
-  } else if (mode === "title" || mode === "hub" || mode === "starter") {
+  } else if (mode === "title" || mode === "hub" || mode === "starter" || mode === "map") {
     // màn đầu, Hang ổ: thế giới vẫn chạy, tàu người chơi đứng ở bến
     acc += dt;
     while (acc >= DT) {
@@ -558,7 +661,7 @@ function frame(now: number): void {
       step(state, emptyInput(), DT);
     }
   }
-  const alpha = mode === "play" || mode === "title" || mode === "hub" || mode === "starter" ? acc / DT : 1;
+  const alpha = mode === "play" || mode === "title" || mode === "hub" || mode === "starter" || mode === "map" ? acc / DT : 1;
   view.lowerPlayer = mode === "play" && !!state.choice;
   view.render(state, prev, alpha, mode === "pause" || mode === "trade" ? 0 : dt * (mode === "play" && state.choice ? CARD_RULES.slowMo : 1), mode === "pause" || mode === "trade" ? 0 : dt);
   if (mode === "play" || mode === "trade") hud.update(state, dt, (x, y, z) => view.project(x, y, z));
@@ -588,6 +691,18 @@ Object.assign(window, {
     start: (endless = false) => {
       if (!profile.ship) runCommand({ t: "chooseStarter", ship: "sloop" });
       newRun(endless);
+    },
+    /** Kiểm thử: ra khơi một màn (mặc định màn đang tới). */
+    stage: (id?: string) => {
+      if (!profile.ship) runCommand({ t: "chooseStarter", ship: "sloop" });
+      startStage(id ?? currentStage(profile));
+    },
+    map: () => toMap(),
+    /** Kiểm thử: chạy lại nhật ký đầu vào của màn vừa xong, so dấu vân tay trận. */
+    verifyReplay: () => {
+      if (!lastReplay) return null;
+      const st = replay(lastReplay);
+      return { ok: stateHash(st) === lastReplay.hash, steps: lastReplay.steps, frames: lastReplay.frames.length, actions: lastReplay.actions.length, size: JSON.stringify(lastReplay).length };
     },
     /** Kiểm thử: chọn tàu đầu (bỏ qua màn chọn tàu). */
     choose: (id: string) => {

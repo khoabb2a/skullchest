@@ -256,3 +256,60 @@ button.danger { background: var(--red); color: #fff; }
   .item.pick p { font-size: 16px; }
 }
 @media (max-height: 460px) { .item.pick .stats { display: none; } .card.starter > .note { display: none; } }
+
+/* mục tiêu màn trên HUD */
+#obj { margin-top: 4px; display: flex; gap: 8px; align-items: center; font-size: 20px; padding: 2px 8px; width: max-content; max-width: 46vw; }
+#objS { display: inline-flex; gap: 1px; }
+#objS .ic { width: 16px; height: 16px; }
+#obj.up { animation: pop 0.35s; }
+/* bản đồ chương */
+.card.map { max-width: min(1000px, 96vw); text-align: left; padding: 12px 14px; position: relative; }
+.mapTop { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mapTop h2 { margin: 0; }
+.chests { display: flex; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.chests button { font-size: 18px; padding: 2px 8px; display: inline-flex; gap: 4px; align-items: center; }
+.chests button .ic { width: 20px; height: 20px; }
+.chests button.done { opacity: 0.55; }
+.mapPath { position: relative; height: clamp(210px, 46vh, 330px); background: radial-gradient(ellipse at 50% 60%, #22517c, #163a5e 70%); border: 2px solid var(--edge); border-radius: 4px; overflow: hidden; }
+.mapPath svg.route { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.node { position: absolute; z-index: 1; transform: translate(-50%, -50%); width: 58px; height: 58px; border-radius: 50%; border: 3px solid var(--shadow); background: #f4f1e6;
+  box-shadow: 0 3px 0 var(--shadow); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+.node .ic { width: 26px; height: 26px; }
+.node b { font-size: 15px; line-height: 0.9; color: var(--navy); font-weight: 400; }
+.node.boss { width: 70px; height: 70px; background: #ffd84a; }
+.node.locked { background: #59607e; cursor: default; filter: grayscale(0.6); }
+.node.cur { outline: 3px solid var(--gold); outline-offset: 2px; animation: curGlow 1.2s infinite; }
+@keyframes curGlow { 50% { outline-color: #fff6c0; } }
+.node .st { position: absolute; bottom: -16px; display: flex; gap: 0; }
+.node .st .ic { width: 14px; height: 14px; }
+.mapNext { position: absolute; right: 10px; bottom: 8px; font-size: 18px; color: #9fe6e0; }
+.stageP { position: absolute; inset: 0; z-index: 3; background: rgba(12, 16, 40, 0.94); padding: 14px 18px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+.stageP h3 { margin: 0; color: var(--gold); font-weight: 400; font-size: 30px; display: flex; gap: 8px; align-items: center; }
+.stageP p { margin: 0; font-size: 21px; }
+.stageP .starsL { display: grid; gap: 2px; font-size: 20px; }
+.stageP .starsL span { display: flex; gap: 6px; align-items: center; }
+.stageP .starsL .ic { width: 18px; height: 18px; }
+.stageP .row { margin-top: auto; }
+/* kết quả màn */
+.bigStars { display: flex; justify-content: center; gap: 10px; margin: 4px 0 2px; }
+.bigStars .ic { width: 54px; height: 54px; }
+.bigStars .ic.on { animation: starIn 0.45s backwards; }
+.bigStars .ic:nth-child(2).on { animation-delay: 0.25s; }
+.bigStars .ic:nth-child(3).on { animation-delay: 0.5s; }
+@keyframes starIn { from { transform: scale(2.2) rotate(-25deg); opacity: 0; } }
+.stageEnd .starsL { display: grid; justify-content: center; gap: 2px; font-size: 20px; margin-bottom: 8px; }
+.stageEnd .starsL span { display: flex; gap: 6px; align-items: center; }
+.stageEnd .starsL .ic { width: 18px; height: 18px; }
+.stageEnd h3 { margin: 6px 0 2px; color: var(--gold); font-weight: 400; }
+@media (max-height: 460px) { .node { width: 48px; height: 48px; } .node.boss { width: 58px; height: 58px; } .bigStars .ic { width: 40px; height: 40px; } .stageP h3 { font-size: 24px; } }
+.node:active { transform: translate(-50%, calc(-50% + 2px)); }
+@media (max-height: 460px) {
+  .chests .chR { display: none; }
+  .mapPath { height: calc(100vh - 140px); }
+  .stageEnd .starsL { display: none; }
+  .stageEnd h2 { font-size: 30px; margin: 0; }
+  .stageEnd h3 { margin: 2px 0; font-size: 22px; }
+  .stageEnd p { margin: 2px 0; font-size: 19px; }
+  .stageP p { font-size: 18px; }
+  .stageP .starsL { font-size: 17px; }
+}

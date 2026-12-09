@@ -9,26 +9,34 @@ import { angDiff, heading, makeRng } from "./math";
 import { defaultLoadout } from "./profile";
 import { avoidHeading, createShip, maxSpeed, nearIsland, randomTarget, steerManual, steerToward } from "./ship";
 import type { GameState, Loadout, PlayerInput, Ship, SkillId } from "./state";
-import { generateIslands, islandDistance } from "./world";
+import { newStageState, setupStage, stageDelivered, stepStage } from "./stage";
+import { generateIslands, islandDistance, OPEN_SEA } from "./world";
+import type { StageDef } from "../data/stages";
 
 export { spawnShip } from "./actions";
 
 export interface NewGameOptions {
   seed?: number;
   endless?: boolean;
-  /** Cấu hình chuyến từ hồ sơ Hang ổ; bỏ trống = xuồng bậc I, 4 vũ khí thường. */
+  /** Cấu hình chuyến từ hồ sơ; bỏ trống = xuồng cấp 1, vũ khí thường. */
   loadout?: Loadout;
+  /** Màn chơi (bản đồ, mục tiêu, địch theo màn). Bỏ trống = biển mở (Biển êm). */
+  stage?: StageDef;
 }
 
 export function createGame(opts: NewGameOptions = {}): GameState {
   const seed = opts.seed ?? 1;
   const endless = !!opts.endless;
   const loadout = opts.loadout ?? defaultLoadout();
-  const islands = generateIslands(seed);
+  const stage = opts.stage;
+  const layout = stage ? { ...stage.map, fort: stage.kind === "fort" } : OPEN_SEA;
+  const islands = generateIslands(stage ? stage.seed : seed, layout);
   const home = islands[0]!;
   const player = createShip(1, loadout.ship, home.dockX, home.dockZ + 1, 0, loadout.weapons, loadout.weaponLevel);
   const state: GameState = {
     seed,
+    radius: layout.radius,
+    stage: stage ? newStageState(stage) : null,
     rng: makeRng(seed),
     t: 0,
     endless,
@@ -83,7 +91,8 @@ export function createGame(opts: NewGameOptions = {}): GameState {
   refreshPlayer(state);
   player.hp = player.cls.maxHp;
   state.happen = planHappenings(state);
-  for (let i = 0; i < BALANCE.spawn.merchants; i++) spawnShip(state, SHIPS.merchant!);
+  if (state.stage) setupStage(state);
+  else for (let i = 0; i < BALANCE.spawn.merchants; i++) spawnShip(state, SHIPS.merchant!);
   return state;
 }
 
@@ -92,7 +101,7 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   state.events.length = 0;
   if (state.over) return;
   state.t += dt;
-  if (!state.endless && state.t >= BALANCE.runSeconds) {
+  if (!state.stage && !state.endless && state.t >= BALANCE.runSeconds) {
     endRun(state);
     return;
   }
@@ -111,11 +120,19 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   }
   stepSinking(state, dt);
   stepLoot(state, dt);
-  stepSpawns(state, dt);
+  if (state.stage) stepStage(state, dt);
+  else stepSpawns(state, dt);
 }
 
 export function endRun(state: GameState): void {
   if (state.over) return;
+  // rút lui giữa màn: tính là thua
+  const S = state.stage;
+  if (S && !S.result) {
+    S.result = "lost";
+    S.reason = "Rút lui";
+    S.doneAt = state.t;
+  }
   state.over = true;
   state.choice = null;
   state.stats.lostCargo += state.cargo.length;
@@ -305,6 +322,7 @@ function stepDocks(state: GameState, dt: number): void {
       state.haul++;
       state.events.push({ type: "bank", kind, gold });
       gainXp(state, BALANCE.xp.perBanked);
+      stageDelivered(state);
     }
   } else state.unloadTimer = 0;
 
@@ -371,7 +389,8 @@ function stepAi(state: GameState, s: Ship, dt: number): void {
   const dP = Math.hypot(s.x - p.x, s.z - p.z);
 
   if (s.faction === "merchant") {
-    if (playerUp && dP < 7 && s.ai.flee <= 0) s.ai.flee = 4;
+    const gold = s.cls.id === "gold_ship";
+    if (playerUp && dP < (gold ? 11 : 7) && s.ai.flee <= 0) s.ai.flee = gold ? 5 : 4;
     if (s.ai.flee > 0) {
       s.ai.flee -= dt;
       steerToward(state, s, avoidHeading(state, s, s.x + (s.x - p.x), s.z + (s.z - p.z)), s.cls.maxSpeed, dt);
@@ -382,6 +401,17 @@ function stepAi(state: GameState, s: Ship, dt: number): void {
     return;
   }
 
+  // hộ tống: bám theo thuyền vàng tới khi người chơi lại gần (16 đơn vị)
+  if (s.ai.guard !== undefined) {
+    const g = state.ships.find((o) => o.id === s.ai.guard && o.sinking === 0);
+    if (!g) s.ai.guard = undefined;
+    else if (!playerUp || (dP > 16 && Math.hypot(g.x - p.x, g.z - p.z) > 16)) {
+      const bx = g.x - Math.sin(g.a) * 3 + Math.cos(g.a) * s.ai.side * 2.5, bz = g.z - Math.cos(g.a) * 3 - Math.sin(g.a) * s.ai.side * 2.5;
+      steerToward(state, s, avoidHeading(state, s, bx, bz), Math.min(s.cls.maxSpeed, g.v + 1.2), dt);
+      autoFire(state, s, dt);
+      return;
+    }
+  }
   // hải quân: giữ mình ngang mạn người chơi ở cự ly ~7 để xoay mạn bắn
   if (!playerUp) {
     if (Math.hypot(s.ai.tx - s.x, s.ai.tz - s.z) < 4) randomTarget(state.rng, state, s);

@@ -5,6 +5,7 @@ import { TAU } from "./math";
 import { createShip, randomTarget } from "./ship";
 import type { GameState, Ship } from "./state";
 import { freeSeaPoint } from "./world";
+import { stagePlayerSunk } from "./stage";
 
 // Hành động dùng chung giữa vòng chơi chính và các sự kiện lớn: sinh tàu, gây sát thương, đánh chìm,
 // rơi đồ, Ngọc Biển, truy nã.
@@ -15,7 +16,7 @@ export const isCargo = (k: LootKind): k is CargoKind => CARGO_KINDS.includes(k);
 export function spawnShip(state: GameState, cls: ShipClassDef, at?: [number, number]): Ship {
   const p = state.player;
   const minAway = cls.faction === "navy" ? 32 : 20;
-  const [x, z] = at ?? freeSeaPoint(state.rng, state.islands, 25, BALANCE.worldRadius - 10, p.x, p.z, minAway);
+  const [x, z] = at ?? freeSeaPoint(state.rng, state.islands, Math.min(25, state.radius * 0.4), state.radius - 10, p.x, p.z, Math.min(minAway, state.radius * 0.55));
   const s = createShip(state.nextId++, cls, x, z, state.rng.range(0, TAU));
   s.v = cls.maxSpeed > 0 ? 2 : 0;
   randomTarget(state.rng, state, s);
@@ -94,6 +95,8 @@ export function sinkShip(state: GameState, s: Ship): void {
     dropLoot(state, s.x, s.z, state.cargo.splice(0), 0.5);
     const R = BALANCE.respawn;
     state.respawnTotal = state.respawnTimer = Math.min(R.max, R.base + R.perExtra * (state.stats.timesSunk - 1));
+    // màn chơi: chìm quá số lần hồi sinh là thua màn, không ra khơi lại
+    if (stagePlayerSunk(state)) state.respawnTotal = state.respawnTimer = 999;
     // chìm tàu: hải quân mất dấu một sao; hợp đồng "truy nã mà vẫn sống" tính lại từ đầu
     const before = Math.floor(state.wanted);
     state.wanted = Math.max(0, state.wanted - 1);
@@ -105,7 +108,7 @@ export function sinkShip(state: GameState, s: Ship): void {
   const E = BALANCE.events;
   // mảnh bản đồ kho báu: chỉ rơi khi chưa đủ mảnh và chưa có kho báu đang chờ đào
   const mapCh = E.mapDrop[s.faction] ?? 0;
-  if (!state.happen.treasure && state.pocket.maps < state.loadout.mapPieces && state.rng.next() < mapCh) drops.push("map");
+  if (!state.stage && !state.happen.treasure && state.pocket.maps < state.loadout.mapPieces && state.rng.next() < mapCh) drops.push("map");
   if ((s.faction === "navy" || s.faction === "merchant") && state.rng.next() < E.shardDrop) drops.push("shard");
   dropLoot(state, s.x, s.z, drops, 0.5, s.cls.radius * 1.6);
   if (s.faction === "merchant") {

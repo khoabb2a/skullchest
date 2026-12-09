@@ -15,6 +15,14 @@ import { freeSeaPoint, islandDistance, islandRadiusAt } from "./world";
 export function planHappenings(state: GameState): Happenings {
   const E = BALANCE.events, rng = state.rng;
   if (state.endless) return { whale: null, trader: null, treasure: null, kraken: null };
+  const D = state.stage?.def;
+  if (D)
+    return {
+      whale: D.whaleAt !== undefined ? { at: D.whaleAt, phase: "wait", t: 0, x: 0, z: 0, r: 0, passed: false } : null,
+      trader: D.traderAt !== undefined ? { at: D.traderAt, shipId: null, until: 0, offers: [], robbed: false, docked: false, left: false } : null,
+      treasure: null,
+      kraken: null,
+    };
   return {
     whale: { at: rng.range(E.whaleWindow[0], E.whaleWindow[1]), phase: "wait", t: 0, x: 0, z: 0, r: 0, passed: false },
     trader: rng.next() < E.traderChance ? { at: rng.range(E.traderWindow[0], E.traderWindow[1]), shipId: null, until: 0, offers: [], robbed: false, docked: false, left: false } : null,
@@ -41,7 +49,7 @@ function openWater(state: GameState, cx: number, cz: number, rMin: number, rMax:
   for (let k = 0; k < 60; k++) {
     const a = state.rng.range(0, TAU), d = state.rng.range(rMin, rMax);
     const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-    if (Math.hypot(x, z) > BALANCE.worldRadius - 12 || Math.hypot(x - state.home.x, z - state.home.z) < minHome) continue;
+    if (Math.hypot(x, z) > state.radius - 12 || Math.hypot(x - state.home.x, z - state.home.z) < minHome) continue;
     const di = Math.min(...state.islands.map((I) => islandDistance(I, x, z)));
     if (di >= minIsland) return [x, z];
     if (di > bestD) {

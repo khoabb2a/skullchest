@@ -13,7 +13,7 @@ export type CargoKind = "chest" | "crate" | "ironbox";
 export type LootKind = CargoKind | "map" | "pearl" | "shard";
 export type Rarity = "common" | "rare" | "epic";
 /** Hình dạng mô hình để phần vẽ dựng đúng con tàu / quái. */
-export type ModelKind = "sloop" | "brig" | "frigate" | "junk" | "merchant" | "navy" | "admiral" | "trader" | "kraken" | "tentacle";
+export type ModelKind = "sloop" | "brig" | "frigate" | "junk" | "merchant" | "navy" | "captain" | "admiral" | "goldship" | "trader" | "tower" | "kraken" | "tentacle";
 /** Nội tại riêng của từng dòng tàu (GDD v2, mục "Tàu"). */
 export type ShipPassive = "lightLoad" | "crowdFire" | "longRange" | "steadyHold";
 /**
