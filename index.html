@@ -4,7 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1c2140">
-<link rel="icon" href="data:,">
+<meta name="description" content="Hải chiến pixel: tự lái tàu, cướp hàng, chất rương lên boong và chở về bến.">
+<!-- cài vào màn hình chính: mở toàn màn hình như app (iOS dùng các thẻ apple-*, Android dùng manifest) -->
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" href="./icons/favicon-32.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rương Đầu Lâu">
 <title>Rương Đầu Lâu</title>
 </head>
 <body>
@@ -38,10 +46,11 @@
 </div>
 
 <div class="ov" id="titleO">
-  <div class="card bare">
+  <div class="scene" data-art="splash" aria-hidden="true"></div>
+  <div class="titleBox">
     <h1 class="logo">RƯƠNG<span>ĐẦU LÂU</span></h1>
-    <p class="pnl">Cướp tàu buôn, chất rương lên boong, chở về bến trước khi hết giờ. Pháo tự bắn khi địch vào góc mạn.</p>
-    <div class="row"><button class="pri" id="startB">Ra khơi</button><button id="hubB">Hang ổ</button><button id="easyB">Biển êm</button><button id="sndB">Âm thanh: bật</button></div>
+    <p class="tagline">Cướp tàu buôn, chất rương lên boong, chở về bến trước khi hết giờ.</p>
+    <div class="row"><button class="pri" id="hubB">Vào đảo</button><button id="startB">Hải trình</button><button id="easyB">Biển êm</button><button id="sndB">Âm thanh: bật</button></div>
     <p class="note" id="bestT"></p>
     <p class="note">Bản thử nghiệm v2 · giai đoạn A</p>
   </div>
@@ -53,17 +62,26 @@
     <div id="starterRow" class="items starterRow"></div>
   </div>
 </div>
-<div class="ov" id="mapO" hidden>
-  <div class="card map">
-    <div class="mapTop">
-      <h2 id="mapH">Vịnh Ngọc Bích</h2>
-      <div id="mapStars" class="res"></div>
-      <div class="row"><button id="mapBackB">Về đảo</button></div>
-    </div>
-    <div id="mapChests" class="chests"></div>
-    <div id="mapPath" class="mapPath"></div>
-    <div id="stageP" class="stageP" hidden></div>
+<div class="ov world" id="worldO" hidden>
+  <div class="scene" id="worldScene" data-art="world"><canvas id="worldFog" aria-hidden="true"></canvas><div id="worldMarks"></div></div>
+  <div class="topBar">
+    <button id="worldBackB" class="back" aria-label="Về đảo">Đảo</button>
+    <h2>Hải đồ</h2>
+    <div id="worldStars" class="pill"></div>
   </div>
+  <div id="worldCard" class="sheetCard" hidden></div>
+</div>
+<div class="ov world" id="mapO" hidden>
+  <div class="scene" id="mapScene" data-art="region-1-1"><svg class="route" id="mapRoute" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><div id="mapPath"></div></div>
+  <div class="topBar">
+    <button id="mapBackB" class="back" aria-label="Về hải đồ">Hải đồ</button>
+    <h2 id="mapH">Vịnh Ngọc Bích</h2>
+    <div id="mapStars" class="pill"></div>
+    <div id="mapChests" class="chests"></div>
+  </div>
+  <div id="mapChaps" class="chaps" role="tablist" aria-label="Chương"></div>
+  <div id="mapLock" class="mapLock" hidden></div>
+  <div id="stageP" class="sheetCard stageP" hidden></div>
 </div>
 <div class="ov" id="stageEndO" hidden>
   <div class="card wide stageEnd">
@@ -74,33 +92,43 @@
     <div class="row"><button class="pri" id="seNextB">Màn tiếp</button><button id="seAgainB">Đánh lại</button><button id="seHomeB">Về đảo</button></div>
   </div>
 </div>
-<div class="ov" id="hubO" hidden>
-  <div class="card hub">
-    <div class="hubTop">
-      <div id="hubCap" class="cap"></div>
-      <div id="hubRes" class="res"></div>
-      <button id="hubBackB" class="mini" aria-label="Về màn đầu">Màn đầu</button>
-    </div>
-    <div class="hubMid">
-      <div id="hubQuest" class="quest" hidden></div>
-      <div class="tabs" role="tablist" id="hubTabs">
-        <button role="tab" data-tab="ships">Tàu</button><button role="tab" data-tab="gear">Trang bị</button><button role="tab" data-tab="forge">Vũ khí</button><button role="tab" data-tab="build">Công trình</button>
-      </div>
-    </div>
-    <div id="hubBody" class="scroll"></div>
-    <div class="hubFoot">
-      <nav id="hubNav" class="nav" aria-label="Đảo">
-        <button data-nav="yard"><b class="ic" data-icon="b_shipyard"></b><span>Xưởng tàu</span></button>
-        <button data-nav="crew"><i class="ic lk" data-icon="lock"></i><b class="ic" data-icon="crew"></b><span>Thủy thủ</span></button>
-        <button data-nav="voyage"><b class="ic" data-icon="map"></b><span>Hải trình</span></button>
-        <button data-nav="trial"><i class="ic lk" data-icon="lock"></i><b class="ic" data-icon="swords"></b><span>Thử thách</span></button>
-        <button data-nav="market"><i class="ic lk" data-icon="lock"></i><b class="ic" data-icon="sack"></b><span>Chợ</span></button>
-      </nav>
-      <button class="pri sail" id="sailB"><span>RA KHƠI</span><small id="sailNext"></small></button>
-    </div>
-    <div id="hubMsg" aria-live="polite"></div>
+<div class="ov home" id="homeO" hidden>
+  <div class="scene" id="homeScene" data-art="home"><div id="homeBlds"></div></div>
+  <div class="topBar homeTop">
+    <div id="hubCap" class="cap"></div>
+    <div id="hubRes" class="res"></div>
+    <button id="installB" class="iconB" aria-label="Cài vào màn hình chính" hidden><i class="ic" data-icon="install"></i></button>
+    <button id="setB" class="iconB" aria-label="Cài đặt"><i class="ic" data-icon="cog"></i></button>
+  </div>
+  <div id="hubQuest" class="quest" hidden></div>
+  <div class="homeSide">
+    <button data-nav="trial" class="side"><i class="ic lk" data-icon="lock"></i><b class="ic" data-icon="swords"></b><span>Thử thách</span></button>
+  </div>
+  <div class="homeFoot">
+    <button id="mapB" class="side" aria-label="Hải đồ"><b class="ic" data-icon="map"></b><span>Hải đồ</span></button>
+    <button class="pri sail" id="sailB"><span>RA KHƠI</span><small id="sailNext"></small></button>
+  </div>
+  <div id="setP" class="setP pnl" hidden>
+    <button id="setSndB">Âm thanh: bật</button>
+    <button id="setFsB" hidden>Toàn màn hình</button>
+    <button id="setInstB" hidden>Cài vào màn hình chính</button>
+    <button id="hubBackB">Về màn đầu</button>
   </div>
 </div>
+<div class="ov sheet" id="hubO" hidden>
+  <div class="card hub">
+    <div class="hubTop">
+      <button id="hubHomeB" class="back" aria-label="Về đảo">Đảo</button>
+      <h2 id="hubH">Xưởng tàu</h2>
+      <div id="sheetRes" class="res"></div>
+    </div>
+    <div class="tabs" role="tablist" id="hubTabs">
+      <button role="tab" data-tab="ships">Tàu</button><button role="tab" data-tab="gear">Trang bị</button><button role="tab" data-tab="forge">Vũ khí</button><button role="tab" data-tab="build">Công trình</button>
+    </div>
+    <div id="hubBody" class="scroll"></div>
+  </div>
+</div>
+<div id="hubMsg" aria-live="polite"></div>
 <div class="ov" id="tradeO" hidden>
   <div class="card wide">
     <h2>Tàu buôn lưu động</h2>
@@ -111,6 +139,14 @@
 </div>
 <div class="ov" id="pauseO" hidden><div class="card"><h2>Tạm dừng</h2><div id="pauseC" class="contracts"></div><div class="row"><button class="pri" id="resB">Tiếp tục</button><button id="quitB">Kết thúc chuyến</button></div></div></div>
 <div class="ov" id="endO" hidden><div class="card wide"><h2 id="endH"></h2><div class="big" id="endG"></div><div class="endCols"><table id="endTb"></table><div id="endR"></div></div><p class="note" id="endN"></p><div class="row"><button class="pri" id="toHubB">Về Hang ổ</button><button id="againB">Ra khơi lần nữa</button></div></div></div>
+<div class="ov" id="installO" hidden>
+  <div class="card install" role="dialog" aria-labelledby="instH">
+    <div class="instTop"><img id="instIcon" src="./icons/icon-192.png" alt="" width="64" height="64"><div><h2 id="instH">Chơi toàn màn hình</h2><p id="instP">Thêm Rương Đầu Lâu vào màn hình chính để mở như một app: không thanh địa chỉ, không bị che nút.</p></div></div>
+    <ol id="instSteps" class="instSteps"></ol>
+    <div class="row"><label class="never"><input type="checkbox" id="instNever"> Không nhắc lại</label><button id="instLaterB">Để sau</button><button class="pri" id="instOkB">Đã hiểu</button></div>
+  </div>
+</div>
+<div id="rotateO" aria-live="polite"><div class="rot"><i class="ic" data-icon="phone"></i><p>Xoay ngang điện thoại để chơi</p></div></div>
 <div id="err" hidden></div>
 <script type="module" src="/src/main.ts"></script>
 </body>

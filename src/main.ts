@@ -13,7 +13,7 @@ import { stageCounts } from "./core/result";
 import { emptyInput, type GameEvent, type GameState } from "./core/state";
 import { quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/replay";
 import { BALANCE } from "./data/balance";
-import { SHIPS } from "./data/ships";
+import { PLAYER_SHIPS, SHIPS } from "./data/ships";
 import type { ShipClassDef } from "./data/types";
 import { CARD_RULES } from "./data/upgrades";
 import { WEAPONS } from "./data/weapons";
@@ -22,7 +22,10 @@ import { loadNumber, loadText, saveText } from "./platform/storage";
 import { GameView, type Snapshot } from "./render/view";
 import { Hud } from "./ui/hud";
 import { ICONS } from "./ui/icons";
-import { endReport, HubScreen, MapScreen, showChoice, showStarter, showTrade, stageEndHtml } from "./ui/screens";
+import { currentChapter, endReport, HubScreen, MapScreen, showChoice, showStarter, showTrade, stageEndHtml, WorldScreen } from "./ui/screens";
+import { mountScene } from "./ui/maps";
+import { canInstall, enterFullscreen, fullscreenAvailable, initPwa, isStandalone, showInstall } from "./ui/pwa";
+import { REGIONS } from "./data/regions";
 
 // Vòng lặp: logic chạy bước cố định 30 lần/giây, phần vẽ nội suy theo tốc độ màn hình.
 // Chế độ: màn đầu → Hang ổ (nâng cấp giữa các chuyến) → ra khơi (chọn thẻ thì thời gian chậm lại,
@@ -36,7 +39,7 @@ addEventListener("error", (e) => {
   b.textContent = `Lỗi: ${e.message}`;
 });
 
-type Mode = "title" | "starter" | "hub" | "map" | "play" | "pause" | "trade" | "end";
+type Mode = "title" | "starter" | "hub" | "world" | "map" | "play" | "pause" | "trade" | "end";
 
 // hồ sơ Hang ổ (kỷ lục của bản M0 chuyển sang luôn)
 let profile = parseProfile(loadText("profile"));
@@ -90,28 +93,26 @@ function runCommand(cmd: Command, okMsg = ""): CommandResult {
     saveProfile();
   }
   const msg = r.ok ? okMsg : (r.reason ?? "");
-  if (mode === "map" && msg) {
-    if (r.ok) sfx.coin();
-  }
-  if (mode === "hub") {
-    $("hubMsg").textContent = msg;
-    clearTimeout(msgTimer);
-    msgTimer = window.setTimeout(() => ($("hubMsg").textContent = ""), 2200);
+  if (mode === "hub" || mode === "map") {
+    say(msg);
     if (r.ok && okMsg) sfx.coin();
-    if (homeKey() !== worldKey) titleWorld();
   }
+  if (mode === "hub" && homeKey() !== worldKey) titleWorld();
   return r;
+}
+
+/** Một dòng báo nhanh ở đáy màn đảo / bản đồ (mua, nâng cấp, lý do không làm được). */
+function say(msg: string): void {
+  $("hubMsg").textContent = msg;
+  clearTimeout(msgTimer);
+  msgTimer = window.setTimeout(() => ($("hubMsg").textContent = ""), 2200);
 }
 
 const hub = new HubScreen(
   () => profile,
   runCommand,
-  (msg) => {
-    $("hubMsg").textContent = msg;
-    clearTimeout(msgTimer);
-    msgTimer = window.setTimeout(() => ($("hubMsg").textContent = ""), 2200);
-  },
-  (where) => (where === "map" ? toMap() : startStage(currentStage(profile))),
+  say,
+  (where) => (where === "world" ? toWorld() : where === "map" ? toMap() : sail(currentStage(profile))),
 );
 
 /** Nhiệm vụ dẫn dắt trên HUD: dòng tiến độ (cả phần đếm của màn đang chơi) và nhãn chỉ mục tiêu, 4 lần mỗi giây. */
@@ -136,7 +137,19 @@ function updateQuestHud(dt: number): void {
     sfx.card();
   }
 }
-const map = new MapScreen(() => profile, (id) => startStage(id), runCommand);
+const map = new MapScreen(() => profile, (id) => sail(id), runCommand, () => toWorld());
+const world = new WorldScreen(
+  () => profile,
+  (region) => toMap(undefined, region),
+  () => toHub(),
+);
+
+/** Ra khơi từ một nút người chơi vừa chạm: trên Android (trình duyệt) bật luôn toàn màn hình. */
+function sail(id: string): void {
+  unlockAudio();
+  enterFullscreen();
+  startStage(id);
+}
 
 function homeKey(): string {
   return `${profile.ship}|${profile.ships[profile.ship]?.level ?? 0}|${Object.values(profile.buildings).join(",")}`;
@@ -159,8 +172,12 @@ function snapshot(): void {
   for (const s of state.ships) prev.set(s.id, { x: s.x, z: s.z, a: s.a });
 }
 
+/** Kiểm thử (tools/gallery.mjs): vẽ cảnh 3D cả khi đang ở màn 2D (đảo Hang ổ 3D vẫn là bến nhà ở chuyến biển mở). */
+let force3d = false;
+
 function hideOverlays(): void {
-  for (const id of ["titleO", "starterO", "hubO", "mapO", "endO", "stageEndO", "pauseO", "tradeO"]) $(id).hidden = true;
+  force3d = false;
+  for (const id of ["titleO", "starterO", "homeO", "hubO", "worldO", "mapO", "endO", "stageEndO", "pauseO", "tradeO", "installO", "setP"]) $(id).hidden = true;
   showChoice(null, pickCard);
   shownChoice = null;
   input.cardKeys = false;
@@ -181,6 +198,7 @@ function needStarter(then: () => void): boolean {
   mode = "starter";
   hideOverlays();
   hud.show(false);
+  titleWorld(PLAYER_SHIPS[0]);
   let shown = "";
   showStarter(
     (id) => {
@@ -198,14 +216,28 @@ function needStarter(then: () => void): boolean {
   return true;
 }
 
-/** Bản đồ chương (Hải trình): chọn màn để ra khơi. */
-function toMap(select?: string): void {
+/** Hải đồ thế giới: 6 vùng biển, vùng chưa có màn phủ sương. */
+function toWorld(): void {
+  if (needStarter(() => toWorld())) return;
+  mode = "world";
+  hud.show(false);
+  hideOverlays();
+  $("worldO").hidden = false;
+  world.sel = REGIONS.find((r) => r.chapters.includes(currentChapter(profile)))?.id ?? 1;
+  world.render();
+}
+
+/** Bản đồ chương: chọn màn để ra khơi. region: mở từ hải đồ (chương đang đi nếu thuộc vùng, không thì chương đầu vùng). */
+function toMap(select?: string, region?: number): void {
   if (needStarter(() => toMap())) return;
   mode = "map";
   if (worldKey !== homeKey() || state.stage || !state.endless) titleWorld();
   hud.show(false);
   hideOverlays();
   $("mapO").hidden = false;
+  const R = region ? REGIONS.find((r) => r.id === region) : undefined;
+  const cur = currentChapter(profile);
+  map.chapter = R && !R.chapters.includes(cur) ? R.chapters[0]! : cur;
   map.render(select);
 }
 
@@ -251,6 +283,7 @@ function showStageEnd(): void {
   recorder = null;
   const r = runCommand({ t: "finishStage", result: stageResult(state) });
   $("seH").textContent = won ? `Thắng! ${S.def.id} ${S.def.name}` : `Thua màn ${S.def.id}`;
+  $("stageEndO").classList.toggle("won", won);
   $("seStars").innerHTML = [0, 1, 2].map((i) => `<i class="ic ${won && S.stars[i] ? "on" : ""}">${won && S.stars[i] ? ICONS.star : ICONS.starOff}</i>`).join("");
   $("seWhy").textContent = won ? "" : S.reason;
   $("seBody").innerHTML = stageEndHtml(S.def, S.stars, won, r.report ?? null);
@@ -263,6 +296,11 @@ function showStageEnd(): void {
   if (won) {
     sfx.level();
     [0, 1, 2].forEach((i) => S.stars[i] && setTimeout(() => sfx.card(), 250 * i + 200));
+    // mời cài vào màn hình chính sau màn thắng đầu tiên (không chặn lúc mới vào game)
+    if (!isStandalone() && !loadText("installAsked")) {
+      saveText("installAsked", "1");
+      setTimeout(() => mode === "end" && showInstall(), 1600);
+    }
   } else sfx.horn(0.8);
 }
 
@@ -287,9 +325,9 @@ function newRun(endless: boolean): void {
 
 function toTitle(): void {
   mode = "title";
-  titleWorld();
   hud.show(false);
   hideOverlays();
+  mountScene(document.querySelector<HTMLElement>("#titleO .scene")!);
   $("titleO").hidden = false;
   $("bestT").textContent = profile.best ? `Kỷ lục: ${profile.best} vàng · Thuyền trưởng cấp ${profile.captain.level}` : "";
 }
@@ -300,9 +338,19 @@ function toHub(): void {
   titleWorld();
   hud.show(false);
   hideOverlays();
-  $("hubO").hidden = false;
+  $("homeO").hidden = false;
   $("hubMsg").textContent = "";
+  hub.sheet = null;
   hub.render();
+  updateInstall();
+}
+
+/** Nút cài app trên đảo và trong bảng cài đặt: hiện khi máy cài được mà chưa cài. */
+function updateInstall(): void {
+  const can = canInstall();
+  $("installB").hidden = !can;
+  $("setInstB").hidden = !can;
+  $("setFsB").hidden = !fullscreenAvailable();
 }
 
 function showEnd(): void {
@@ -606,7 +654,7 @@ function handleEvents(events: GameEvent[]): void {
 // ---------------- nút giao diện ----------------
 $("startB").onclick = () => {
   unlockAudio();
-  toMap();
+  toWorld();
 };
 $("easyB").onclick = () => {
   unlockAudio();
@@ -616,13 +664,32 @@ $("hubB").onclick = () => {
   unlockAudio();
   toHub();
 };
-$("sailB").onclick = () => {
-  unlockAudio();
-  startStage(currentStage(profile));
-};
-$("mapBackB").onclick = toHub;
+$("sailB").onclick = () => sail(currentStage(profile));
 $("seHomeB").onclick = toHub;
 $("hubBackB").onclick = toTitle;
+// bảng cài đặt trên đảo: âm thanh, toàn màn hình, cài app, về màn đầu
+$("setB").onclick = () => {
+  const P = $("setP");
+  P.hidden = !P.hidden;
+  $("setSndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
+  updateInstall();
+};
+$("setSndB").onclick = () => {
+  setAudio(!audioOn());
+  runCommand({ t: "setSound", on: audioOn() });
+  $("setSndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
+  $("sndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
+};
+$("setFsB").onclick = () => {
+  $("setP").hidden = true;
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  else enterFullscreen();
+};
+$("installB").onclick = $("setInstB").onclick = () => {
+  $("setP").hidden = true;
+  showInstall(true);
+};
+initPwa(updateInstall);
 $("againB").onclick = () => newRun(state.endless);
 $("toHubB").onclick = toHub;
 $("resB").onclick = togglePause;
@@ -689,8 +756,8 @@ function frame(now: number): void {
       showChoice(state.choice, pickCard);
       input.cardKeys = !!state.choice;
     }
-  } else if (mode === "title" || mode === "hub" || mode === "starter" || mode === "map") {
-    // màn đầu, Hang ổ: thế giới vẫn chạy, tàu người chơi đứng ở bến
+  } else if (mode === "starter") {
+    // màn chọn tàu đầu: thế giới 3D vẫn chạy, tàu đang xem đứng ở bến
     acc += dt;
     while (acc >= DT) {
       acc -= DT;
@@ -698,9 +765,13 @@ function frame(now: number): void {
       step(state, emptyInput(), DT);
     }
   }
-  const alpha = mode === "play" || mode === "title" || mode === "hub" || mode === "starter" || mode === "map" ? acc / DT : 1;
-  view.lowerPlayer = mode === "play" && !!state.choice;
-  view.render(state, prev, alpha, mode === "pause" || mode === "trade" ? 0 : dt * (mode === "play" && state.choice ? CARD_RULES.slowMo : 1), mode === "pause" || mode === "trade" ? 0 : dt);
+  // màn đầu, đảo nhà, hải đồ, bản đồ chương là tranh 2D phủ kín: không vẽ cảnh 3D phía sau (đỡ tốn pin)
+  const flat = !force3d && (mode === "title" || mode === "hub" || mode === "world" || mode === "map");
+  if (!flat) {
+    const alpha = mode === "play" || mode === "starter" ? acc / DT : 1;
+    view.lowerPlayer = mode === "play" && !!state.choice;
+    view.render(state, prev, alpha, mode === "pause" || mode === "trade" ? 0 : dt * (mode === "play" && state.choice ? CARD_RULES.slowMo : 1), mode === "pause" || mode === "trade" ? 0 : dt);
+  }
   if (mode === "play" || mode === "trade") {
     updateQuestHud(dt);
     hud.update(state, dt, (x, y, z) => view.project(x, y, z));
@@ -738,6 +809,7 @@ Object.assign(window, {
       startStage(id ?? currentStage(profile));
     },
     map: () => toMap(),
+    world: () => toWorld(),
     /** Kiểm thử: chạy lại nhật ký đầu vào của màn vừa xong, so dấu vân tay trận. */
     verifyReplay: () => {
       if (!lastReplay) return null;
@@ -752,6 +824,11 @@ Object.assign(window, {
     /** Kiểm thử: chạy một lệnh hồ sơ. */
     cmd: (c: Command) => runCommand(c),
     hub: () => toHub(),
+    /** Kiểm thử: ẩn màn 2D, vẽ cảnh 3D phía sau (đảo Hang ổ với công trình). */
+    show3d: () => {
+      hideOverlays();
+      force3d = true;
+    },
     pick: (i: number) => pickCard(i),
     trade: () => openTrade(),
     end: () => {

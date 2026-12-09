@@ -5,7 +5,7 @@ import {
 import type { CardOffer, GameState } from "../core/state";
 import { BLUEPRINT_COST, BUILDINGS, CAPTAIN, OFFICERS, SHIP_GROWTH, SHIP_LEVELS, SHIP_MAX_LEVEL, type BuildingId, type Cost } from "../data/progression";
 import { PLAYER_SHIPS, SHIPS, SKILL_INFO } from "../data/ships";
-import { CHAPTERS, KIND_INFO, NEXT_CHAPTERS, stageById, STAGES, type StageDef, type Star3 } from "../data/stages";
+import { CHAPTERS, KIND_INFO, stageById, STAGES, type StageDef, type Star3 } from "../data/stages";
 import { chapterStars, currentStage, enhanceBlock, enhanceMax, featureOpen, loadoutFromProfile, slotOpen, stageUnlocked } from "../core/profile";
 import { currentQuest, questProgress } from "../core/quests";
 import { QUESTS, type QuestDef } from "../data/quests";
@@ -16,6 +16,11 @@ import { combatPower } from "../core/power";
 import type { HardpointDef, Rarity } from "../data/types";
 import { WEAPONS } from "../data/weapons";
 import { icon, portrait } from "./icons";
+import { ART } from "./art";
+import { artImg, CHEST_ART, gearArt } from "./itemArt";
+import { CHAPTER_MAPS, HOME_BUILDINGS, mountScene, widthPct, WORLD_LAYOUT } from "./maps";
+import { mountShips, shipArtHtml } from "./shipArt";
+import { CHAPTER_NAMES, REGIONS, regionOfChapter } from "../data/regions";
 
 // Các màn DOM ngoài HUD: chọn tàu đầu, thẻ lên cấp, tàu buôn lưu động, Hang ổ, báo cáo cuối chuyến.
 
@@ -120,7 +125,7 @@ export function shipCardHtml(id: string, level = 1): string {
   const r = ratings()[id]!;
   const sk = SKILL_INFO[S.skill ?? "focusVolley"];
   const slots = shipAt(id, level).hardpoints.length;
-  return `<h3>${ic(`s_${id}`)}<span>${esc(S.name)}<br><span class="note">${esc(S.role ?? "")}</span></span></h3>
+  return `<div class="shipPic">${shipArtHtml(id)}</div><h3>${ic(`s_${id}`)}<span>${esc(S.name)}<br><span class="note">${esc(S.role ?? "")}</span></span></h3>
     <div class="statbars">${STAT_NAMES.map((n, k) => `<span>${n}</span>${bars(r[k]!)}`).join("")}</div>
     <p class="stats">Máu ${S.maxHp} · Giáp ${S.armor} · Chở ${S.cargoCapacity} món · ${slots} ô vũ khí</p>
     <p><b class="gold">Nội tại:</b> ${esc(S.passiveDesc ?? "")}</p>
@@ -143,14 +148,18 @@ export function showStarter(onHover: (id: string) => void, onPick: (id: string) 
     };
   });
   $("starterO").hidden = false;
+  mountShips(row);
 }
 
 // ---------------- Hang ổ ----------------
 
 /** Thẻ con của Xưởng tàu. */
 export type HubTab = "ships" | "gear" | "forge" | "build";
-/** Thanh điều hướng dưới đáy đảo (Hải trình mở bản đồ nên không là trang). */
+/** Trang mở từ đảo: Xưởng tàu (4 thẻ), Quán rượu, Thử thách, Chợ. Hải đồ là màn riêng. */
 export type HubNav = "yard" | "crew" | "trial" | "market";
+
+const SHEET_TITLE: Record<HubNav, string> = { yard: "Xưởng tàu", crew: "Quán rượu", trial: "Thử thách", market: "Chợ đảo" };
+const TAB_TITLE: Record<HubTab, string> = { ships: "Xưởng tàu", gear: "Kho báu", forge: "Lò rèn", build: "Công trình" };
 
 /** Nhãn nút "Đi" của nhiệm vụ theo nơi làm. */
 const QUEST_GO: Record<QuestDef["where"], string> = { sea: "Ra khơi", map: "Hải trình", shipyard: "Xưởng tàu", gear: "Trang bị", forge: "Vũ khí" };
@@ -207,7 +216,7 @@ export function itemLines(it: GearItem, slotLv: number): string {
 }
 
 function itemTile(it: GearItem, sel: boolean, worn: boolean): string {
-  return `<button class="gtile${sel ? " sel" : ""}" data-act="pickGear" data-id="${it.uid}" style="--rc:${RARITIES[it.rarity]!.color}" title="${esc(itemName(it))}">${ic(slotDef(it.slot).icon)}${worn ? `<span class="worn">${ic("check")}</span>` : ""}</button>`;
+  return `<button class="gtile${sel ? " sel" : ""}" data-act="pickGear" data-id="${it.uid}" style="--rc:${RARITIES[it.rarity]!.color}" title="${esc(itemName(it))}" aria-label="${esc(itemName(it))}${worn ? ", đang lắp" : ""}">${artImg(gearArt(it.slot, it.rarity))}${worn ? `<span class="worn">${ic("check")}</span>` : ""}</button>`;
 }
 
 const SHIP_TEXT: Record<string, string> = {
@@ -221,9 +230,20 @@ function growthText(id: string): string {
     .join(", ");
 }
 
+/** Gắn hành động cho các nút data-act trong một khối HTML (select thì theo onchange). */
+function bindActs(box: HTMLElement, f: (act: string, id: string, value: string) => void): void {
+  box.querySelectorAll<HTMLElement>("[data-act]").forEach((el) => {
+    const go = (): void => f(el.dataset.act!, el.dataset.id ?? "", (el as HTMLSelectElement).value);
+    if (el.tagName === "SELECT") el.onchange = go;
+    else el.onclick = go;
+  });
+}
+
 export class HubScreen {
   nav: HubNav = "yard";
   tab: HubTab = "ships";
+  /** Trang đang mở đè lên đảo (null: chỉ thấy đảo). */
+  sheet: HubNav | null = null;
   /** Món đang xem trong túi đồ. */
   private sel = "";
   constructor(
@@ -232,8 +252,8 @@ export class HubScreen {
     private run: (cmd: Command, okMsg: string) => CommandResult,
     /** Báo một dòng ở góc Hang ổ. */
     private say: (msg: string) => void = () => {},
-    /** Rời đảo: mở bản đồ Hải trình hoặc ra khơi ngay màn kế tiếp. */
-    private go: (where: "map" | "sail") => void = () => {},
+    /** Rời đảo: mở hải đồ (world), bản đồ chương đang đi (map) hoặc ra khơi ngay màn kế tiếp (sail). */
+    private go: (where: "world" | "map" | "sail") => void = () => {},
   ) {
     $("hubTabs").querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => {
       b.onclick = () => {
@@ -241,60 +261,95 @@ export class HubScreen {
         this.render();
       };
     });
-    $("hubNav").querySelectorAll<HTMLButtonElement>("button[data-nav]").forEach((b) => {
-      b.onclick = () => {
-        const n = b.dataset.nav!;
-        if (n === "voyage") return this.go("map");
-        this.nav = n as HubNav;
-        this.render();
-      };
-    });
+    // công trình trên đảo: tranh đặt đúng bãi đất của ảnh đảo, chạm để mở chức năng
+    mountScene($("homeScene"));
+    const box = $("homeBlds");
+    box.innerHTML = HOME_BUILDINGS.map(
+      (B) =>
+        `<button class="bld" data-b="${B.id}" style="left:${B.x}%;top:${B.y}%;width:${widthPct(B.art, "home").toFixed(2)}%" aria-label="${esc(B.name)}: ${esc(B.sub)}">${artImg(B.art)}<span class="plate"><b>${esc(B.name)}</b><small>${esc(B.sub)}</small></span><i class="ic lk">${icon("lock")}</i></button>`,
+    ).join("");
+    box.querySelectorAll<HTMLButtonElement>(".bld").forEach((b) => (b.onclick = () => this.tapBuilding(b.dataset.b!)));
+    document.querySelectorAll<HTMLButtonElement>(".homeSide button[data-nav]").forEach((b) => (b.onclick = () => this.open(b.dataset.nav as HubNav)));
+    $("mapB").onclick = () => this.go("world");
+    $("hubHomeB").onclick = () => this.close();
+  }
+
+  private tapBuilding(id: string): void {
+    const B = HOME_BUILDINGS.find((x) => x.id === id);
+    if (!B) return;
+    const g = B.go;
+    if (g.to === "map") return this.go("world");
+    if (g.to === "yard") return this.open("yard", g.tab);
+    this.open(g.to);
+  }
+
+  /** Mở một trang đè lên đảo (Xưởng tàu ở thẻ cho trước, Quán rượu, Thử thách, Chợ). */
+  open(nav: HubNav, tab?: HubTab): void {
+    this.nav = nav;
+    if (tab) this.tab = tab;
+    this.sheet = nav;
+    this.render();
+  }
+
+  /** Đóng trang, về đảo. */
+  close(): void {
+    this.sheet = null;
+    this.render();
   }
 
   render(): void {
     const p = this.getProfile();
     $("hubRes").innerHTML = resHtml(p.res);
+    $("sheetRes").innerHTML = resHtml(p.res);
     const need = captainNeed(p.captain.level);
     const nf = FEATURES.find((f) => f.level > p.captain.level);
-    const next = nf ? ` · cấp ${nf.level}: ${nf.name.split(":")[0]}` : "";
-    $("hubCap").innerHTML = `<span>Thuyền trưởng cấp ${p.captain.level}</span><span class="power" title="Lực chiến">${ic("volley")}${powerOf(p)}</span><div class="meter xp" title="${Math.floor(p.captain.xp)}/${need} kinh nghiệm"><b style="width:${Math.min(100, (p.captain.xp / need) * 100)}%"></b></div><span class="note wideOnly">${Math.floor(p.captain.xp)}/${need}${esc(next)}</span>`;
+    const next = nf ? `Cấp ${nf.level}: ${nf.name.split(":")[0]}` : "";
+    $("hubCap").innerHTML = `<span class="lvl" title="Cấp thuyền trưởng"><small>Cấp</small><b>${p.captain.level}</b></span><span class="capInfo"><span class="power" title="Lực chiến">${ic("volley")}${powerOf(p)}</span><span class="meter xp" title="${Math.floor(p.captain.xp)}/${need} kinh nghiệm${next ? ` · ${esc(next)}` : ""}"><b style="width:${Math.min(100, (p.captain.xp / need) * 100)}%"></b></span></span>`;
     const D = hubDots(p);
-    const lockNav: Record<string, boolean> = { crew: !featureOpen(p, "tavern"), trial: true, market: true };
-    $("hubNav").querySelectorAll<HTMLButtonElement>("button[data-nav]").forEach((b) => {
-      const n = b.dataset.nav!;
-      b.classList.toggle("on", n === this.nav);
-      b.classList.toggle("dot", !!D[n]);
-      b.classList.toggle("lock", !!lockNav[n]);
-      b.setAttribute("aria-current", String(n === this.nav));
+    // công trình: chấm đỏ chỗ có việc làm được, khóa theo cấp thuyền trưởng
+    const bDot: Record<string, boolean> = { lighthouse: !!D.voyage, forge: !!D.forge, vault: !!D.gear, shipyard: !!(D.ships || D.build), market: false, tavern: !!D.crew };
+    $("homeBlds").querySelectorAll<HTMLButtonElement>(".bld").forEach((b) => {
+      const B = HOME_BUILDINGS.find((x) => x.id === b.dataset.b)!;
+      const locked = !!B.feature && (!featureOpen(p, B.feature) || !FEATURES.find((f) => f.id === B.feature)!.ready);
+      b.classList.toggle("dot", !!bDot[B.id] && !locked);
+      b.classList.toggle("lock", locked);
+      const lv = B.building ? p.buildings[B.building] ?? 0 : 0;
+      b.title = `${B.name}${lv ? ` cấp ${lv}` : ""}: ${B.sub}${locked ? " (chưa mở)" : ""}`;
     });
-    const tabs = $("hubTabs");
-    tabs.hidden = this.nav !== "yard";
-    tabs.querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => {
-      const t = b.dataset.tab!;
-      b.classList.toggle("on", t === this.tab);
-      b.classList.toggle("dot", !!D[t]);
-      b.classList.toggle("lock", t === "forge" && !featureOpen(p, "forge"));
-      b.setAttribute("aria-selected", String(t === this.tab));
+    document.querySelectorAll<HTMLButtonElement>(".homeSide button[data-nav]").forEach((b) => {
+      b.classList.toggle("lock", b.dataset.nav === "trial");
     });
     // nút Ra khơi: màn kế tiếp, lực chiến so với đề xuất
     const sd = stageById(currentStage(p));
     const pw = powerOf(p);
     $("sailNext").innerHTML = sd ? `${esc(sd.id)} ${esc(sd.name)} · <span class="${pw < sd.power ? "no" : ""}">${ic("volley")}${sd.power}</span>` : "";
+    $("mapB").classList.toggle("dot", !!D.voyage);
     const qb = $("hubQuest");
     qb.innerHTML = this.questHtml(p);
     qb.hidden = !qb.innerHTML;
-    const body = $("hubBody");
-    if (this.nav === "crew") body.innerHTML = featureOpen(p, "tavern") ? this.tavern(p) : lockHtml(p, "Thủy thủ", ["tavern"]);
-    else if (this.nav === "trial") body.innerHTML = lockHtml(p, "Thử thách", ["dungeon", "tower", "bosshunt", "arena"]);
-    else if (this.nav === "market") body.innerHTML = lockHtml(p, "Chợ đảo", ["market"]);
-    else if (this.tab === "forge" && !featureOpen(p, "forge")) body.innerHTML = lockHtml(p, "Lò rèn", ["forge"]);
-    else body.innerHTML = this.tab === "ships" ? this.ships(p) : this.tab === "gear" ? this.gear(p) : this.tab === "forge" ? this.forge(p) : this.build(p);
-    for (const box of [body, qb])
-      box.querySelectorAll<HTMLElement>("[data-act]").forEach((el) => {
-        const go = (): void => this.act(el.dataset.act!, el.dataset.id ?? "", (el as HTMLSelectElement).value);
-        if (el.tagName === "SELECT") el.onchange = go;
-        else el.onclick = go;
+    // trang đè lên đảo
+    $("hubO").hidden = !this.sheet;
+    if (this.sheet) {
+      $("hubH").textContent = this.nav === "yard" ? TAB_TITLE[this.tab] : SHEET_TITLE[this.nav];
+      const tabs = $("hubTabs");
+      tabs.hidden = this.nav !== "yard";
+      tabs.querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => {
+        const t = b.dataset.tab!;
+        b.classList.toggle("on", t === this.tab);
+        b.classList.toggle("dot", !!D[t]);
+        b.classList.toggle("lock", t === "forge" && !featureOpen(p, "forge"));
+        b.setAttribute("aria-selected", String(t === this.tab));
       });
+      const body = $("hubBody");
+      if (this.nav === "crew") body.innerHTML = featureOpen(p, "tavern") ? this.tavern(p) : lockHtml(p, "Quán rượu", ["tavern"]);
+      else if (this.nav === "trial") body.innerHTML = lockHtml(p, "Thử thách", ["dungeon", "tower", "bosshunt", "arena"]);
+      else if (this.nav === "market") body.innerHTML = lockHtml(p, "Chợ đảo", ["market"]);
+      else if (this.tab === "forge" && !featureOpen(p, "forge")) body.innerHTML = lockHtml(p, "Lò rèn", ["forge"]);
+      else body.innerHTML = this.tab === "ships" ? this.ships(p) : this.tab === "gear" ? this.gear(p) : this.tab === "forge" ? this.forge(p) : this.build(p);
+      bindActs(body, (a, id, v) => this.act(a, id, v));
+      mountShips(body);
+    }
+    bindActs(qb, (a, id, v) => this.act(a, id, v));
   }
 
   /** Bảng Nhật ký thuyền trưởng: nhiệm vụ đang làm, tiến độ, nút nhận thưởng hoặc nút dẫn tới nơi làm. */
@@ -344,8 +399,7 @@ export class HubScreen {
       const q = currentQuest(p);
       if (q?.where === "sea") return this.go("sail");
       if (q?.where === "map") return this.go("map");
-      this.nav = "yard";
-      this.tab = q?.where === "gear" ? "gear" : q?.where === "forge" ? "forge" : "ships";
+      return this.open("yard", q?.where === "gear" ? "gear" : q?.where === "forge" ? "forge" : "ships");
     }
     this.render();
   }
@@ -383,7 +437,7 @@ export class HubScreen {
       if (!open) return `<div class="item dim gslot"><h3>${ic(S.icon)}${esc(S.name)}</h3><p class="note">Mở ở cấp thuyền trưởng ${S.unlock}</p></div>`;
       const it = G.items.find((x) => x.uid === G.equipped[S.id]);
       const why = enhanceBlock(p, S.id);
-      return `<div class="item gslot${it ? " cur" : ""}"><h3>${ic(S.icon)}${esc(S.name)} <span class="badge">Cấp ${lv}/${enhanceMax(p)}</span></h3>
+      return `<div class="item gslot${it ? " cur" : ""}"><h3><span class="gpic" style="--rc:${it ? RARITIES[it.rarity]!.color : "#3b4378"}">${artImg(gearArt(S.id, it?.rarity ?? 0), it ? "" : "ghost")}</span>${esc(S.name)} <span class="badge">Cấp ${lv}/${enhanceMax(p)}</span></h3>
         ${it ? `<p style="color:${RARITIES[it.rarity]!.color}">${esc(itemName(it))}</p><p class="stats">${itemLines(it, lv)}</p><div class="row2"><button data-act="unequipGear" data-id="${S.id}">Tháo</button></div>` : `<p class="note">Trống: chọn một món ${esc(S.name.toLowerCase())} trong túi để lắp.</p>`}
         <div class="row2">${costHtml(ENHANCE.cost(lv), p.res)}<button data-act="enhance" data-id="${S.id}" ${why ? "disabled" : ""}>Cường hóa +${Math.round(ENHANCE.perLevel * 100)}%</button></div>${why && why !== "Chưa đủ tài nguyên" ? `<span class="why">${esc(why)}</span>` : ""}</div>`;
     }).join("");
@@ -395,7 +449,7 @@ export class HubScreen {
       const lv = G.slotLv[sel.slot] ?? 0;
       const cur = G.items.find((x) => x.uid === G.equipped[sel.slot]);
       const isWorn = worn.has(sel.uid);
-      detail = `<div class="item gdetail" style="border-color:${RARITIES[sel.rarity]!.color}"><h3 style="color:${RARITIES[sel.rarity]!.color}">${ic(slotDef(sel.slot).icon)}${esc(itemName(sel))}</h3><p class="stats">${itemLines(sel, lv)}</p>
+      detail = `<div class="item gdetail" style="border-color:${RARITIES[sel.rarity]!.color}"><h3 style="color:${RARITIES[sel.rarity]!.color}"><span class="gpic" style="--rc:${RARITIES[sel.rarity]!.color}">${artImg(gearArt(sel.slot, sel.rarity))}</span>${esc(itemName(sel))}</h3><p class="stats">${itemLines(sel, lv)}</p>
         ${cur && cur !== sel ? `<p class="note">Đang lắp: ${esc(itemName(cur))}</p>` : ""}
         <div class="row2">${isWorn ? `<span class="badge">Đang lắp</span>` : `<button class="pri" data-act="equipGear" data-id="${sel.uid}" ${slotOpen(p, sel.slot) ? "" : "disabled"}>Lắp</button><button data-act="salvage" data-id="${sel.uid}">Phân rã ${costHtml(SALVAGE[sel.rarity] ?? {})}</button>`}</div></div>`;
     }
@@ -498,29 +552,185 @@ export function goalText(d: StageDef): string {
   }
 }
 
-/** Vị trí các nút màn trên bản đồ (phần trăm): đường hải trình uốn lượn từ trái sang phải. */
-const NODE_POS: [number, number][] = [
-  [7, 70], [16, 42], [26, 66], [35, 36], [45, 62], [54, 32], [63, 58], [72, 30], [81, 56], [92, 38],
-];
+/** Tổng sao và sao tối đa của các chương đã có màn. */
+function campaignStars(p: Profile): [number, number] {
+  let got = 0, max = 0;
+  for (const C of CHAPTERS) {
+    got += chapterStars(p, C.id);
+    max += STAGES.filter((s) => s.chapter === C.id).length * 3;
+  }
+  return [got, max];
+}
+
+/** Chương đang đi (chương của màn kế tiếp). */
+export function currentChapter(p: Profile): number {
+  return stageById(currentStage(p))?.chapter ?? 1;
+}
+
+// ---------------- hải đồ thế giới ----------------
+
+/**
+ * Sương mù pixel phủ các vùng chưa mở: nhiễu giá trị 2 tầng, mờ dần ra mép khung vùng, 3 bậc màu (không hoà sắc),
+ * vẽ ở nửa độ phân giải tranh rồi phóng kiểu pixel. Vẽ bằng code, không cần ảnh.
+ */
+function drawFog(cv: HTMLCanvasElement, w: number, h: number, boxes: [number, number, number, number][]): void {
+  const W = Math.ceil(w / 2), H = Math.ceil(h / 2);
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext("2d");
+  if (!ctx) return;
+  const img = ctx.createImageData(W, H);
+  const hash = (x: number, y: number): number => {
+    let n = (x * 374761393 + y * 668265263) | 0;
+    n = (n ^ (n >>> 13)) * 1274126177;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+  const noise = (x: number, y: number): number => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+  const tones: [number, number, number, number][] = [[176, 186, 210, 110], [206, 214, 230, 165], [236, 240, 248, 196]];
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      let v = -1;
+      for (const [x0, y0, x1, y1] of boxes) {
+        const cx = ((x0 + x1) / 200) * W, cy = ((y0 + y1) / 200) * H, rx = ((x1 - x0) / 200) * W, ry = ((y1 - y0) / 200) * H;
+        const dx = (x - cx) / rx, dy = (y - cy) / ry;
+        const e = 1 - Math.sqrt(dx * dx + dy * dy);
+        if (e < -0.25) continue;
+        const n = noise(x * 0.09, y * 0.12) * 0.65 + noise(x * 0.23 + 7, y * 0.27 + 3) * 0.35;
+        v = Math.max(v, e * 1.25 + (n - 0.5) * 0.95);
+      }
+      const k = v > 0.55 ? 2 : v > 0.28 ? 1 : v > 0.08 ? 0 : -1;
+      if (k < 0) continue;
+      const t = tones[k]!, o = (y * W + x) * 4;
+      img.data[o] = t[0];
+      img.data[o + 1] = t[1];
+      img.data[o + 2] = t[2];
+      img.data[o + 3] = t[3];
+    }
+  ctx.putImageData(img, 0, 0);
+}
+
+export class WorldScreen {
+  /** Vùng đang chọn trên hải đồ. */
+  sel = 1;
+  private fogKey = "";
+  constructor(
+    private getProfile: () => Profile,
+    /** Vào bản đồ chương của vùng (chương đang đi nếu thuộc vùng, không thì chương đầu). */
+    private onEnter: (region: number) => void,
+    onBack: () => void,
+  ) {
+    $("worldBackB").onclick = onBack;
+  }
+
+  render(): void {
+    const p = this.getProfile();
+    mountScene($("worldScene"));
+    const [got, max] = campaignStars(p);
+    $("worldStars").innerHTML = `${ic("star")}${got}/${max}`;
+    const cur = regionOfChapter(currentChapter(p))?.id ?? 1;
+    const open = (id: number): boolean => REGIONS.find((r) => r.id === id)!.chapters.some((c) => CHAPTERS.some((C) => C.id === c));
+    $("worldMarks").innerHTML =
+      REGIONS.map((R) => {
+        const L = WORLD_LAYOUT[R.id]!;
+        const ok = open(R.id);
+        const st = R.chapters.reduce((a, c) => a + chapterStars(p, c), 0);
+        const mx = R.chapters.reduce((a, c) => a + STAGES.filter((s) => s.chapter === c).length * 3, 0);
+        return `<button class="rmark${ok ? "" : " locked"}${R.id === this.sel ? " sel" : ""}" data-r="${R.id}" style="left:${L.label[0]}%;top:${L.label[1]}%"><b>${R.id} · ${esc(R.name)}</b><small>${ok ? `${ic("star")}${st}/${mx}` : `${ic("lock")}Sắp mở`}</small></button>`;
+      }).join("") + (() => {
+        const L = WORLD_LAYOUT[cur]!;
+        return `<span class="shipMark" style="left:${(L.box[0] + L.box[2]) / 2}%;top:${(L.box[1] + L.box[3]) / 2}%" aria-hidden="true">${ic(`s_${p.ship || "sloop"}`)}</span>`;
+      })();
+    $("worldMarks").querySelectorAll<HTMLButtonElement>(".rmark").forEach((b) => {
+      b.onclick = () => {
+        this.sel = Number(b.dataset.r);
+        this.render();
+      };
+    });
+    const locked = REGIONS.filter((r) => !open(r.id)).map((r) => WORLD_LAYOUT[r.id]!.box);
+    const key = locked.map((b) => b.join()).join("|");
+    if (key !== this.fogKey) {
+      this.fogKey = key;
+      drawFog($("worldFog") as HTMLCanvasElement, ART.world.w, ART.world.h, locked);
+    }
+    // thẻ vùng đang chọn: tên, giới thiệu, các chương, nút vào vùng
+    const R = REGIONS.find((r) => r.id === this.sel) ?? REGIONS[0]!;
+    const ok = open(R.id);
+    const chaps = R.chapters
+      .map((c) => {
+        const C = CHAPTERS.find((x) => x.id === c);
+        const name = C?.name ?? CHAPTER_NAMES[c];
+        if (!name) return "";
+        const n = STAGES.filter((s) => s.chapter === c).length;
+        return `<li class="${C ? "" : "dim"}">Chương ${c}: ${esc(name)} <span class="note">${C ? `${ic("star")}${chapterStars(p, c)}/${n * 3}` : "sắp mở"}</span></li>`;
+      })
+      .join("");
+    const card = $("worldCard");
+    card.hidden = false;
+    card.innerHTML = `<div class="wcInfo"><h3>${esc(R.name)}</h3><p>${esc(R.desc)}</p>${chaps ? `<ul class="wcChaps">${chaps}</ul>` : ""}</div>${ok ? `<button class="pri" id="worldGoB">Vào vùng</button>` : `<span class="badge">Sắp mở</span>`}`;
+    const gb = document.getElementById("worldGoB");
+    if (gb) gb.onclick = () => this.onEnter(R.id);
+  }
+}
+
+// ---------------- bản đồ chương ----------------
 
 export class MapScreen {
+  /** Chương đang xem. */
+  chapter = 1;
   constructor(
     private getProfile: () => Profile,
     private onSail: (id: string) => void,
     private run: (cmd: Command, okMsg: string) => CommandResult,
-  ) {}
+    onBack: () => void,
+  ) {
+    $("mapBackB").onclick = onBack;
+  }
 
   render(selected?: string): void {
     const p = this.getProfile();
-    const C = CHAPTERS[0]!;
+    if (selected) this.chapter = stageById(selected)?.chapter ?? this.chapter;
+    const C = CHAPTERS.find((c) => c.id === this.chapter);
+    const M = CHAPTER_MAPS[this.chapter] ?? CHAPTER_MAPS[1]!;
+    mountScene($("mapScene"), M.art);
+    const R = regionOfChapter(this.chapter) ?? REGIONS[0]!;
+    // các chương của vùng: chương có màn thì chọn được, chương chưa làm hiện tranh kèm "sắp mở"
+    $("mapChaps").innerHTML = R.chapters
+      .filter((c) => CHAPTERS.some((x) => x.id === c) || CHAPTER_NAMES[c])
+      .map((c) => `<button role="tab" data-ch="${c}" class="${c === this.chapter ? "on" : ""}${CHAPTERS.some((x) => x.id === c) ? "" : " lock"}" aria-selected="${c === this.chapter}">Ch.${c}</button>`)
+      .join("");
+    $("mapChaps").querySelectorAll<HTMLButtonElement>("button[data-ch]").forEach((b) => {
+      b.onclick = () => {
+        this.chapter = Number(b.dataset.ch);
+        this.render();
+      };
+    });
+    $("stageP").hidden = true;
+    if (!C) {
+      $("mapH").textContent = `Chương ${this.chapter}: ${CHAPTER_NAMES[this.chapter] ?? "?"}`;
+      $("mapStars").innerHTML = "";
+      $("mapChests").innerHTML = "";
+      $("mapPath").innerHTML = "";
+      $("mapRoute").innerHTML = "";
+      const lock = $("mapLock");
+      lock.hidden = false;
+      lock.innerHTML = `${ic("lock")}<b>Sắp mở</b><span>Chương ${this.chapter} của ${esc(R.name)} đang được dựng. Đi hết chương trước để sẵn sàng.</span>`;
+      return;
+    }
+    $("mapLock").hidden = true;
     const stars = chapterStars(p, C.id);
+    const list = STAGES.filter((s) => s.chapter === C.id);
     $("mapH").textContent = `Chương ${C.id}: ${C.name}`;
-    $("mapStars").innerHTML = `<span>${ic("star")}${stars}/${STAGES.filter((s) => s.chapter === C.id).length * 3}</span>`;
+    $("mapStars").innerHTML = `${ic("star")}${stars}/${list.length * 3}`;
     $("mapChests").innerHTML = C.chests
       .map((t, i) => {
         const done = p.campaign.chests.includes(`${C.id}:${i}`);
         const can = !done && stars >= t.stars;
-        return `<button data-chest="${i}" class="${done ? "done" : can ? "pri" : ""}" ${can ? "" : "disabled"} title="Rương chương: ${t.stars} sao">${ic("chest")}${t.stars}${ic("star")} <span class="chR">${done ? "Đã mở" : costHtml(t.reward)}</span></button>`;
+        return `<button data-chest="${i}" class="chest${done ? " done" : can ? " can" : ""}" ${can ? "" : "disabled"} title="Rương chương ${t.stars} sao: ${done ? "đã mở" : "chưa mở"}" aria-label="Rương ${t.stars} sao${done ? ", đã mở" : can ? ", mở được" : ""}">${artImg(CHEST_ART[i] ?? "i-chest-wood")}<span>${t.stars}${ic("star")}</span></button>`;
       })
       .join("");
     $("mapChests").querySelectorAll<HTMLButtonElement>("button[data-chest]").forEach((b) => {
@@ -530,26 +740,27 @@ export class MapScreen {
       };
     });
     const cur = currentStage(p);
-    const list = STAGES.filter((s) => s.chapter === C.id);
-    const pts = list.map((_, i) => NODE_POS[i] ?? [50, 50]);
-    const route = `<svg class="route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(([x, y]) => `${x},${y}`).join(" ")}" fill="none" stroke="#f4f1e6" stroke-width="0.6" stroke-dasharray="1.6 1.4" opacity="0.65"/></svg>`;
-    const nodes = list
+    const pts = list.map((_, i) => M.nodes[i] ?? [50, 50]);
+    // đường hải trình: đoạn đã đi màu vàng, đoạn sau trắng mờ
+    const reached = Math.max(0, list.findIndex((d) => d.id === cur));
+    const seg = (a: number, b: number, cls: string): string =>
+      b > a ? `<polyline class="${cls}" points="${pts.slice(a, b + 1).map(([x, y]) => `${x},${y}`).join(" ")}" vector-effect="non-scaling-stroke"/>` : "";
+    $("mapRoute").innerHTML = seg(0, reached, "done") + seg(reached, pts.length - 1, "todo");
+    $("mapPath").innerHTML = list
       .map((d, i) => {
         const [x, y] = pts[i]!;
         const open = stageUnlocked(p, d.id);
         const st = p.campaign.stars[d.id] ?? 0;
-        const cls = `node${d.kind === "boss" ? " boss" : ""}${open ? "" : " locked"}${d.id === cur ? " cur" : ""}`;
-        const starRow = open ? `<span class="st">${[0, 1, 2].map((k) => `<i class="ic">${icon(k < st ? "star" : "starOff")}</i>`).join("")}</span>` : "";
-        return `<button class="${cls}" style="left:${x}%;top:${y}%" data-stage="${d.id}" ${open ? "" : "disabled"} aria-label="Màn ${d.id} ${esc(d.name)}"><i class="ic">${icon(open ? KIND_INFO[d.kind].icon : "cross")}</i><b>${d.id}</b>${starRow}</button>`;
+        const cls = `node${d.kind === "boss" ? " boss" : ""}${open ? "" : " locked"}${d.id === cur ? " cur" : ""}${st ? " won" : ""}`;
+        const starRow = open && st ? `<span class="st">${[0, 1, 2].map((k) => `<i class="ic">${icon(k < st ? "star" : "starOff")}</i>`).join("")}</span>` : "";
+        return `<button class="${cls}" style="left:${x}%;top:${y}%" data-stage="${d.id}" ${open ? "" : "disabled"} aria-label="Màn ${d.id} ${esc(d.name)}${open ? "" : ", chưa mở"}"><i class="ic">${icon(KIND_INFO[d.kind].icon)}</i><b>${d.id}</b>${starRow}</button>`;
       })
       .join("");
-    $("mapPath").innerHTML = route + nodes + `<span class="mapNext">Sắp mở: ${esc(NEXT_CHAPTERS[0]!)}</span>`;
-    $("stageP").hidden = true;
     $("mapPath").querySelectorAll<HTMLButtonElement>(".node[data-stage]").forEach((b) => (b.onclick = () => this.showStage(b.dataset.stage!)));
     if (selected) this.showStage(selected);
   }
 
-  /** Bảng thông tin màn: loại, mục tiêu, giới hạn giờ, 3 sao, thưởng, nút ra khơi. */
+  /** Thẻ màn trượt lên từ đáy: loại, mục tiêu, giới hạn giờ, 3 sao, thưởng, lực chiến, nút ra khơi. */
   showStage(id: string): void {
     const p = this.getProfile();
     const d = STAGES.find((s) => s.id === id);
@@ -557,21 +768,30 @@ export class MapScreen {
     const st = p.campaign.stars[id] ?? 0;
     const K = KIND_INFO[d.kind];
     const starRow = (on: boolean, text: string): string => `<span><i class="ic">${icon(on ? "star" : "starOff")}</i>${esc(text)}</span>`;
+    const pw = powerOf(p);
+    const ok = pw >= d.power, near = pw >= d.power * 0.8;
     const box = $("stageP");
-    box.innerHTML = `<h3><i class="ic">${icon(K.icon)}</i>${d.id} · ${esc(d.name)} <span class="badge">${esc(K.name)}</span></h3>
-      <p>${esc(d.tip)}</p>
-      <p><b class="gold">Mục tiêu:</b> ${esc(goalText(d))} · giới hạn ${fmtTime(d.time)}</p>
-      <div class="starsL">${starRow(st >= 1, "Thắng màn")}${starRow(st >= 2, "Không chìm lần nào")}${starRow(st >= 3, star3Text(d.star3))}</div>
-      <p><b class="gold">Thưởng:</b> ${costHtml(d.reward)}${st === 0 ? ` · <b class="gold">Lần đầu:</b> ${costHtml(d.first)}` : ""} · trang bị</p>
-      ${(() => {
-        const pw = powerOf(p);
-        const ok = pw >= d.power, near = pw >= d.power * 0.8;
-        return `<p><b class="gold">Lực chiến gợi ý:</b> ${d.power} · của bạn <b class="${ok ? "okc" : near ? "gold" : "noc"}">${pw}</b>${ok ? "" : near ? " (lái khéo vẫn qua được)" : " (nên nâng cấp tàu, trang bị)"}</p>`;
-      })()}
-      <div class="row"><button class="pri" id="sailStageB">Ra khơi</button><button id="closeStageB">Đóng</button></div>`;
+    box.innerHTML = `<button class="x" id="closeStageB" aria-label="Đóng">${ic("cross")}</button>
+      <div class="spMain">
+        <h3><i class="ic">${icon(K.icon)}</i>${d.id} · ${esc(d.name)} <span class="badge">${esc(K.name)}</span></h3>
+        <p class="tip">${esc(d.tip)}</p>
+        <p><b class="gold">Mục tiêu:</b> ${esc(goalText(d))} · ${fmtTime(d.time)}</p>
+        <div class="starsL">${starRow(st >= 1, "Thắng màn")}${starRow(st >= 2, "Không chìm lần nào")}${starRow(st >= 3, star3Text(d.star3))}</div>
+      </div>
+      <div class="spSide">
+        <p><b class="gold">Thưởng:</b> ${costHtml(d.reward)}</p>
+        ${st === 0 ? `<p><b class="gold">Lần đầu:</b> ${costHtml(d.first)}</p>` : ""}
+        <p class="pw">Lực chiến ${d.power} · của bạn <b class="${ok ? "okc" : near ? "gold" : "noc"}">${pw}</b></p>
+        ${ok ? "" : `<p class="note">${near ? "Lái khéo vẫn qua được" : "Nên nâng tàu, trang bị trước"}</p>`}
+        <button class="pri sailS" id="sailStageB"><span>RA KHƠI</span></button>
+      </div>`;
     box.hidden = false;
+    $("mapPath").querySelectorAll<HTMLButtonElement>(".node").forEach((b) => b.classList.toggle("sel", b.dataset.stage === id));
     $("sailStageB").onclick = () => this.onSail(id);
-    $("closeStageB").onclick = () => (box.hidden = true);
+    $("closeStageB").onclick = () => {
+      box.hidden = true;
+      $("mapPath").querySelectorAll(".node.sel").forEach((b) => b.classList.remove("sel"));
+    };
   }
 }
 
@@ -586,7 +806,7 @@ export function stageEndHtml(d: StageDef, stars: [boolean, boolean, boolean], wo
   const keep = S && !S.won ? `<p class="note">Thua màn: giữ lại ${Math.round(S.kept * 100)}% số đã cất về bến.</p>` : "";
   const rw = S && S.won ? `<h3>Thưởng màn</h3><p>${costHtml(S.reward)}${Object.keys(S.first).length ? ` · <b class="gold">Lần đầu:</b> ${costHtml(S.first)}` : ""}</p>` : "";
   const cap = `<p>Thuyền trưởng +${r.captainXp} kinh nghiệm${r.captainLevels ? ` · <b class="gold">lên cấp!</b>` : ""}</p>`;
-  const gear = r.gear.length ? `<h3>Trang bị</h3><p class="gearDrop">${r.gear.map((it) => `<span style="color:${RARITIES[it.rarity]!.color}">${ic(slotDef(it.slot).icon)}${esc(itemName(it))}</span>`).join(" ")}</p>` : "";
+  const gear = r.gear.length ? `<h3>Trang bị</h3><p class="gearDrop">${r.gear.map((it) => `<span class="drop" style="--rc:${RARITIES[it.rarity]!.color}">${artImg(gearArt(it.slot, it.rarity))}<span>${esc(itemName(it))}</span></span>`).join("")}</p>` : "";
   const bps = r.blueprints.length ? `<p>Bản vẽ mới: ${r.blueprints.map((w) => esc(WEAPONS[w]?.name ?? w)).join(", ")}</p>` : "";
   return `${list}<h3>Mang về</h3><p>${got}</p>${keep}${rw}${gear}${cap}${bps}`;
 }

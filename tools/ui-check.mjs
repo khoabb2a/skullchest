@@ -1,4 +1,5 @@
-// Kiểm tra giao diện và sự kiện M1–M3 trên bản build: Hang ổ (5 thẻ, mua tàu, xây công trình), thẻ lên cấp,
+// Kiểm tra giao diện và sự kiện M1–M3 trên bản build: đảo nhà (6 công trình mở trang Xưởng tàu, Kho báu, Lò rèn,
+// Quán rượu, Chợ; hải đồ → bản đồ chương), mua tàu, xây công trình, thẻ lên cấp,
 // tàu buôn lưu động, cá voi, kho báu, Đô đốc Sắt, Kraken hai giai đoạn, kiểu đạn mới, báo cáo cuối chuyến.
 // Chụp ảnh vào .tmp/ui/ và báo lỗi console. Chạy: npm run ui-check
 import { spawn } from "node:child_process";
@@ -48,18 +49,26 @@ async function run(name, width, height, touch) {
   await wait(600);
   check(await ev(() => window.__rdl.mode === "hub" && window.__rdl.profile.ship === "sloop"), "chọn Xuồng Tia Chớp, vào Hang ổ");
   check(await page.locator("#hubQuest").isVisible() && (await page.locator("#hubQuest").innerText()).includes("Ra khơi màn 1-1"), "nhật ký thuyền trưởng: nhiệm vụ đầu tiên");
-  check((await page.locator("#hubNav button").count()) === 5, "thanh dưới có 5 mục");
+  check((await page.locator("#homeBlds .bld").count()) === 6, "đảo nhà có 6 công trình");
+  await shot("home");
+  const bld = async (id) => {
+    if (await page.locator("#hubO").isVisible()) await page.click("#hubHomeB");
+    await page.click(`#homeBlds .bld[data-b="${id}"]`);
+    await wait(250);
+  };
+  await bld("shipyard");
+  check(await page.locator("#hubO").isVisible(), "chạm Xưởng tàu: mở trang Xưởng tàu");
   await shot("hub-ships");
   // mở tính năng theo cấp: cấp 1 thì Quán rượu, Lò rèn khóa (cả lệnh lẫn giao diện)
-  await page.click('#hubNav button[data-nav="crew"]');
-  await wait(200);
-  check((await page.locator("#hubBody .lockP").count()) === 1 && (await ev(() => document.querySelector('#hubNav button[data-nav="crew"]').classList.contains("lock"))), "Thủy thủ khóa ở cấp 1");
+  await bld("tavern");
+  check((await page.locator("#hubBody .lockP").count()) === 1 && (await ev(() => document.querySelector('#homeBlds .bld[data-b="tavern"]').classList.contains("lock"))), "Quán rượu khóa ở cấp 1");
   await shot("hub-crew-locked");
   check(await ev(() => !window.__rdl.cmd({ t: "hire", officer: "gunner" }).ok && !window.__rdl.cmd({ t: "learnBlueprint", weapon: "mortar" }).ok), "lệnh thuê sĩ quan, học bản vẽ bị chặn khi chưa đủ cấp");
-  await page.click('#hubNav button[data-nav="trial"]');
+  await page.click("#hubHomeB");
+  await page.click('.homeSide button[data-nav="trial"]');
   await wait(200);
   await shot("hub-trial");
-  await page.click('#hubNav button[data-nav="yard"]');
+  await bld("shipyard");
   await ev(() => window.__rdl.grant(20000, 300, 300, 10, 12));
   await ev(() => { window.__rdl.profile.captain.level = 7; });
   for (const tab of ["forge", "build"]) {
@@ -67,11 +76,10 @@ async function run(name, width, height, touch) {
     await wait(250);
     await shot(`hub-${tab}`);
   }
-  await page.click('#hubNav button[data-nav="crew"]');
-  await wait(250);
+  await bld("tavern");
   check((await page.locator("#hubBody .lockP").count()) === 0, "cấp 7: Quán rượu mở");
   await shot("hub-tavern");
-  await page.click('#hubNav button[data-nav="yard"]');
+  await bld("shipyard");
   // xây công trình, thuê sĩ quan, học bản vẽ, đóng tàu
   await page.click('#hubTabs button[data-tab="build"]');
   for (const id of ["harbor", "lighthouse", "forge", "shipyard", "tavern"]) {
@@ -81,12 +89,11 @@ async function run(name, width, height, touch) {
   }
   const lv = await ev(() => window.__rdl.profile.buildings);
   check(lv.harbor >= 1 && lv.lighthouse >= 1 && lv.forge >= 2 && lv.shipyard >= 2, `xây công trình: ${JSON.stringify(lv)}`);
-  await page.click('#hubNav button[data-nav="crew"]');
+  await bld("tavern");
   await page.locator('#hubBody button[data-act="hire"][data-id="gunner"]').click();
   await wait(150);
   check(await ev(() => window.__rdl.profile.crew.includes("gunner")), "thuê Pháo thủ, tự lên tàu");
-  await page.click('#hubNav button[data-nav="yard"]');
-  await page.click('#hubTabs button[data-tab="forge"]');
+  await bld("forge");
   await page.locator('#hubBody button[data-act="learn"][data-id="mortar"]').click();
   await wait(150);
   check(await ev(() => window.__rdl.profile.blueprints.includes("mortar")), "học bản vẽ Súng cối");
@@ -108,10 +115,18 @@ async function run(name, width, height, touch) {
   check(saved === "brig", "hồ sơ đã lưu vào máy");
 
   // ---- ra khơi ----
-  await page.click('#hubNav button[data-nav="voyage"]');
-  await wait(500);
-  check(await ev(() => window.__rdl.mode === "map"), "mục Hải trình mở bản đồ chương");
+  await bld("lighthouse");
+  check(await ev(() => window.__rdl.mode === "world") && (await page.locator("#worldO").isVisible()), "chạm Hải đăng: mở hải đồ thế giới");
+  check((await page.locator("#worldMarks .rmark").count()) === 6 && (await page.locator("#worldMarks .rmark.locked").count()) === 5, "hải đồ: 6 vùng, 5 vùng sắp mở");
+  await shot("world");
+  await page.click("#worldGoB");
+  await wait(400);
+  check(await ev(() => window.__rdl.mode === "map") && (await page.locator("#mapPath .node").count()) === 10, "vào vùng 1: bản đồ chương 1, 10 nút màn");
   await shot("map");
+  await page.click('#mapChaps button[data-ch="2"]');
+  await wait(200);
+  check(await page.locator("#mapLock").isVisible(), "chương 2: tranh bản đồ, nhãn sắp mở");
+  await shot("map-ch2");
   // các sự kiện lớn (cá voi, tàu buôn lưu động, kho báu, Kraken) kiểm trên chuyến biển mở
   await ev(() => window.__rdl.start(false));
   await wait(500);
@@ -308,8 +323,10 @@ async function run(name, width, height, touch) {
   await shot("hub-return");
 
   // ---- hải trình: thắng 1-1, sang 1-2, thua vì hết giờ ----
-  await page.click('#hubNav button[data-nav="voyage"]');
-  await wait(500);
+  await page.click("#mapB");
+  await wait(400);
+  await page.click("#worldGoB");
+  await wait(400);
   await page.click('.node[data-stage="1-1"]');
   await wait(300);
   check(await page.locator("#stageP").isVisible(), "bảng thông tin màn 1-1");
@@ -348,7 +365,7 @@ async function run(name, width, height, touch) {
   check(await ev((g) => window.__rdl.profile.quest.step >= 1 && window.__rdl.profile.res.gold > g, g0), "nhận thưởng nhiệm vụ, sang nhiệm vụ kế");
 
   // ---- trang bị: lắp món vừa rơi, cường hóa ô ----
-  await page.click('#hubTabs button[data-tab="gear"]');
+  await bld("vault");
   await wait(250);
   check((await page.locator("#hubBody .gslot").count()) === 6, "6 ô trang bị");
   await page.locator("#hubBody .gtile").first().click();
@@ -365,6 +382,7 @@ async function run(name, width, height, touch) {
   await shot("hub-gear");
 
   // ---- nút Ra khơi: vào thẳng màn kế tiếp, HUD có dòng nhiệm vụ và nhãn chỉ đường ----
+  await page.click("#hubHomeB");
   await page.click("#sailB");
   await wait(700);
   check(await ev(() => window.__rdl.mode === "play" && window.__rdl.state.stage?.def.id === "1-2"), "nút Ra khơi vào thẳng màn kế tiếp (1-2)");
@@ -407,6 +425,7 @@ async function run(name, width, height, touch) {
 try {
   await run("desktop", 1280, 720, false);
   await run("mobile", 844, 390, true);
+  await run("iphone13mini", 812, 375, true);
 } finally {
   await browser.close();
   server.kill();

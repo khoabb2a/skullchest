@@ -8,7 +8,8 @@ Từ 09/12/2026 game đi theo GDD v2: chương → màn 2–4 phút. Các mục 
 1. Lái là bắn — người chơi tự lái, vũ khí tự bắn theo góc mạn; không tự lái, không treo máy.
 2. Chở càng cao, càng giàu, càng dễ mất — hàng xếp chồng trên boong ở mọi màn, trúng đạn rơi món trên cùng.
 3. Mỗi màn một bộ thẻ, giữa các màn lớn dần — chọn 1 trong 3 khi lên cấp trong trận; tàu, trang bị, sĩ quan, bản vẽ ở đảo.
-4. Đẹp bằng code, nhìn là hiểu — pixel 3D, không file ảnh; một góc camera ngang (A: từ phía nam, nghiêng 56°).
+4. Đẹp, nhìn là hiểu — trận đánh là pixel 3D vẽ bằng code, một góc camera ngang (A: từ phía nam, nghiêng 56°); giao diện ngoài
+   trận (đảo nhà, hải đồ, bản đồ chương, vật phẩm, tàu nhìn ngang) là tranh AI hạ về lưới pixel, phần chuyển động vẽ bằng code.
 5. Sẵn sàng chơi mạng — hồ sơ đổi bằng lệnh JSON, trận ghi được đầu vào và chạy lại khớp, mọi thứ gọi theo id dữ liệu.
 6. Miễn phí, không trả tiền để thắng — quảng cáo có thưởng và gói (trang phục, bỏ quảng cáo, quyền lợi ngày/tuần/tháng).
 
@@ -43,7 +44,19 @@ Từ 09/12/2026 game đi theo GDD v2: chương → màn 2–4 phút. Các mục 
 - [x] Mở tính năng theo cấp thuyền trưởng: Lò rèn 3, ghép đồ 5, Quán rượu 7; chợ đảo 7, phó bản ngày 10, tiến hóa 12, tháp và săn boss 15, đấu trường 20 hiện là "sắp có"
 - [x] Nhật ký thuyền trưởng: 17 nhiệm vụ nối nhau (ra khơi, chất rương, đánh chìm tàu buôn, chọn thẻ, chở hàng, thắng màn, lắp đồ, nâng tàu, dùng kỹ năng, 3 sao, cường hóa, học bản vẽ, đóng tàu thứ hai, ghép đồ, hạ Đô đốc); dòng nhiệm vụ trên HUD, nhãn "!" chỉ đảo còn rương, tàu buôn hoặc bến gần nhất; bỏ qua được
 
-Cổng A còn lại: đưa lên skullchest.vercel.app (cần nối Vercel với GitHub khoabb2a), chơi thử chương 1 trên điện thoại.
+Giao diện mobile + tranh AI (10/12/2026, theo mockup đã duyệt):
+- [x] Đảo nhà 2D: 6 công trình trên bãi đất (Hải đăng → hải đồ, Lò rèn → vũ khí, Kho báu → trang bị, Xưởng tàu → tàu,
+  Chợ, Quán rượu), chấm đỏ, khóa theo cấp; nhật ký bên trái, Thử thách bên phải, Ra khơi ở đáy; trang mở đè lên đảo
+- [x] Hải đồ 6 vùng (vùng 1 Quần Đảo Dừa mở, 5 vùng phủ sương vẽ bằng code); bản đồ chương trên tranh, 10 nút màn
+  (màn lẻ trên đảo, màn chẵn ngoài biển), đường hải trình, rương chương bằng tranh, thẻ màn trượt lên; chương 2–3 "sắp mở"
+- [x] Tàu nhìn ngang ở Xưởng: thân tàu là tranh, buồm đỏ đầu lâu, dây chằng, cờ, dập dềnh, sóng vẽ bằng code
+- [x] Tranh trang bị theo ô và phẩm chất (túi đồ, ô lắp, chi tiết, chiến lợi phẩm); màn đầu tranh hoàng hôn
+- [x] HUD gọn cho màn thấp (iPhone 13 mini 812×375, Safari có thanh địa chỉ); nhãn tránh khoang hàng và nút kỹ năng
+- [x] Cài vào màn hình chính: manifest, biểu tượng, service worker (chơi không cần mạng), iOS hướng dẫn 3 bước,
+  Android nút Cài đặt + toàn màn hình khi Ra khơi; nhắc xoay ngang khi dựng đứng
+- [ ] Chưa dùng: tranh chân dung thủy thủ (8, chờ làm lại sĩ quan ở giai đoạn B), cửa hàng (mockup có, chờ mua hàng thật)
+
+Cổng A còn lại: chơi thử chương 1 trên điện thoại thật (skullchest.vercel.app, cài vào màn hình chính).
 
 Các giai đoạn sau (theo GDD):
 - B · Vòng ngày: chương 2, nhiệm vụ ngày và tuần, 2 phó bản ngày, tiến hóa tàu (8 nhánh), sĩ quan và chợ đảo làm lại, cửa hàng trang phục (mua hàng, quảng cáo ở chế độ giả)
