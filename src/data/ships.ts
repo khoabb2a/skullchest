@@ -1,4 +1,15 @@
-import type { HardpointDef, ShipClassDef } from "./types";
+import { BALANCE } from "./balance";
+import type { HardpointDef, ShipClassDef, SkillId } from "./types";
+
+/** Tên, mô tả, biểu tượng của kỹ năng (nút kỹ năng, màn chọn tàu, Xưởng). */
+export const SKILL_INFO: Record<SkillId, { name: string; short: string; desc: string; icon: string }> = {
+  windSurge: { name: "Căng buồm", short: "Căng buồm", desc: "Tăng tốc, quay gắt hơn, gỡ Rách buồm", icon: "sail" },
+  patch: { name: "Vá tàu", short: "Vá tàu", desc: `Đổi 1 món hàng lấy ${BALANCE.skills.patch.healFrac * 100}% máu`, icon: "patch" },
+  focusVolley: { name: "Loạt đạn tập trung", short: "Loạt pháo", desc: `Mọi khẩu có mục tiêu bắn ngay, +${Math.round((BALANCE.skills.focusVolley.damageMult - 1) * 100)}% sát thương`, icon: "volley" },
+  dash: { name: "Lướt sóng", short: "Lướt sóng", desc: `Phóng vụt về trước, miễn thương ${String(BALANCE.skills.dash.invuln).replace(".", ",")} giây`, icon: "dash" },
+  barrage: { name: "Pháo kích", short: "Pháo kích", desc: `${BALANCE.skills.barrage.shells} quả đạn cối rơi quanh mục tiêu gần nhất`, icon: "barrage" },
+  lockHold: { name: "Khóa kho", short: "Khóa kho", desc: `${BALANCE.skills.lockHold.duration} giây trúng đạn không rơi hàng`, icon: "lockHold" },
+};
 
 const broadside = (side: "port" | "starboard", z: number, i: number, x = 0.75): HardpointDef => ({
   id: `${side}${i}`,
@@ -11,9 +22,11 @@ const bow = (z: number): HardpointDef => ({ id: "bow", position: "bow", offset: 
 const stern = (z: number): HardpointDef => ({ id: "stern", position: "stern", offset: [0, z], bearingDeg: 180, arcDeg: 60 });
 const deck = (z: number): HardpointDef => ({ id: "deck", position: "deck", offset: [0, z], bearingDeg: 0, arcDeg: 360 });
 
-/** Ba dòng tàu người chơi theo GDD (chỉ số bậc I). Bậc II, III cộng thêm theo PROGRESSION.tiers. */
-export const PLAYER_SHIPS = ["sloop", "brig", "frigate"] as const;
+/** Bốn dòng tàu người chơi (GDD v2, mục "Tàu"): chỉ số cấp 1. Cấp 2–4 cộng theo SHIP_GROWTH (progression.ts). */
+export const PLAYER_SHIPS = ["sloop", "brig", "frigate", "junk"] as const;
 export type PlayerShipId = (typeof PLAYER_SHIPS)[number];
+
+const at = (h: HardpointDef, minLevel: number): HardpointDef => ({ ...h, minLevel });
 
 export const SHIPS: Record<string, ShipClassDef> = {
   sloop: {
@@ -28,20 +41,24 @@ export const SHIPS: Record<string, ShipClassDef> = {
     acceleration: 4.5,
     cargoCapacity: 6,
     radius: 0.9,
-    hardpoints: [bow(1.6), broadside("port", 0, 0), broadside("starboard", 0, 0), deck(-0.4)],
-    loadout: { bow: "bronze_cannon", port0: "bronze_cannon", starboard0: "bronze_cannon", deck: "swivel_gun" },
+    hardpoints: [bow(1.6), broadside("port", 0, 0), broadside("starboard", 0, 0), deck(-0.4), at(stern(-1.55), 3)],
+    loadout: { bow: "bronze_cannon", port0: "bronze_cannon", starboard0: "bronze_cannon", deck: "swivel_gun", stern: "chainshot" },
     drops: [],
     xp: 0,
     passive: "lightLoad",
-    desc: "Nhanh, né giỏi. 2 món hàng đầu không làm chậm tàu.",
+    mods: { damage: -0.15, reload: 0.15 },
+    skill: "dash",
+    role: "Đánh nhanh rút nhanh",
+    passiveDesc: "2 món hàng đầu không làm chậm tàu",
+    desc: "Nhanh nhất, máu mỏng. Bắn nhanh nhưng mỗi phát nhẹ.",
   },
   brig: {
     id: "brig",
     name: "Tàu Lướt",
     faction: "player",
     model: "brig",
-    maxHp: 480,
-    armor: 22,
+    maxHp: 450,
+    armor: 20,
     maxSpeed: 6.6,
     turnDegPerSec: 95,
     acceleration: 3.8,
@@ -53,8 +70,8 @@ export const SHIPS: Record<string, ShipClassDef> = {
       broadside("port", -0.55, 1, 0.85),
       broadside("starboard", 0.45, 0, 0.85),
       broadside("starboard", -0.55, 1, 0.85),
-      stern(-1.8),
-      deck(-0.6),
+      at(stern(-1.8), 3),
+      at(deck(-0.6), 4),
     ],
     loadout: {
       bow: "bronze_cannon",
@@ -68,29 +85,32 @@ export const SHIPS: Record<string, ShipClassDef> = {
     drops: [],
     xp: 0,
     passive: "crowdFire",
-    desc: "Cân bằng. +15% tốc độ bắn khi có từ 2 địch trong 7 đơn vị.",
+    skill: "focusVolley",
+    role: "Cân bằng, dễ chơi",
+    passiveDesc: "+15% tốc độ bắn khi có từ 2 địch gần",
+    desc: "Không mạnh hẳn mặt nào, không yếu hẳn mặt nào.",
   },
   frigate: {
     id: "frigate",
     name: "Tàu Pháo",
     faction: "player",
     model: "frigate",
-    maxHp: 760,
-    armor: 40,
-    maxSpeed: 5.8,
-    turnDegPerSec: 75,
+    maxHp: 620,
+    armor: 35,
+    maxSpeed: 5.6,
+    turnDegPerSec: 72,
     acceleration: 3.2,
-    cargoCapacity: 10,
+    cargoCapacity: 8,
     radius: 1.2,
     hardpoints: [
       bow(2.2),
       broadside("port", 0.8, 0, 0.95),
       broadside("port", -0.1, 1, 0.95),
-      broadside("port", -1.0, 2, 0.95),
+      at(broadside("port", -1.0, 2, 0.95), 3),
       broadside("starboard", 0.8, 0, 0.95),
       broadside("starboard", -0.1, 1, 0.95),
-      broadside("starboard", -1.0, 2, 0.95),
-      stern(-2.1),
+      at(broadside("starboard", -1.0, 2, 0.95), 3),
+      at(stern(-2.1), 4),
       deck(-0.8),
     ],
     loadout: {
@@ -107,7 +127,40 @@ export const SHIPS: Record<string, ShipClassDef> = {
     drops: [],
     xp: 0,
     passive: "longRange",
-    desc: "Hỏa lực mạn mạnh. +15% tầm bắn mọi vũ khí.",
+    mods: { damage: 0.2, reload: -0.42 },
+    skill: "barrage",
+    role: "Đấu trực diện, bắn xa",
+    passiveDesc: "+15% tầm bắn mọi vũ khí",
+    desc: "Chậm, trâu, mỗi loạt mạn rất đau.",
+  },
+  junk: {
+    id: "junk",
+    name: "Thuyền Mành",
+    faction: "player",
+    model: "junk",
+    maxHp: 520,
+    armor: 20,
+    maxSpeed: 6.0,
+    turnDegPerSec: 88,
+    acceleration: 3.6,
+    cargoCapacity: 12,
+    radius: 1.05,
+    hardpoints: [
+      bow(1.75),
+      broadside("port", 0.05, 0, 0.88),
+      broadside("starboard", 0.05, 0, 0.88),
+      deck(-0.35),
+      at({ id: "deck2", position: "deck", offset: [0, 0.95], bearingDeg: 0, arcDeg: 360 }, 3),
+    ],
+    loadout: { bow: "bronze_cannon", port0: "bronze_cannon", starboard0: "bronze_cannon", deck: "swivel_gun", deck2: "swivel_gun" },
+    drops: [],
+    xp: 0,
+    passive: "steadyHold",
+    mods: { damage: -0.05 },
+    skill: "lockHold",
+    role: "Chở nhiều hàng",
+    passiveDesc: "Trúng đạn rơi hàng tối đa 1 lần mỗi 8 giây",
+    desc: "Khoang rộng nhất. Đánh yếu hơn, bù lại mỗi chuyến chở về nhiều vàng.",
   },
   merchant: {
     id: "merchant",

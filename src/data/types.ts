@@ -1,5 +1,7 @@
 // Kiểu dữ liệu dùng chung. Mọi chỉ số nằm trong src/data, không hardcode trong logic.
 
+import type { Mods } from "./upgrades";
+
 export type HardpointPosition = "bow" | "port" | "starboard" | "stern" | "deck";
 export type WeaponTag = "blackpowder" | "rapid" | "seaspirit" | "control";
 export type StatusEffectType = "burn" | "breach" | "torn_sails" | "shock";
@@ -11,9 +13,14 @@ export type CargoKind = "chest" | "crate" | "ironbox";
 export type LootKind = CargoKind | "map" | "pearl" | "shard";
 export type Rarity = "common" | "rare" | "epic";
 /** Hình dạng mô hình để phần vẽ dựng đúng con tàu / quái. */
-export type ModelKind = "sloop" | "brig" | "frigate" | "merchant" | "navy" | "admiral" | "trader" | "kraken" | "tentacle";
-/** Nội tại riêng của từng dòng tàu (GDD, mục "Ba dòng tàu bản đầu"). */
-export type ShipPassive = "lightLoad" | "crowdFire" | "longRange";
+export type ModelKind = "sloop" | "brig" | "frigate" | "junk" | "merchant" | "navy" | "admiral" | "trader" | "kraken" | "tentacle";
+/** Nội tại riêng của từng dòng tàu (GDD v2, mục "Tàu"). */
+export type ShipPassive = "lightLoad" | "crowdFire" | "longRange" | "steadyHold";
+/**
+ * Kỹ năng bấm tay. Gió lốc và Vá tàu dùng chung; ô thứ ba là kỹ năng riêng của dòng tàu
+ * (Lướt sóng, Loạt đạn tập trung, Pháo kích, Khóa kho).
+ */
+export type SkillId = "windSurge" | "patch" | "focusVolley" | "dash" | "barrage" | "lockHold";
 
 export interface HardpointDef {
   id: string;
@@ -23,6 +30,8 @@ export interface HardpointDef {
   /** Hướng gốc so với mũi tàu, độ: 0 = mũi, 90 = mạn phải, -90 = mạn trái, 180 = đuôi. */
   bearingDeg: number;
   arcDeg: number;
+  /** Ô chỉ mở khi tàu người chơi đạt cấp này (mặc định 1). */
+  minLevel?: number;
 }
 
 export interface WeaponDef {
@@ -77,6 +86,13 @@ export interface ShipClassDef {
   passive?: ShipPassive;
   /** Mô tả ngắn ở Xưởng tàu. */
   desc?: string;
+  /** Tàu người chơi: lối chơi một dòng và mô tả nội tại (màn chọn tàu, Xưởng). */
+  role?: string;
+  passiveDesc?: string;
+  /** Tàu người chơi: chỉ số gốc riêng (vd Tàu Pháo +25% sát thương, −15% tốc độ bắn). */
+  mods?: Partial<Mods>;
+  /** Tàu người chơi: kỹ năng riêng ở ô thứ ba. */
+  skill?: SkillId;
 }
 
 export interface LootDef {

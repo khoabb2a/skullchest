@@ -41,6 +41,8 @@ export function maxSpeed(state: GameState, s: Ship): number {
     // nội tại Xuồng Tia Chớp: 2 món đầu không làm chậm
     const n = Math.max(0, state.cargo.length - (s.cls.passive === "lightLoad" ? 2 : 0));
     v *= 1 - Math.min(C.maxSlow, Math.max(0, C.slowPerItem - state.mods.cargoSlow) * n);
+    // Lướt sóng: phóng vụt, bỏ qua sức nặng hàng
+    if (state.dash > 0) return s.cls.maxSpeed * BALANCE.skills.dash.speedMult;
     // Căng buồm miễn làm chậm (GDD)
     if (state.windSurge > 0) return v * BALANCE.skills.windSurge.speedMult;
   }

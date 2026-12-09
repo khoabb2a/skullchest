@@ -69,8 +69,11 @@ export function damageShip(state: GameState, s: Ship, dmg: number): void {
   s.hitFlash = 0.12;
   if (s === state.player) {
     state.calm = 0;
-    // trúng đạn: rơi món trên cùng (Bến cảng cấp 2 giữ món dưới cùng)
-    if (state.cargo.length > (state.loadout.safeSlot ? 1 : 0)) {
+    // trúng đạn: rơi món trên cùng (Bến cảng cấp 2 giữ món dưới cùng; Khóa kho giữ hết;
+    // Thuyền Mành rơi tối đa 1 lần mỗi vài giây)
+    const steady = s.cls.passive === "steadyHold" && state.t - state.lastDrop < BALANCE.steadyHoldGap;
+    if (state.holdLock <= 0 && !steady && state.cargo.length > (state.loadout.safeSlot ? 1 : 0)) {
+      state.lastDrop = state.t;
       const top = state.cargo.pop()!;
       dropLoot(state, s.x, s.z, [top], 1.2);
       state.events.push({ type: "drop", kind: top });
@@ -95,7 +98,6 @@ export function sinkShip(state: GameState, s: Ship): void {
     const before = Math.floor(state.wanted);
     state.wanted = Math.max(0, state.wanted - 1);
     if (Math.floor(state.wanted) !== before) state.events.push({ type: "wanted", stars: Math.floor(state.wanted) });
-    for (const c of state.contracts) if (c.kind === "wanted" && !c.done) c.progress = 0;
     state.events.push({ type: "playerSunk", seconds: state.respawnTotal, lost });
     return;
   }

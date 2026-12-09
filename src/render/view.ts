@@ -374,7 +374,7 @@ export class GameView {
       if (!v) {
         const mk = s.cls.model;
         const monster = mk === "kraken" || mk === "tentacle" ? mk : "";
-        const model = mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : makeShip(s.cls, s === pl ? state.loadout.tier : 1);
+        const model = mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : makeShip(s.cls, s === pl ? state.loadout.level : 1);
         v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z) };
         model.group.rotation.order = "YXZ";
         this.world.add(model.group);

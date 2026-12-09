@@ -1,5 +1,5 @@
-import type { ContractKind, Cost } from "../data/progression";
-import type { CargoKind, Faction, LootKind, Rarity, ShipClassDef, StatusEffectType, WeaponTag } from "../data/types";
+import type { CargoKind, Faction, LootKind, Rarity, ShipClassDef, SkillId, StatusEffectType, WeaponTag } from "../data/types";
+export type { SkillId } from "../data/types";
 import type { Mods } from "../data/upgrades";
 import type { Rng } from "./math";
 
@@ -143,15 +143,6 @@ export interface CardOffer {
   slots?: string[];
 }
 
-export interface Contract {
-  kind: ContractKind;
-  n: number;
-  title: string;
-  reward: Cost;
-  progress: number;
-  done: boolean;
-}
-
 export interface TradeOffer {
   id: "card" | "repair" | "shards" | "map" | "blueprint";
   name: string;
@@ -191,12 +182,13 @@ export interface Happenings {
   } | null;
 }
 
-/** Cấu hình một chuyến, lấy từ hồ sơ Hang ổ (tàu, bậc, sĩ quan, bản vẽ, công trình, hợp đồng). */
+/** Cấu hình một chuyến, lấy từ hồ sơ (tàu và cấp tàu, sĩ quan, bản vẽ, công trình). */
 export interface Loadout {
   shipId: string;
-  /** Lớp tàu đã cộng bậc tàu (máu, giáp). Lõi nhân bản để thẻ sửa thoải mái. */
+  /** Lớp tàu ở cấp hiện tại (chỉ các ô vũ khí đã mở, giáp theo cấp). Lõi nhân bản để thẻ sửa thoải mái. */
   ship: ShipClassDef;
-  tier: number;
+  /** Cấp tàu (1..4); phần vẽ dùng để trang trí thân tàu. */
+  level: number;
   weapons: Record<string, string>;
   weaponLevel: number;
   mods: Mods;
@@ -205,8 +197,9 @@ export interface Loadout {
   safeSlot: boolean;
   mapPieces: number;
   krakenEnabled: boolean;
-  contracts: Contract[];
   captainLevel: number;
+  /** Kỹ năng riêng của dòng tàu (ô thứ ba). */
+  signature: SkillId;
   /** Bản vẽ hiếm chưa học (để Kraken / tàu buôn chọn quà). */
   unlearned: string[];
 }
@@ -249,11 +242,9 @@ export type GameEvent =
   | { type: "krakenPhase" }
   | { type: "slam"; x: number; z: number; hit: boolean }
   | { type: "krakenDead"; x: number; z: number }
-  | { type: "contract"; title: string }
   | { type: "blueprint"; weaponId: string }
   | { type: "end" };
 
-export type SkillId = "windSurge" | "focusVolley" | "patch";
 
 export interface PlayerInput {
   /** -1..1: tăng (+) hoặc giảm (-) buồm. */
@@ -348,7 +339,11 @@ export interface GameState {
   /** Bản vẽ nhận được trong chuyến (cộng vào hồ sơ khi hết chuyến). */
   blueprints: string[];
   happen: Happenings;
-  contracts: Contract[];
+  /** Kỹ năng riêng đang chạy: Lướt sóng (giây phóng còn lại), Khóa kho (giây còn lại). */
+  dash: number;
+  holdLock: number;
+  /** Lúc rơi hàng gần nhất (nội tại Thuyền Mành). */
+  lastDrop: number;
   /** Số giây người chơi không giao tranh (không trúng đạn, không có mục tiêu): để Thợ mộc tự hồi máu. */
   calm: number;
   stats: RunStats;

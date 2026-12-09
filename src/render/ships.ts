@@ -8,7 +8,7 @@ import { PAL } from "./palette";
 // cột buồm, buồm cong ô màu theo bitmap (đầu lâu, sọc, chữ thập), cần mũi, buồm tam giác, cờ, pháo.
 // Cả con tàu là MỘT mesh (một draw call); chồng hàng trên boong là mesh thứ hai, dựng lại khi đổi.
 
-type Kind = "pirate" | "merchant" | "navy" | "admiral" | "trader";
+type Kind = "pirate" | "merchant" | "navy" | "admiral" | "trader" | "junk";
 
 interface HullSpec {
   len: number;
@@ -75,6 +75,10 @@ const SAIL_TRADER_MAIN = [
 ];
 const SAIL_TRADER_TOP = ["twwttwwtt", "twwttwwtt", "twwttwwtt", "twwttwwtt", "twwttwwtt"];
 
+// Thuyền Mành: buồm vải nâu đỏ có nẹp tre ngang (kiểu thuyền buồm phương Đông), buồm chính có mặt trời
+const SAIL_JUNK = ["rrrrrrr", "rrrrrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr"];
+const SAIL_JUNK_MAIN = ["rrrrrrr", "rrrrrrr", "kkkkkkk", "rrryrrr", "rryyyrr", "kkyyykk", "rryyyrr", "rrryrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr"];
+
 const PIRATE_SAILS = { main: SAIL_PIRATE_MAIN, top: SAIL_PIRATE_TOP, fore: SAIL_PIRATE_FORE, pal: { r: PAL.crimson, w: PAL.cream, k: PAL.crimsonDark } };
 const PIRATE_FLAG = { flag: ["kkkkk", "kwkwk", "kkwkk", "kkkkk"], flagPal: { k: PAL.black, w: PAL.bone } };
 
@@ -91,6 +95,12 @@ const SPECS: Record<string, HullSpec & { kind: Kind }> = {
   frigate: {
     kind: "pirate", len: 4.4, beam: 0.98, deck: 0.68, hull: 0x3f2a2c, hullDark: 0x2a1c22, trim: PAL.trimGold,
     sails: PIRATE_SAILS, ...PIRATE_FLAG, masts: [{ z: 0.0, h: 4.45, s: 1.12 }, { z: 1.25, h: 3.85, s: 0.9 }, { z: -1.15, h: 3.6, s: 0.8 }], quarter: 0.95, brace: 0.55, cargoZ: -0.58,
+  },
+  junk: {
+    kind: "junk", len: 3.9, beam: 0.95, deck: 0.6, hull: 0x6e3b26, hullDark: 0x4a2618, trim: PAL.crimson,
+    sails: { main: SAIL_JUNK_MAIN, top: SAIL_JUNK, fore: SAIL_JUNK, pal: { r: 0xc06a32, k: 0x4a2a1c, y: PAL.gold } },
+    flag: ["rrrrr", "ryyyr", "rrrr."], flagPal: { r: PAL.crimson, y: PAL.gold },
+    masts: [{ z: -0.05, h: 4.0, s: 1 }, { z: 1.0, h: 3.25, s: 0.78 }, { z: -1.2, h: 2.95, s: 0.68 }], quarter: 1.1, brace: 0.5, cargoZ: 0.45,
   },
   merchant: {
     kind: "merchant", len: 3.6, beam: 0.86, deck: 0.6, hull: PAL.hullMerchant, hullDark: PAL.hullMerchantDark, trim: PAL.trimGreen,
@@ -272,13 +282,29 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
   // không bao giờ thấy buồm mỏng dẹt thành một vạch, dù tàu chạy hướng nào
   S.masts.forEach((m, i) => {
     const sc = m.s;
-    const mastH = m.h + (tier >= 3 && i === 0 ? 0.35 : 0);
+    const mastH = m.h + (tier >= 4 && i === 0 ? 0.35 : 0);
     const dy = deckY(m.z);
     b.cyl(0.055 * Math.max(1, sc), 0.075 * Math.max(1, sc), mastH - dy, 6, PAL.woodDark, { y: dy, z: m.z });
     b.push({ z: m.z, ry: S.brace });
     const yard = (y: number, w: number): void => {
       b.add(new THREE.CylinderGeometry(0.035, 0.035, w, 5), PAL.woodDark, { y, z: 0.07, rz: Math.PI / 2 });
     };
+    if (kind === "junk") {
+      // buồm cánh dơi: một tấm cao, nẹp ngang, lệch về sau cột; xà trên chếch lên
+      const top = mastH - 0.2, h = (mastH - dy) * 0.74, w = 1.55 * sc;
+      yard(top, w * 1.02);
+      yard(top - h, w * 1.05);
+      b.push({ y: top - 0.02, z: -0.05 });
+      sail(b, w, h, 0.18 * sc, i === 0 ? S.sails.main : (S.sails.fore ?? S.sails.main), S.sails.pal);
+      b.pop();
+      b.pop();
+      if (i === 0) {
+        b.push({ y: mastH + 0.02, z: m.z });
+        flag(b, tier >= 4 ? 0.7 : 0.5, tier >= 4 ? 0.48 : 0.34, S.flag, S.flagPal);
+        b.pop();
+      }
+      return;
+    }
     const mainH = 1.1 * sc, topH = 0.7 * sc;
     const mainTop = mastH - 1.05 * sc, topTop = mastH - 0.3;
     yard(mainTop, 2.05 * sc);
@@ -295,7 +321,7 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
     // tổ quạ (đài quan sát) và cờ trên đỉnh cột chính
     b.cyl(0.17 * sc, 0.13 * sc, 0.14, 8, PAL.woodDark, { y: mainTop + 0.2, z: m.z });
     if (i === 0) {
-      const big = tier >= 3 ? 1.4 : 1;
+      const big = tier >= 4 ? 1.4 : 1;
       const wide = kind === "navy" || kind === "admiral" ? 0.7 : 0.5;
       b.push({ y: mastH + 0.02, z: m.z });
       flag(b, wide * big, (kind === "navy" ? 0.3 : 0.34) * big, S.flag, S.flagPal);
@@ -306,9 +332,19 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
   // cần mũi và buồm tam giác (nối tới cột gần mũi nhất)
   const bowY = sheer(1, S.deck);
   const fore = S.masts.reduce((a, m) => (m.z > a.z ? m : a), S.masts[0]!);
-  b.beam([0, bowY - 0.04, L / 2 - 0.15], [0, bowY + 0.32, L / 2 + 0.75], 0.04, PAL.woodDark);
-  const jibCol = kind === "navy" || kind === "admiral" ? PAL.white : PAL.cream;
-  b.quad2([0, bowY + 0.32, L / 2 + 0.7], [0, fore.h - 0.55, fore.z + 0.12], [0, 1.55, fore.z + 0.35], [0, bowY + 0.32, L / 2 + 0.7], jibCol, PAL.creamShade);
+  if (kind !== "junk") {
+    b.beam([0, bowY - 0.04, L / 2 - 0.15], [0, bowY + 0.32, L / 2 + 0.75], 0.04, PAL.woodDark);
+    const jibCol = kind === "navy" || kind === "admiral" ? PAL.white : PAL.cream;
+    b.quad2([0, bowY + 0.32, L / 2 + 0.7], [0, fore.h - 0.55, fore.z + 0.12], [0, 1.55, fore.z + 0.35], [0, bowY + 0.32, L / 2 + 0.7], jibCol, PAL.creamShade);
+  } else {
+    // mắt thuyền vẽ hai bên mũi (lòng trắng, con ngươi đen), bánh lái lớn sau đuôi
+    for (const side of [1, -1]) {
+      const z = L / 2 - 0.55, t = (z + L / 2) / L, x = side * (halfWidth(t, S.beam) + 0.012);
+      b.box(0.02, 0.16, 0.26, PAL.bone, { x, y: sheer(t, S.deck) - 0.2, z });
+      b.box(0.025, 0.1, 0.1, PAL.black, { x: x + side * 0.004, y: sheer(t, S.deck) - 0.2, z: z + 0.04 });
+    }
+    b.box(0.08, 0.6, 0.34, S.hullDark, { y: 0.05, z: -L / 2 - 0.12 });
+  }
 
   // pháo: nòng đen thò ra mạn theo vị trí lắp trong dữ liệu (offset.x dương = mạn phải = -x của mô hình)
   for (const h of cls.hardpoints) {
@@ -348,7 +384,7 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
         b.box(0.035, 0.42, 0.07, PAL.ironDark, { x: side * (halfWidth(t, S.beam) + 0.01), y: sheer(t, S.deck) - 0.35, z });
       }
   // bậc Gia cố trở lên: nẹp đồng dọc mạn
-  if (tier >= 2 && kind === "pirate")
+  if (tier >= 2 && (kind === "pirate" || kind === "junk"))
     for (let z = -L / 2 + 0.45; z < L / 2 - 0.5; z += 0.38)
       for (const side of [1, -1]) {
         const t = (z + L / 2) / L;

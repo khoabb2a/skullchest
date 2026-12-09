@@ -2,6 +2,7 @@ import { skillMax } from "../core/game";
 import type { GameState, SkillId } from "../core/state";
 import { sfx } from "../audio/sfx";
 import { BALANCE } from "../data/balance";
+import { SKILL_INFO } from "../data/ships";
 import { TIPS } from "./tips";
 import { ICONS, type IconName } from "./icons";
 
@@ -35,14 +36,26 @@ export class Hud {
       e.innerHTML = ICONS[e.dataset.icon as IconName] ?? "";
     });
     document.querySelectorAll<HTMLButtonElement>(".skill").forEach((b) => {
-      const s = b.dataset.skill as SkillId;
-      this.skillEls.set(s, b);
+      this.skillEls.set(b.dataset.skill as SkillId, b);
       b.addEventListener("pointerdown", (e) => {
         e.stopPropagation();
-        onSkill(s);
+        onSkill(b.dataset.skill as SkillId);
       });
     });
     setTimeout(() => ($("help").hidden = true), 12000);
+  }
+
+  /** Nút kỹ năng lớn (ô thứ ba) đổi theo kỹ năng riêng của tàu đang lái. */
+  setSignature(sk: SkillId): void {
+    const b = document.querySelector<HTMLButtonElement>(".skill.big")!;
+    const old = b.dataset.skill as SkillId;
+    if (old === sk) return;
+    this.skillEls.delete(old);
+    const info = SKILL_INFO[sk];
+    b.dataset.skill = sk;
+    b.setAttribute("aria-label", info.name);
+    b.innerHTML = `<b class="ic">${ICONS[info.icon as IconName] ?? ""}</b><span>${info.short}</span><i></i>`;
+    this.skillEls.set(sk, b);
   }
 
   show(on: boolean): void {

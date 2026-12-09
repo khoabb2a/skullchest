@@ -2,12 +2,13 @@ import { BALANCE, haulBonus, LOOT } from "../data/balance";
 import { SHIPS } from "../data/ships";
 import { addCargo, damageShip, gainXp, isCargo, respawnPlayer, sinkShip, spawnShip } from "./actions";
 import { refreshPlayer, skillCooldown } from "./cards";
-import { autoFire, stepMines, stepProjectiles, stepStatuses } from "./combat";
+import { autoFire, hostile, stepMines, stepProjectiles, stepStatuses, targetable } from "./combat";
+import { WEAPONS } from "../data/weapons";
 import { addMapPiece, planHappenings, stepHappenings } from "./happen";
 import { angDiff, heading, makeRng } from "./math";
 import { defaultLoadout } from "./profile";
 import { avoidHeading, createShip, maxSpeed, nearIsland, randomTarget, steerManual, steerToward } from "./ship";
-import type { Contract, GameState, Loadout, PlayerInput, Ship, SkillId } from "./state";
+import type { GameState, Loadout, PlayerInput, Ship, SkillId } from "./state";
 import { generateIslands, islandDistance } from "./world";
 
 export { spawnShip } from "./actions";
@@ -49,7 +50,7 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     unloadTimer: 0,
     respawnTimer: 0,
     respawnTotal: 0,
-    skillCooldown: { windSurge: 0, focusVolley: 0, patch: 0 },
+    skillCooldown: { windSurge: 0, patch: 0, focusVolley: 0, dash: 0, barrage: 0, lockHold: 0 },
     windSurge: 0,
     focusId: null,
     xp: 0,
@@ -69,7 +70,9 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     pocket: { pearls: 0, shards: 0, maps: 0 },
     blueprints: [],
     happen: { whale: null, trader: null, treasure: null, kraken: null },
-    contracts: endless ? [] : loadout.contracts.map((c) => ({ ...c, progress: 0, done: false })),
+    dash: 0,
+    holdLock: 0,
+    lastDrop: -99,
     calm: 0,
     stats: {
       gold: 0, wood: 0, iron: 0, sunkMerchants: 0, sunkNavy: 0, biggestHaul: 0, lostCargo: 0,
@@ -109,7 +112,6 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   stepSinking(state, dt);
   stepLoot(state, dt);
   stepSpawns(state, dt);
-  updateContracts(state);
 }
 
 export function endRun(state: GameState): void {
@@ -118,7 +120,6 @@ export function endRun(state: GameState): void {
   state.choice = null;
   state.stats.lostCargo += state.cargo.length;
   state.stats.biggestHaul = Math.max(state.stats.biggestHaul, state.haul);
-  finishContracts(state);
   state.events.push({ type: "end" });
 }
 
@@ -153,6 +154,8 @@ function stepPlayer(state: GameState, input: PlayerInput, dt: number): void {
   const p = state.player;
   for (const k of Object.keys(state.skillCooldown) as SkillId[]) state.skillCooldown[k] = Math.max(0, state.skillCooldown[k] - dt);
   state.windSurge = Math.max(0, state.windSurge - dt);
+  state.dash = Math.max(0, state.dash - dt);
+  state.holdLock = Math.max(0, state.holdLock - dt);
   p.invuln = Math.max(0, p.invuln - dt);
 
   if (!p.alive || p.sinking > 0) {
@@ -197,15 +200,29 @@ export function skillMax(state: GameState, sk: SkillId): number {
   return skillCooldown(state, BALANCE.skills[sk].cooldown);
 }
 
+/** Kỹ năng người chơi được dùng: hai kỹ năng chung + kỹ năng riêng của dòng tàu đang lái. */
+export function skillAllowed(state: GameState, sk: SkillId): boolean {
+  return sk === "windSurge" || sk === "patch" || sk === state.loadout.signature;
+}
+
 export function useSkill(state: GameState, sk: SkillId): boolean {
   const p = state.player;
-  if (state.over || !p.alive || p.sinking > 0 || state.skillCooldown[sk] > 0) return false;
+  if (state.over || !p.alive || p.sinking > 0 || state.skillCooldown[sk] > 0 || !skillAllowed(state, sk)) return false;
   const S = BALANCE.skills;
   if (sk === "windSurge") {
     state.windSurge = S.windSurge.duration;
     p.statuses = p.statuses.filter((st) => st.type !== "torn_sails");
   } else if (sk === "focusVolley") {
     if (autoFire(state, p, 0, true, S.focusVolley.damageMult) === 0) return false;
+  } else if (sk === "dash") {
+    // Lướt sóng: phóng vụt theo hướng mũi tàu, miễn thương trong lúc phóng
+    state.dash = S.dash.duration;
+    p.v = p.cls.maxSpeed * S.dash.speedMult;
+    p.invuln = Math.max(p.invuln, S.dash.invuln);
+  } else if (sk === "barrage") {
+    if (!barrage(state)) return false;
+  } else if (sk === "lockHold") {
+    state.holdLock = S.lockHold.duration;
   } else {
     // Vá tàu tốn 1 món trên boong (GDD: đổi chiến lợi phẩm lấy mạng sống)
     if (state.cargo.length === 0 || p.hp >= p.cls.maxHp) return false;
@@ -215,6 +232,40 @@ export function useSkill(state: GameState, sk: SkillId): boolean {
   }
   state.skillCooldown[sk] = skillMax(state, sk);
   state.events.push({ type: "skill", skill: sk });
+  return true;
+}
+
+/** Pháo kích (Tàu Pháo): đạn cối rơi rải quanh mục tiêu (đánh dấu, hoặc gần nhất trong tầm). */
+function barrage(state: GameState): boolean {
+  const p = state.player, B = BALANCE.skills.barrage;
+  let t: Ship | null = null;
+  let bd = B.range;
+  for (const o of state.ships) {
+    if (!targetable(o) || !hostile(state, p, o)) continue;
+    const d = Math.hypot(o.x - p.x, o.z - p.z);
+    if (state.focusId === o.id && d <= B.range) {
+      t = o;
+      break;
+    }
+    if (d < bd) {
+      bd = d;
+      t = o;
+    }
+  }
+  if (!t) return false;
+  const W = WEAPONS.mortar!;
+  for (let i = 0; i < B.shells; i++) {
+    const a = state.rng.range(0, Math.PI * 2), r = i === 0 ? 0 : state.rng.range(0.4, B.spread);
+    const tx = t.x + Math.cos(a) * r, tz = t.z + Math.sin(a) * r;
+    const flight = state.rng.range(B.minFlight, B.maxFlight);
+    state.projectiles.push({
+      id: state.nextId++, ownerId: p.id, faction: "player", x: p.x, z: p.z,
+      vx: (tx - p.x) / flight, vz: (tz - p.z) / flight, age: 0, life: flight,
+      damage: B.damage * (1 + state.mods.damage), armorPen: W.armorPen, weaponId: "mortar", lob: true, aoe: B.aoe,
+      crit: BALANCE.combat.critChance + state.mods.crit, statuses: [], vsSlowed: 0,
+    });
+  }
+  state.events.push({ type: "fire", x: p.x, z: p.z, a: heading(t.x - p.x, t.z - p.z), faction: "player", weaponId: "mortar" });
   return true;
 }
 
@@ -374,55 +425,5 @@ function stepSpawns(state: GameState, dt: number): void {
     state.admiralSpawned = true;
     spawnShip(state, SHIPS.navy_admiral!);
     state.events.push({ type: "admiral" });
-  }
-}
-
-// ---------------- hợp đồng ----------------
-
-/** Hợp đồng chỉ chốt khi hết chuyến (giữ tàu không chìm). */
-const AT_END: ReadonlySet<Contract["kind"]> = new Set(["noSink", "wanted"]);
-
-function contractValue(state: GameState, c: Contract): number {
-  const S = state.stats;
-  switch (c.kind) {
-    case "sinkNavy":
-      return S.sunkNavy;
-    case "sinkMerchant":
-      return S.sunkMerchants;
-    case "bigHaul":
-      return Math.max(S.biggestHaul, state.haul);
-    case "bankGold":
-      return S.goldBanked;
-    case "noSink":
-      return S.timesSunk === 0 ? 1 : 0;
-    case "treasure":
-      return S.treasures;
-    case "kraken":
-      return S.krakenKilled;
-    case "wanted":
-      return Math.max(c.progress, Math.floor(state.wanted));
-    case "trade":
-      return S.traded;
-    case "admiral":
-      return S.sunkAdmiral;
-  }
-}
-
-function updateContracts(state: GameState): void {
-  for (const c of state.contracts) {
-    if (c.done) continue;
-    c.progress = contractValue(state, c);
-    if (!AT_END.has(c.kind) && c.progress >= c.n) {
-      c.done = true;
-      state.events.push({ type: "contract", title: c.title });
-    }
-  }
-}
-
-function finishContracts(state: GameState): void {
-  for (const c of state.contracts) {
-    if (c.done || !AT_END.has(c.kind)) continue;
-    c.progress = contractValue(state, c);
-    c.done = c.progress >= c.n;
   }
 }

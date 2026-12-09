@@ -234,3 +234,25 @@ button.danger { background: var(--red); color: #fff; }
 
 /* đang chọn thẻ: thông báo xuống phía dưới, không chồng lên bảng thẻ */
 #hud:has(#choiceO:not([hidden])) #toast { top: auto; bottom: calc(var(--b) + 96px); }
+/* chọn tàu đầu, thẻ tàu ở Xưởng */
+.card.starter { max-width: min(1180px, 96vw); text-align: left; padding: 12px 14px; }
+.card.starter h2 { text-align: center; margin-bottom: 0; }
+.card.starter > .note { text-align: center; margin: 2px 0 10px; }
+.items.starterRow { grid-template-columns: repeat(4, minmax(200px, 1fr)); overflow-x: auto; }
+.item.pick { cursor: pointer; }
+.item.pick button { margin-top: auto; }
+.statbars { display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; font-size: 18px; align-items: center; margin: 2px 0; }
+.bars { display: inline-flex; gap: 2px; }
+.bars b { width: 14px; height: 9px; background: #1a1f40; border: 1px solid var(--edge); }
+.bars b.on { background: var(--gold); border-color: #b8901e; }
+.gold { color: var(--gold); font-weight: 400; }
+.skillL { display: flex; gap: 6px; align-items: flex-start; }
+.skillL .ic { width: 26px; height: 26px; flex: none; }
+@media (max-height: 460px) {
+  .items.starterRow { grid-template-columns: repeat(4, minmax(186px, 1fr)); }
+  .card.starter { padding: 8px 10px; }
+  .card.starter h2 { font-size: 30px; }
+  .statbars { font-size: 16px; }
+  .item.pick p { font-size: 16px; }
+}
+@media (max-height: 460px) { .item.pick .stats { display: none; } .card.starter > .note { display: none; } }

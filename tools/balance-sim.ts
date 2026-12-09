@@ -8,10 +8,7 @@ import { chooseCard, refreshPlayer } from "../src/core/cards";
 import { createGame, spawnShip, step } from "../src/core/game";
 import { buyOffer } from "../src/core/happen";
 import { heading } from "../src/core/math";
-import {
-  applyRun, blueprintBlock, buildingBlock, buyShip, defaultLoadout, hire, learnBlueprint, loadoutFromProfile,
-  newProfile, shipBlock, tierBlock, upgradeBuilding, upgradeTier, type Profile,
-} from "../src/core/profile";
+import { applyCommand, defaultLoadout, loadoutFromProfile, newProfile, runResult, type Command, type Profile } from "../src/core/profile";
 import { emptyInput, type CardOffer, type GameEvent, type GameState, type Loadout, type PlayerInput, type Ship } from "../src/core/state";
 
 const DT = BALANCE.fixedDt;
@@ -75,9 +72,9 @@ function midBuild(st: GameState): void {
   st.player.hp = st.player.cls.maxHp;
 }
 
-function loadoutFor(ship: string, tier = 1): Loadout {
+function loadoutFor(ship: string, level = 1): Loadout {
   const p = newProfile();
-  p.ships[ship] = tier;
+  p.ships[ship] = { level, branch: "" };
   p.ship = ship;
   const L = loadoutFromProfile(p);
   return L;
@@ -228,8 +225,12 @@ function fullRun(seed: number, loadout?: Loadout, fightKraken = true): RunLog {
 
 console.log(`Rương Đầu Lâu — mô phỏng cân bằng (bước ${DT.toFixed(4)} giây)\n`);
 console.log("1) Thời gian hạ gục (bot lượn vòng, không né):");
-const okA = runDuels("Xuồng vs Tàu buôn", "merchant", 40, [3, 6], false);
-const okB = runDuels("Xuồng vs Tuần tra hải quân", "navy_patrol", 40, [8, 20], false);
+let okA = true, okB = true;
+for (const ship of ["sloop", "brig", "frigate", "junk"]) {
+  // Tàu Pháo một loạt mạn đã gần chìm tàu buôn (bù lại chậm, khó đuổi): cho phép 2–6 giây
+  okA = runDuels(`${SHIPS[ship]!.name} vs Tàu buôn`, "merchant", 40, ship === "frigate" ? [2, 6] : [3, 6], false, ship) && okA;
+  okB = runDuels(`${SHIPS[ship]!.name} vs Tuần tra`, "navy_patrol", 40, [8, 20], false, ship) && okB;
+}
 const okC = runDuels("Xuồng giữa chuyến vs Đô đốc Sắt", "navy_admiral", 40, [12, 28], true);
 const okD = runDuels("Tàu Lướt giữa chuyến vs Đô đốc", "navy_admiral", 40, [10, 24], true, "brig");
 
@@ -265,37 +266,43 @@ console.log(`Lên cấp mỗi chuyến: ${stats(lv)} (mục tiêu 7–14)`);
 const okL = median(lv) >= 7 && median(lv) <= 14;
 
 console.log("\n4) Nối 14 chuyến với hồ sơ Hang ổ (bot tiêu tiền theo thứ tự ưu tiên):");
-function spend(p: Profile): string[] {
+/** Bot tiêu tiền theo thứ tự ưu tiên, mọi thay đổi qua lệnh hồ sơ như người chơi thật. */
+function spend(prof: { p: Profile }): string[] {
   const did: string[] = [];
-  const tryDo = (label: string, block: string | null, act: () => boolean): void => {
-    if (!block && act()) did.push(label);
+  const tryDo = (label: string, cmd: Command): void => {
+    const r = applyCommand(prof.p, cmd);
+    if (r.ok) {
+      prof.p = r.profile;
+      did.push(label);
+    }
   };
   for (let guard = 0; guard < 6; guard++) {
     const before = did.length;
-    tryDo("Tàu Lướt", p.ships.brig ? "x" : shipBlock(p, "brig"), () => buyShip(p, "brig"));
-    tryDo("Bến cảng", buildingBlock(p, "harbor"), () => upgradeBuilding(p, "harbor"));
-    tryDo("Pháo thủ", p.officers.includes("gunner") || p.res.gold < 350 ? "x" : null, () => hire(p, "gunner"));
-    tryDo(`Bậc tàu ${p.ship}`, tierBlock(p, p.ship), () => upgradeTier(p, p.ship));
-    tryDo("Xưởng tàu 2", buildingBlock(p, "shipyard"), () => upgradeBuilding(p, "shipyard"));
-    tryDo("Tàu Pháo", p.ships.frigate ? "x" : shipBlock(p, "frigate"), () => buyShip(p, "frigate"));
-    for (const w of ["heavy_cannon", "mortar", "sea_mine", "spirit_flame"]) tryDo(`Bản vẽ ${WEAPONS[w]!.name}`, blueprintBlock(p, w), () => learnBlueprint(p, w));
-    tryDo("Lò rèn", buildingBlock(p, "forge"), () => upgradeBuilding(p, "forge"));
-    tryDo("Hải đăng", buildingBlock(p, "lighthouse"), () => upgradeBuilding(p, "lighthouse"));
+    tryDo(`Cấp tàu ${prof.p.ship}`, { t: "upgradeShip", ship: prof.p.ship });
+    tryDo("Bến cảng", { t: "upgradeBuilding", building: "harbor" });
+    if (prof.p.res.gold >= 350) tryDo("Pháo thủ", { t: "hire", officer: "gunner" });
+    tryDo("Tàu Lướt", { t: "buildShip", ship: "brig" });
+    tryDo("Xưởng tàu 2", { t: "upgradeBuilding", building: "shipyard" });
+    tryDo("Tàu Pháo", { t: "buildShip", ship: "frigate" });
+    for (const w of ["heavy_cannon", "mortar", "sea_mine", "spirit_flame"]) tryDo(`Bản vẽ ${WEAPONS[w]!.name}`, { t: "learnBlueprint", weapon: w });
+    tryDo("Lò rèn", { t: "upgradeBuilding", building: "forge" });
+    tryDo("Hải đăng", { t: "upgradeBuilding", building: "lighthouse" });
     if (did.length === before) break;
   }
   return did;
 }
-const prof = newProfile();
+const prof = { p: applyCommand(newProfile(), { t: "chooseStarter", ship: "sloop" }).profile };
 for (let i = 0; i < 14; i++) {
-  const L = loadoutFromProfile(prof);
+  const L = loadoutFromProfile(prof.p);
   const r = fullRun(500 + i, L);
-  const rep = applyRun(prof, r.st);
+  const res = applyCommand(prof.p, { t: "finishRun", result: runResult(r.st) });
+  prof.p = res.profile;
+  const rep = res.report!;
   const did = spend(prof);
-  const done = rep.contracts.filter((c) => c.done).length;
   console.log(
-    `chuyến ${String(i + 1).padStart(2)}: ${SHIPS[L.shipId]!.name} bậc ${L.tier} · +${rep.gold} vàng +${rep.wood} gỗ +${rep.iron} thép +${rep.pearls} ngọc +${rep.shards} mảnh` +
-      ` · hợp đồng ${done}/${rep.contracts.length} · thuyền trưởng cấp ${prof.captain.level}${r.krakenWoke ? ` · Kraken ${r.st.stats.krakenKilled ? "hạ" : "thức"}` : ""}` +
-      `${did.length ? ` → mua: ${did.join(", ")}` : ""} · còn ${prof.res.gold} vàng ${prof.res.wood} gỗ ${prof.res.iron} thép`,
+    `chuyến ${String(i + 1).padStart(2)}: ${SHIPS[L.shipId]!.name} cấp ${L.level} · +${rep.gold} vàng +${rep.wood} gỗ +${rep.iron} thép +${rep.pearls} ngọc +${rep.shards} mảnh` +
+      ` · thuyền trưởng cấp ${prof.p.captain.level}${r.krakenWoke ? ` · Kraken ${r.st.stats.krakenKilled ? "hạ" : "thức"}` : ""}` +
+      `${did.length ? ` → mua: ${did.join(", ")}` : ""} · còn ${prof.p.res.gold} vàng ${prof.p.res.wood} gỗ ${prof.p.res.iron} thép`,
   );
   if (process.env.DBG) console.log("   ", JSON.stringify(r.bank), "thưởng chuyến lớn", r.bonus, "lớn nhất", r.maxHaul, "chìm", r.st.stats.timesSunk, "lên cấp", r.levels, "kho báu", r.st.stats.treasures);
 }

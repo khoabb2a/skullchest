@@ -6,7 +6,7 @@ import { audioOn, setAudio, sfx, unlockAudio } from "./audio/sfx";
 import { chooseCard, openChoice } from "./core/cards";
 import { createGame, endRun, spawnShip, step, useSkill } from "./core/game";
 import { buyOffer, robTrader } from "./core/happen";
-import { applyRun, loadoutFromProfile, parseProfile, type RunReport } from "./core/profile";
+import { applyCommand, defaultLoadout, loadoutFromProfile, parseProfile, runResult, type Command, type CommandResult, type RunReport } from "./core/profile";
 import { emptyInput, type GameEvent, type GameState } from "./core/state";
 import { BALANCE } from "./data/balance";
 import { SHIPS } from "./data/ships";
@@ -17,7 +17,7 @@ import { InputManager } from "./input/input";
 import { loadNumber, loadText, saveText } from "./platform/storage";
 import { GameView, type Snapshot } from "./render/view";
 import { Hud } from "./ui/hud";
-import { contractsHtml, endReport, HubScreen, showChoice, showTrade } from "./ui/screens";
+import { endReport, HubScreen, showChoice, showStarter, showTrade } from "./ui/screens";
 
 // Vòng lặp: logic chạy bước cố định 30 lần/giây, phần vẽ nội suy theo tốc độ màn hình.
 // Chế độ: màn đầu → Hang ổ (nâng cấp giữa các chuyến) → ra khơi (chọn thẻ thì thời gian chậm lại,
@@ -31,7 +31,7 @@ addEventListener("error", (e) => {
   b.textContent = `Lỗi: ${e.message}`;
 });
 
-type Mode = "title" | "hub" | "play" | "pause" | "trade" | "end";
+type Mode = "title" | "starter" | "hub" | "play" | "pause" | "trade" | "end";
 
 // hồ sơ Hang ổ (kỷ lục của bản M0 chuyển sang luôn)
 let profile = parseProfile(loadText("profile"));
@@ -70,27 +70,42 @@ const hud = new Hud((s) => {
 });
 let worldKey = "";
 let msgTimer = 0;
-const hub = new HubScreen(
-  () => profile,
-  (msg) => {
+
+/**
+ * Mọi thay đổi hồ sơ đi qua đây: lệnh thuần (core/profile.ts) → hồ sơ mới → lưu. Lệnh hỏng thì báo lý do.
+ * Công trình, tàu mới hiện ngay trên đảo Hang ổ.
+ */
+function runCommand(cmd: Command, okMsg = ""): CommandResult {
+  const r = applyCommand(profile, cmd);
+  if (r.ok) {
+    profile = r.profile;
     saveProfile();
+  }
+  const msg = r.ok ? okMsg : (r.reason ?? "");
+  if (mode === "hub") {
     $("hubMsg").textContent = msg;
     clearTimeout(msgTimer);
     msgTimer = window.setTimeout(() => ($("hubMsg").textContent = ""), 2200);
-    if (msg) sfx.coin();
-    // công trình, tàu mới hiện ngay trên đảo Hang ổ
+    if (r.ok && okMsg) sfx.coin();
     if (homeKey() !== worldKey) titleWorld();
-  },
-);
+  }
+  return r;
+}
+
+const hub = new HubScreen(() => profile, runCommand);
 
 function homeKey(): string {
-  return `${profile.ship}|${profile.ships[profile.ship]}|${Object.values(profile.buildings).join(",")}`;
+  return `${profile.ship}|${profile.ships[profile.ship]?.level ?? 0}|${Object.values(profile.buildings).join(",")}`;
 }
 
 /** Kỹ năng bấm từ nút được xếp vào input; ở đây chỉ kiểm tra trước để báo lý do. */
 function useSkillNow(s: Parameters<typeof useSkill>[1]): boolean {
   if (state.skillCooldown[s] > 0) return false;
   if (s === "patch" && state.cargo.length === 0) return false;
+  if (s === "barrage" && !state.ships.some((o) => o.faction !== "player" && o.faction !== "trader" && o.sinking === 0 && !o.hidden && Math.hypot(o.x - state.player.x, o.z - state.player.z) <= BALANCE.skills.barrage.range)) {
+    hud.toast("Chưa có địch trong tầm pháo kích", 1.2, true);
+    return true;
+  }
   input.skill(s);
   return true;
 }
@@ -101,22 +116,46 @@ function snapshot(): void {
 }
 
 function hideOverlays(): void {
-  for (const id of ["titleO", "hubO", "endO", "pauseO", "tradeO"]) $(id).hidden = true;
+  for (const id of ["titleO", "starterO", "hubO", "endO", "pauseO", "tradeO"]) $(id).hidden = true;
   showChoice(null, pickCard);
   shownChoice = null;
   input.cardKeys = false;
 }
 
-/** Thế giới nền của màn đầu và Hang ổ: tàu đang chọn đậu ở bến, công trình theo cấp. */
-function titleWorld(): void {
+/** Thế giới nền của màn đầu và Hang ổ: tàu đang chọn đậu ở bến (hoặc tàu đang xem ở màn chọn tàu), công trình theo cấp. */
+function titleWorld(preview = ""): void {
   worldKey = homeKey();
-  state = createGame({ seed: 1, endless: true, loadout: loadoutFromProfile(profile) });
+  state = createGame({ seed: 1, endless: true, loadout: preview ? defaultLoadout(preview) : loadoutFromProfile(profile) });
   view.titleFocus = { x: state.home.x, z: state.home.z };
   view.setWorld(state, profile.buildings);
   snapshot();
 }
 
+/** Lần đầu vào game: chọn tàu đầu trước khi ra khơi hoặc vào Hang ổ. */
+function needStarter(then: () => void): boolean {
+  if (profile.ship) return false;
+  mode = "starter";
+  hideOverlays();
+  hud.show(false);
+  let shown = "";
+  showStarter(
+    (id) => {
+      if (id === shown) return;
+      shown = id;
+      titleWorld(id);
+    },
+    (id) => {
+      if (runCommand({ t: "chooseStarter", ship: id }).ok) {
+        sfx.bell();
+        then();
+      }
+    },
+  );
+  return true;
+}
+
 function newRun(endless: boolean): void {
+  if (needStarter(() => newRun(endless))) return;
   state = createGame({ seed: (Math.random() * 1e9) | 0, endless, loadout: loadoutFromProfile(profile) });
   view.titleFocus = null;
   view.setWorld(state, profile.buildings);
@@ -127,7 +166,9 @@ function newRun(endless: boolean): void {
   mode = "play";
   lastStars = 0;
   hud.show(true);
-  hud.toast(endless ? "Biển êm: không đồng hồ, không hải quân (luyện tập)" : state.contracts.length ? `Ra khơi! ${state.contracts.length} hợp đồng đang chờ` : "Ra khơi! Kiếm rương ở các đảo", 2.6);
+  hud.setSignature(state.loadout.signature);
+  input.signature = state.loadout.signature;
+  hud.toast(endless ? "Biển êm: không đồng hồ, không hải quân (luyện tập)" : "Ra khơi! Kiếm rương ở các đảo", 2.6);
   sfx.bell();
 }
 
@@ -141,6 +182,7 @@ function toTitle(): void {
 }
 
 function toHub(): void {
+  if (needStarter(toHub)) return;
   mode = "hub";
   titleWorld();
   hud.show(false);
@@ -155,10 +197,7 @@ function showEnd(): void {
   hideOverlays();
   let report: RunReport | null = null;
   const before = profile.best;
-  if (!state.endless) {
-    report = applyRun(profile, state);
-    saveProfile();
-  }
+  if (!state.endless) report = runCommand({ t: "finishRun", result: runResult(state) }).report ?? null;
   const g = state.stats.gold;
   const rank = g >= 1500 ? ["Huyền thoại biển khơi", "Cờ vàng"] : g >= 700 ? ["Thuyền trưởng gan dạ", "Cờ bạc"] : ["Thủy thủ tập sự", "Cờ đồng"];
   $("endH").textContent = rank[0]!;
@@ -187,7 +226,7 @@ function showEnd(): void {
 function togglePause(): void {
   if (mode === "play") {
     mode = "pause";
-    $("pauseC").innerHTML = state.endless ? "" : `<div class="sect">Hợp đồng</div>${contractsHtml(state.contracts, true)}`;
+    $("pauseC").innerHTML = "";
     $("pauseO").hidden = false;
   } else if (mode === "pause") {
     mode = "play";
@@ -418,10 +457,6 @@ function handleEvents(events: GameEvent[]): void {
         sfx.level();
         hud.toast("Hạ được Kraken Vực Thẳm!", 3.5, true);
         break;
-      case "contract":
-        sfx.coin();
-        hud.toast(`Xong hợp đồng: ${e.title}`, 2.6, true);
-        break;
       case "blueprint":
         sfx.level();
         hud.toast(`Nhận bản vẽ ${WEAPONS[e.weaponId]?.name ?? ""}!`, 2.6, true);
@@ -470,8 +505,7 @@ $("robB").onclick = () => {
 $("sndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
 $("sndB").onclick = () => {
   setAudio(!audioOn());
-  profile.sound = audioOn();
-  saveProfile();
+  runCommand({ t: "setSound", on: audioOn() });
   $("sndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
 };
 addEventListener("keydown", (e) => {
@@ -515,7 +549,7 @@ function frame(now: number): void {
       showChoice(state.choice, pickCard);
       input.cardKeys = !!state.choice;
     }
-  } else if (mode === "title" || mode === "hub") {
+  } else if (mode === "title" || mode === "hub" || mode === "starter") {
     // màn đầu, Hang ổ: thế giới vẫn chạy, tàu người chơi đứng ở bến
     acc += dt;
     while (acc >= DT) {
@@ -524,7 +558,7 @@ function frame(now: number): void {
       step(state, emptyInput(), DT);
     }
   }
-  const alpha = mode === "play" || mode === "title" || mode === "hub" ? acc / DT : 1;
+  const alpha = mode === "play" || mode === "title" || mode === "hub" || mode === "starter" ? acc / DT : 1;
   view.lowerPlayer = mode === "play" && !!state.choice;
   view.render(state, prev, alpha, mode === "pause" || mode === "trade" ? 0 : dt * (mode === "play" && state.choice ? CARD_RULES.slowMo : 1), mode === "pause" || mode === "trade" ? 0 : dt);
   if (mode === "play" || mode === "trade") hud.update(state, dt, (x, y, z) => view.project(x, y, z));
@@ -551,7 +585,17 @@ Object.assign(window, {
     get view() {
       return view;
     },
-    start: (endless = false) => newRun(endless),
+    start: (endless = false) => {
+      if (!profile.ship) runCommand({ t: "chooseStarter", ship: "sloop" });
+      newRun(endless);
+    },
+    /** Kiểm thử: chọn tàu đầu (bỏ qua màn chọn tàu). */
+    choose: (id: string) => {
+      runCommand({ t: "chooseStarter", ship: id });
+      if (mode === "starter") toTitle();
+    },
+    /** Kiểm thử: chạy một lệnh hồ sơ. */
+    cmd: (c: Command) => runCommand(c),
     hub: () => toHub(),
     pick: (i: number) => pickCard(i),
     trade: () => openTrade(),

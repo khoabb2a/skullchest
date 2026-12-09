@@ -21,6 +21,8 @@ export const BALANCE = {
     bonusK: 5,
   },
 
+  /** Nội tại Thuyền Mành: trúng đạn rơi hàng tối đa 1 lần mỗi chừng này giây. */
+  steadyHoldGap: 8,
   /** Chìm tàu: chờ base giây, mỗi lần chìm sau trong cùng chuyến/màn +perExtra, tối đa max; ra lại được miễn thương. */
   respawn: { base: 10, perExtra: 3, max: 20, invuln: 2 },
 
@@ -60,6 +62,12 @@ export const BALANCE = {
     windSurge: { cooldown: 10, duration: 3, speedMult: 1.6, turnMult: 1.5 },
     focusVolley: { cooldown: 14, damageMult: 1.25 },
     patch: { cooldown: 20, healFrac: 0.2 },
+    /** Xuồng Tia Chớp: phóng ngắn, miễn thương trong lúc phóng. */
+    dash: { cooldown: 7, duration: 0.45, speedMult: 2.4, invuln: 0.5 },
+    /** Tàu Pháo: mưa đạn cối xuống vùng quanh mục tiêu (bắn từ mọi phía, không cần xoay mạn). */
+    barrage: { cooldown: 16, shells: 7, spread: 2.4, damage: 55, aoe: 1.8, range: 16, minFlight: 0.7, maxFlight: 1.35 },
+    /** Thuyền Mành: chằng chặt hàng, không rơi món nào. */
+    lockHold: { cooldown: 18, duration: 5 },
   },
 
   spawn: {

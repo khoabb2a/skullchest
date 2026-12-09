@@ -42,10 +42,14 @@ async function run(name, width, height, touch) {
   // ---- Hang ổ ----
   await page.click("#hubB");
   await wait(600);
-  check(await ev(() => window.__rdl.mode === "hub"), "vào Hang ổ");
+  check(await ev(() => window.__rdl.mode === "starter" && !document.getElementById("starterO").hidden), "lần đầu: hiện màn chọn tàu");
+  await shot("starter");
+  await page.click('.item.pick[data-id="sloop"] button');
+  await wait(600);
+  check(await ev(() => window.__rdl.mode === "hub" && window.__rdl.profile.ship === "sloop"), "chọn Xuồng Tia Chớp, vào Hang ổ");
   await shot("hub-ships");
-  await ev(() => window.__rdl.grant(6000, 120, 120, 10, 12));
-  for (const tab of ["forge", "tavern", "build", "contracts"]) {
+  await ev(() => window.__rdl.grant(20000, 300, 300, 10, 12));
+  for (const tab of ["forge", "tavern", "build"]) {
     await page.click(`#hubTabs button[data-tab="${tab}"]`);
     await wait(250);
     await shot(`hub-${tab}`);
@@ -71,9 +75,11 @@ async function run(name, width, height, touch) {
   await page.locator('#hubBody button[data-act="buyShip"][data-id="brig"]').click();
   await wait(700);
   check(await ev(() => window.__rdl.profile.ship === "brig" && window.__rdl.state.player.cls.id === "brig"), "đóng Tàu Lướt, tàu ở bến đổi theo");
-  await page.locator('#hubBody button[data-act="tier"][data-id="brig"]').click();
-  await wait(700);
-  check(await ev(() => window.__rdl.profile.ships.brig === 2), "nâng Tàu Lướt lên bậc II");
+  for (let i = 0; i < 3; i++) {
+    await page.locator('#hubBody button[data-act="level"][data-id="brig"]').click();
+    await wait(400);
+  }
+  check(await ev(() => window.__rdl.profile.ships.brig?.level === 4), "nâng Tàu Lướt lên cấp 4 (mở ô boong)");
   await page.click('#hubTabs button[data-tab="forge"]');
   await page.selectOption('#hubBody select[data-id="deck"]', "mortar");
   await wait(200);
@@ -90,7 +96,6 @@ async function run(name, width, height, touch) {
   await wait(500);
   check(await ev(() => window.__rdl.mode === "play" && window.__rdl.state.player.cls.id === "brig"), "ra khơi bằng Tàu Lướt");
   check(await ev(() => window.__rdl.state.player.weapons.some((w) => w.weaponId === "mortar" && w.level === 2)), "Súng cối lắp sẵn, cấp 2 (Lò rèn cấp 2)");
-  check(await ev(() => window.__rdl.state.contracts.length === 4), "4 hợp đồng (Hải đăng cấp 1)");
   check(await ev(() => !!window.__rdl.state.happen.kraken), "Kraken mở (thuyền trưởng cấp 2)");
   await page.keyboard.down("s");
   await wait(2200);

@@ -39,6 +39,8 @@ export class InputManager {
   private joy: Press | null = null;
   private taps = new Map<number, Press>();
   private skillQueue: SkillId[] = [];
+  /** Kỹ năng riêng của tàu đang lái (phím cách / số 1). */
+  signature: SkillId = "focusVolley";
   private focusQueue: number | null = null;
   private root: HTMLDivElement;
   private knob: HTMLDivElement;
@@ -55,7 +57,7 @@ export class InputManager {
     addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase();
       this.keys.add(k);
-      if (k === " " || (k === "1" && !this.cardKeys)) this.skill("focusVolley");
+      if (k === " " || (k === "1" && !this.cardKeys)) this.skill(this.signature);
       if (k === "q" || (k === "2" && !this.cardKeys)) this.skill("windSurge");
       if (k === "e" || (k === "3" && !this.cardKeys)) this.skill("patch");
       if (k === " " || k.startsWith("arrow")) e.preventDefault();

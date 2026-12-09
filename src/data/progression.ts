@@ -10,6 +10,7 @@ export interface Cost {
   iron?: number;
   pearls?: number;
   shards?: number;
+  rubies?: number;
 }
 
 // ---------------- sĩ quan (Quán rượu) ----------------
@@ -82,8 +83,8 @@ export const BUILDINGS: BuildingDef[] = [
   {
     id: "shipyard", name: "Xưởng đóng tàu", start: 1,
     levels: [
-      { cost: {}, desc: "Đóng Tàu Lướt, nâng tàu lên bậc II" },
-      { cost: { gold: 900, wood: 30 }, desc: "Đóng Tàu Pháo, nâng tàu lên bậc III" },
+      { cost: {}, desc: "Đóng tàu thứ 2, nâng tàu tới cấp 3" },
+      { cost: { gold: 900, wood: 30 }, desc: "Đóng tàu thứ 3 và 4, nâng tàu tới cấp 4" },
     ],
   },
   {
@@ -110,32 +111,38 @@ export const BUILDINGS: BuildingDef[] = [
   },
 ];
 
-// ---------------- tàu và bậc tàu ----------------
+// ---------------- tàu và cấp tàu ----------------
 
-export const SHIP_COST: Record<string, Cost> = {
-  sloop: {},
-  brig: { gold: 1200, wood: 20, iron: 10 },
-  frigate: { gold: 2600, wood: 40, iron: 30, pearls: 2 },
-};
-/** Cần cấp Xưởng đóng tàu tối thiểu để đóng tàu. */
-export const SHIP_YARD_LEVEL: Record<string, number> = { sloop: 0, brig: 1, frigate: 2 };
-
-export interface TierDef {
-  name: string;
-  cost: Cost;
-  /** Cộng dồn vào chỉ số chuyến. */
-  stats: Partial<Mods>;
-  /** +% giáp gốc của tàu (khác thẻ Ván gỗ lim cộng giáp thẳng). */
-  armorPct: number;
-  desc: string;
-  yard: number;
-}
-
-/** Bậc II, III (bậc I là nguyên bản). Mỗi bậc đổi ngoại hình tàu. */
-export const TIERS: TierDef[] = [
-  { name: "Gia cố", cost: { gold: 500, wood: 15, iron: 10 }, stats: { maxHp: 0.2, pickup: 0.5 }, armorPct: 0.15, desc: "+20% máu, +15% giáp, móc vớt hàng xa hơn 50%, nẹp đồng dọc mạn", yard: 1 },
-  { name: "Tinh nhuệ", cost: { gold: 1200, wood: 25, iron: 25, pearls: 3 }, stats: { maxHp: 0.2, speed: 0.05 }, armorPct: 0.15, desc: "+20% máu, +15% giáp, +5% tốc độ, cột buồm cao, cờ lớn, đèn đuôi", yard: 2 },
+/**
+ * Đóng thêm tàu ở Xưởng: giá theo số tàu đã có (tàu thứ 2, 3, 4), nên chọn tàu đầu nào cũng như nhau.
+ * Tàu đầu chọn miễn phí khi mới vào game.
+ */
+export const SHIP_BUILD: { cost: Cost; yard: number }[] = [
+  { cost: { gold: 1000, wood: 20, iron: 10 }, yard: 1 },
+  { cost: { gold: 1800, wood: 35, iron: 25, pearls: 1 }, yard: 2 },
+  { cost: { gold: 2800, wood: 50, iron: 40, pearls: 2 }, yard: 2 },
 ];
+
+/** Cấp tàu tối đa ở giai đoạn A (cấp 5–8 là tiến hóa hai hướng, làm sau). */
+export const SHIP_MAX_LEVEL = 4;
+
+/** Giá lên cấp tàu (phần tử 0 = lên cấp 2), dùng chung cho mọi dòng tàu; cần Xưởng đóng tàu đủ cấp. */
+export const SHIP_LEVELS: { cost: Cost; yard: number }[] = [
+  { cost: { gold: 300, wood: 10, iron: 5 }, yard: 1 },
+  { cost: { gold: 700, wood: 20, iron: 15 }, yard: 1 },
+  { cost: { gold: 1400, wood: 30, iron: 30, pearls: 1 }, yard: 2 },
+];
+
+/** Mỗi cấp tàu trên cấp 1 cộng thêm (theo dòng tàu: mỗi tàu mạnh lên đúng chỉ số đặc trưng). armorPct: +% giáp gốc. */
+export const SHIP_GROWTH: Record<string, Partial<Mods> & { armorPct?: number }> = {
+  sloop: { speed: 0.05, reload: 0.06, maxHp: 0.1 },
+  brig: { maxHp: 0.08, damage: 0.05, reload: 0.04 },
+  frigate: { maxHp: 0.12, damage: 0.06, armorPct: 0.08 },
+  junk: { cargo: 1, maxHp: 0.1, pickup: 0.05 },
+};
+
+/** Tiến hóa (giai đoạn B): cấp tàu, cấp thuyền trưởng cần đạt; giá đổi hướng. */
+export const EVOLVE = { level: 5, captain: 12, respec: { pearls: 3 } as Cost };
 
 // ---------------- bản vẽ ----------------
 
