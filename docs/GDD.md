@@ -1,15 +1,52 @@
 # GDD — tóm tắt cho repo
 
-Bản đầy đủ (cập nhật liên tục): https://claude.ai/artifact/32UW7aC24kpnjpwTGmS1CK
+Bản đầy đủ (cập nhật liên tục): https://claude.ai/artifact/32UW7aC24kpnjpwTGmS1CK — thẻ "v2 — Hải trình (hiện hành)".
+Từ 09/12/2026 game đi theo GDD v2: chương → màn 2–4 phút. Các mục M0–M3 bên dưới là lịch sử bản chuyến 10 phút.
 
-## Trụ cột
+## Trụ cột (v2)
 
-1. Lái là bắn — vũ khí tự bắn theo góc mạn; kỹ năng nằm ở vị trí và cự ly.
-2. Chở càng cao, càng giàu, càng dễ mất — hàng xếp chồng trên boong, mỗi món chậm 6% (tối đa 45%), trúng đạn rơi món trên cùng, cất n món một lần thưởng n × (n − 1) × 5 vàng.
-3. Mỗi chuyến một bộ trang bị — chọn 1 trong 3 khi lên cấp (M1).
-4. Đẹp bằng code, nhìn là hiểu — pixel 3D, không file ảnh.
+1. Lái là bắn — người chơi tự lái, vũ khí tự bắn theo góc mạn; không tự lái, không treo máy.
+2. Chở càng cao, càng giàu, càng dễ mất — hàng xếp chồng trên boong ở mọi màn, trúng đạn rơi món trên cùng.
+3. Mỗi màn một bộ thẻ, giữa các màn lớn dần — chọn 1 trong 3 khi lên cấp trong trận; tàu, trang bị, sĩ quan, bản vẽ ở đảo.
+4. Đẹp bằng code, nhìn là hiểu — pixel 3D, không file ảnh; một góc camera ngang (A: từ phía nam, nghiêng 56°).
+5. Sẵn sàng chơi mạng — hồ sơ đổi bằng lệnh JSON, trận ghi được đầu vào và chạy lại khớp, mọi thứ gọi theo id dữ liệu.
+6. Miễn phí, không trả tiền để thắng — quảng cáo có thưởng và gói (trang phục, bỏ quảng cáo, quyền lợi ngày/tuần/tháng).
 
-## Mốc
+## Giai đoạn A (v2) — trạng thái 09/12/2026
+
+Đợt 1 · Hồi sinh, đạn, trúng đạn:
+- [x] Chìm tàu hiện đếm ngược hồi sinh: 10 giây, mỗi lần chìm thêm 3 giây (tối đa 20), hồi sinh miễn thương 2 giây; 3 giây cuối có tiếng tích tắc, kèm mẹo chơi
+- [x] Đạn theo phe (người chơi vàng/cam, địch đỏ), vệt đạn, vụn gỗ và tia lửa khi trúng, khói nòng, vòng đỏ báo trước chỗ đạn cối địch rơi, màn hình chớp đỏ khi trúng
+
+Đợt 2 · Hồ sơ bản 2, 4 tàu:
+- [x] Hồ sơ chỉ đổi qua `applyCommand(profile, cmd)` (lệnh JSON thuần, máy chủ kiểm lại được); hồ sơ bản 1 tự chuyển sang bản 2
+- [x] Lần đầu chọn 1 trong 4 tàu, 3 tàu kia đóng dần ở Xưởng (1000 / 1800 / 2800 vàng + vật liệu):
+  Xuồng Tia Chớp (330 máu, nhanh, Lướt sóng), Tàu Lướt (450, cân bằng, Loạt đạn tập trung), Tàu Pháo (620, +20% sát thương mỗi phát, −42% tốc độ bắn, Pháo kích), Thuyền Mành (520, 12 ô hàng, Khóa kho)
+- [x] Tàu lên cấp 1→4 (300 / 700 / 1400 vàng + vật liệu), mỗi dòng tàu tăng chỉ số riêng, mở thêm ô vũ khí ở cấp 3–4; trang trí theo cấp (nẹp đồng, đèn, cột cao cờ lớn)
+- [ ] Tiến hóa hai hướng ở cấp 5–8 (đổi hướng tốn 3 Ngọc Biển) — giai đoạn B
+
+Đợt 3 · Hệ màn, chương 1:
+- [x] Chương 1 "Vịnh Ngọc Bích": 10 màn, 5 loại — cướp hàng (1-1, 1-2, 1-6), diệt hạm (1-3, 1-7), đuổi thuyền vàng (1-4, 1-8), chiếm đảo phá tháp pháo (1-5, 1-9), boss Đô đốc Sắt (1-10); lực chiến đề xuất 110 → 240
+- [x] 3 sao: thắng · không chìm · mục tiêu riêng (thời gian, máu còn lại, một lần cất nhiều món); thắng thì thủy thủ vớt nốt hàng trôi gần; chìm lần thứ 3 là thua, thua giữ 50% hàng đã cất
+- [x] Rương chương ở 10 / 20 / 30 sao; bản đồ Hải trình có đường đi, nút màn, bảng thông tin màn
+- [x] Ghi đầu vào (lượng tử 1/256) và hành động; chạy lại từ seed + đầu vào cho cùng dấu vân tay trạng thái (Node và trình duyệt)
+- [x] `npm run stage-sim`: bot chơi từng màn với cả 4 tàu, rồi chơi nối cả chương bằng hồ sơ và lệnh
+
+Đợt 4 · Trang bị:
+- [x] 6 ô trang bị (Hỏa lực, Giáp vỏ tàu, Cơ cấu nạp đạn, Bộ buồm, Tượng mũi tàu, La bàn cổ), mở ở cấp thuyền trưởng 1 / 1 / 3 / 3 / 5 / 5
+- [x] 5 phẩm chất Trắng → Lục → Lam → Tím → Vàng; dòng phụ theo phẩm chất, dòng nội tại từ Tím; rơi khi thắng màn, rương chương
+- [x] Cường hóa theo ô (thay món vẫn giữ cấp ô), ghép 3 món cùng ô cùng phẩm chất thành 1 món cao hơn, phân rã; túi 60 món
+- [x] Lực chiến tính từ tàu, cấp, trang bị, sĩ quan, vũ khí; so với lực chiến đề xuất của màn
+
+Đợt 5 · Đảo chính, mở tính năng, nhiệm vụ dẫn dắt:
+- [x] Đảo: thanh trên (cấp thuyền trưởng, kinh nghiệm, lực chiến, tài nguyên), bảng Nhật ký thuyền trưởng, thanh dưới 5 mục (Xưởng tàu: Tàu / Trang bị / Vũ khí / Công trình · Thủy thủ · Hải trình · Thử thách · Chợ), nút Ra khơi vào thẳng màn kế tiếp, chấm đỏ chỗ có việc làm được
+- [x] Mở tính năng theo cấp thuyền trưởng: Lò rèn 3, ghép đồ 5, Quán rượu 7; chợ đảo 7, phó bản ngày 10, tiến hóa 12, tháp và săn boss 15, đấu trường 20 hiện là "sắp có"
+- [x] Nhật ký thuyền trưởng: 17 nhiệm vụ nối nhau (ra khơi, chất rương, đánh chìm tàu buôn, chọn thẻ, chở hàng, thắng màn, lắp đồ, nâng tàu, dùng kỹ năng, 3 sao, cường hóa, học bản vẽ, đóng tàu thứ hai, ghép đồ, hạ Đô đốc); dòng nhiệm vụ trên HUD, nhãn "!" chỉ đảo còn rương, tàu buôn hoặc bến gần nhất; bỏ qua được
+
+Giai đoạn B (chưa làm): nhiệm vụ ngày/tuần, phó bản ngày (thẻ tháng thêm 1 lượt), tiến hóa tàu, chương 2, trang phục và cửa hàng.
+Giai đoạn C: chơi mạng (máy chủ kiểm lệnh hồ sơ và nhật ký trận), lên store. Sau C mới xét sprite-stacking.
+
+## Mốc (bản chuyến 10 phút, lịch sử)
 
 | Mốc | Phạm vi | Cổng |
 | --- | --- | --- |
