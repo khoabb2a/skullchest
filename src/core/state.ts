@@ -60,6 +60,8 @@ export interface Ship {
   hidden: boolean;
   /** 0..1: độ nhô khỏi mặt nước (để vẽ xúc tu, đầu Kraken). */
   rise: number;
+  /** Giây miễn thương còn lại (vừa hồi sinh): không bị nhắm, đạn bay qua. */
+  invuln: number;
 }
 
 export interface StatusRoll {
@@ -227,7 +229,7 @@ export type GameEvent =
   | { type: "navy" }
   | { type: "wanted"; stars: number }
   | { type: "admiral" }
-  | { type: "playerSunk" }
+  | { type: "playerSunk"; seconds: number; lost: number }
   | { type: "respawn" }
   | { type: "skill"; skill: SkillId }
   | { type: "rock" }
@@ -316,6 +318,8 @@ export interface GameState {
   loadTimer: number;
   unloadTimer: number;
   respawnTimer: number;
+  /** Tổng thời gian chờ của lần chìm hiện tại (để vẽ đồng hồ đếm ngược). */
+  respawnTotal: number;
   skillCooldown: Record<SkillId, number>;
   windSurge: number;
   focusId: number | null;

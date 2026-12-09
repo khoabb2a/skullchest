@@ -64,7 +64,7 @@ export function addWanted(state: GameState, n: number): void {
 }
 
 export function damageShip(state: GameState, s: Ship, dmg: number): void {
-  if (!s.alive || s.sinking > 0) return;
+  if (!s.alive || s.sinking > 0 || s.invuln > 0) return;
   s.hp -= dmg;
   s.hitFlash = 0.12;
   if (s === state.player) {
@@ -85,16 +85,18 @@ export function sinkShip(state: GameState, s: Ship): void {
   s.hidden = false;
   state.events.push({ type: "sunk", x: s.x, z: s.z, shipId: s.id, faction: s.faction });
   if (s === state.player) {
-    state.stats.lostCargo += state.cargo.length;
+    const lost = state.cargo.length;
+    state.stats.lostCargo += lost;
     state.stats.timesSunk++;
     dropLoot(state, s.x, s.z, state.cargo.splice(0), 0.5);
-    state.respawnTimer = BALANCE.ship.respawnSeconds;
+    const R = BALANCE.respawn;
+    state.respawnTotal = state.respawnTimer = Math.min(R.max, R.base + R.perExtra * (state.stats.timesSunk - 1));
     // chìm tàu: hải quân mất dấu một sao; hợp đồng "truy nã mà vẫn sống" tính lại từ đầu
     const before = Math.floor(state.wanted);
     state.wanted = Math.max(0, state.wanted - 1);
     if (Math.floor(state.wanted) !== before) state.events.push({ type: "wanted", stars: Math.floor(state.wanted) });
     for (const c of state.contracts) if (c.kind === "wanted" && !c.done) c.progress = 0;
-    state.events.push({ type: "playerSunk" });
+    state.events.push({ type: "playerSunk", seconds: state.respawnTotal, lost });
     return;
   }
   const drops: LootKind[] = [...s.cls.drops];
@@ -147,5 +149,6 @@ export function respawnPlayer(state: GameState): void {
   p.z = state.home.dockZ + 1;
   p.a = 0;
   p.v = 0;
+  p.invuln = BALANCE.respawn.invuln;
   state.events.push({ type: "respawn" });
 }

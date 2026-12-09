@@ -1,6 +1,8 @@
 import { skillMax } from "../core/game";
 import type { GameState, SkillId } from "../core/state";
+import { sfx } from "../audio/sfx";
 import { BALANCE } from "../data/balance";
+import { TIPS } from "./tips";
 import { ICONS, type IconName } from "./icons";
 
 // HUD bằng DOM phủ trên canvas: chữ sắc nét, dễ làm khả năng tiếp cận.
@@ -78,10 +80,40 @@ export class Hud {
     $("toast").classList.remove("on");
   }
 
-  floatText(px: number, py: number, text: string, cls = ""): void {
+  /** Bị bắn trúng: viền đỏ quanh màn hình loé lên, thanh máu rung. */
+  hurt(): void {
+    const h = $("hurt");
+    h.classList.add("on");
+    void h.offsetWidth;
+    setTimeout(() => h.classList.remove("on"), 60);
+    const m = $("hullB").parentElement!;
+    m.classList.remove("shake");
+    void m.offsetWidth;
+    m.classList.add("shake");
+  }
+
+  private sunkSec = -1;
+  private tipI = Math.floor(Math.random() * TIPS.length);
+
+  /** Tàu chìm: hiện bảng đếm ngược hồi sinh (số giây do lõi quyết định), số món mất và một mẹo. */
+  sunk(seconds: number, lost: number): void {
+    $("sunkO").hidden = false;
+    $("sunkN").textContent = String(Math.ceil(seconds));
+    $("sunkL").textContent = lost ? `Mất ${lost} món hàng trên boong` : "";
+    this.tipI = (this.tipI + 1) % TIPS.length;
+    $("sunkTip").textContent = `Mẹo: ${TIPS[this.tipI]}`;
+    this.sunkSec = Math.ceil(seconds);
+  }
+
+  floatText(px: number, py: number, text: string, cls = "", sub = ""): void {
     const e = document.createElement("div");
     e.className = `ft ${cls}`;
     e.textContent = text;
+    if (sub) {
+      const s = document.createElement("small");
+      s.textContent = sub;
+      e.prepend(s);
+    }
     e.style.left = `${px}px`;
     e.style.top = `${py}px`;
     $("hud").appendChild(e);
@@ -98,6 +130,25 @@ export class Hud {
           this.current = "";
           $("toast").classList.remove("on");
         }
+      }
+    }
+    // đếm ngược hồi sinh: số to nảy mỗi giây, 3 giây cuối có tiếng tích tắc
+    const sinking = state.player.sinking > 0;
+    if (!sinking && !$("sunkO").hidden) {
+      $("sunkO").hidden = true;
+      this.sunkSec = -1;
+    }
+    if (sinking && !$("sunkO").hidden) {
+      const sec = Math.max(1, Math.ceil(state.respawnTimer));
+      if (sec !== this.sunkSec) {
+        this.sunkSec = sec;
+        const n = $("sunkN");
+        n.textContent = String(sec);
+        n.classList.toggle("last", sec <= 3);
+        n.classList.remove("tick");
+        void n.offsetWidth;
+        n.classList.add("tick");
+        if (sec <= 3) sfx.tick(sec === 1);
       }
     }
     const rem = Math.max(0, BALANCE.runSeconds - state.t);

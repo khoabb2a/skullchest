@@ -45,7 +45,7 @@ function inArc(s: Ship, h: HardpointDef, x: number, z: number): boolean {
 
 /** Có thể bị nhắm và trúng đạn không. */
 export function targetable(o: Ship): boolean {
-  return o.alive && o.sinking === 0 && !o.hidden;
+  return o.alive && o.sinking === 0 && !o.hidden && o.invuln <= 0;
 }
 
 /** Chọn mục tiêu cho một vị trí: mục tiêu được đánh dấu trước, rồi gần nhất. */
@@ -139,6 +139,11 @@ function fireAt(state: GameState, s: Ship, h: HardpointDef, wpn: Weapon, t: Ship
   for (let i = 0; i < w.count; i++) {
     const spread = (w.count > 1 ? (i / (w.count - 1) - 0.5) * w.spreadDeg : 0) * DEG + state.rng.range(-1, 1) * w.spreadDeg * 0.25 * DEG;
     const a = base + spread;
+    // đạn cầu vồng của địch: vòng đỏ báo trước điểm rơi để người chơi kịp né
+    if (w.lob && s.faction !== "player") {
+      const life = Math.max(0.4, pd / w.projectileSpeed);
+      state.telegraphs.push({ id: state.nextId++, x: hx + Math.sin(a) * w.projectileSpeed * life, z: hz + Math.cos(a) * w.projectileSpeed * life, r: Math.max(1.2, fp.aoe), t: life, total: life });
+    }
     state.projectiles.push({
       id: state.nextId++,
       ownerId: s.id,

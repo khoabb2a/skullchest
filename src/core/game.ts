@@ -48,6 +48,7 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     loadTimer: 0,
     unloadTimer: 0,
     respawnTimer: 0,
+    respawnTotal: 0,
     skillCooldown: { windSurge: 0, focusVolley: 0, patch: 0 },
     windSurge: 0,
     focusId: null,
@@ -152,6 +153,7 @@ function stepPlayer(state: GameState, input: PlayerInput, dt: number): void {
   const p = state.player;
   for (const k of Object.keys(state.skillCooldown) as SkillId[]) state.skillCooldown[k] = Math.max(0, state.skillCooldown[k] - dt);
   state.windSurge = Math.max(0, state.windSurge - dt);
+  p.invuln = Math.max(0, p.invuln - dt);
 
   if (!p.alive || p.sinking > 0) {
     state.respawnTimer -= dt;

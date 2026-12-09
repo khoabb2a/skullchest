@@ -248,20 +248,27 @@ function handleEvents(events: GameEvent[]): void {
           const d = Math.hypot(e.x - p.x, e.z - p.z);
           sfx.boom(Math.max(0.15, 1 - d / 30));
           const s = view.project(e.x, 0, e.z), c = view.project(e.x + Math.sin(e.a), 0, e.z + Math.cos(e.a));
-          if (e.faction === "player" || d < 12) view.spawnFx("muzzle", e.x, 0.6, e.z, c.x < s.x);
+          if (e.faction === "player" || d < 12) {
+            view.spawnFx("muzzle", e.x, 0.6, e.z, c.x < s.x);
+            view.muzzleSmoke(e.x, e.z, e.a);
+          }
           if (e.faction === "player") view.addShake(0.08);
         }
         break;
       }
       case "hit": {
-        view.spawnFx("explosion", e.x, 0.5, e.z);
+        // khói nổ lớn chỉ cho đòn chí mạng; đòn thường: chớp lửa + mảnh gỗ, không che mất tàu
+        if (e.crit && e.shipId !== p.id) view.spawnFx("explosion", e.x, 0.5, e.z);
+        view.hitFx(e.x, e.z, e.crit, e.faction === "player");
         sfx.wood();
         const s = view.project(e.x, 1.2, e.z);
-        hud.floatText(s.x, s.y, String(e.damage), e.crit ? "crit" : "dmg");
         if (e.shipId === p.id) {
+          hud.floatText(s.x, s.y, `-${e.damage}`, "hurt");
+          hud.hurt();
           view.addShake(0.3);
           sfx.hurt();
-        }
+        } else if (e.crit) hud.floatText(s.x, s.y, String(e.damage), "crit", "CHÍ MẠNG");
+        else hud.floatText(s.x, s.y, String(e.damage), "dmg");
         break;
       }
       case "boom":
@@ -326,7 +333,13 @@ function handleEvents(events: GameEvent[]): void {
         hud.toast("Đô đốc Sắt ra khơi săn bạn!", 3, true);
         break;
       case "playerSunk":
-        hud.toast(`Tàu chìm! Tàu mới ra khơi sau ${BALANCE.ship.respawnSeconds} giây`, 3, true);
+        hud.clearToasts();
+        hud.sunk(e.seconds, e.lost);
+        sfx.horn(0.9);
+        break;
+      case "respawn":
+        sfx.bell();
+        hud.toast(`Tàu mới ra khơi! Miễn thương ${BALANCE.respawn.invuln} giây`, 1.8, true);
         break;
       case "rock":
         hud.toast("Đâm vào đá!", 1.2);

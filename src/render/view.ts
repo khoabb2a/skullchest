@@ -9,6 +9,7 @@ import { FxLayer } from "./fxlayer";
 import { makeIsland, type HomeLevels, type IslandModel } from "./islands";
 import { Birds } from "./life";
 import { flashMaterial, glowUniforms, litMaterial } from "./materials";
+import { Sparks } from "./sparks";
 import { makeKrakenHead, makeTentacle, makeTreasureMark, makeWhale, mineGeometry, projectileGeometry } from "./monsters";
 import { PAL } from "./palette";
 import { PixelRenderer } from "./pixel";
@@ -61,6 +62,12 @@ interface Pulse {
 }
 
 const PROJ_LOOKS = ["ball", "grape", "chain", "flame", "mortar"] as const;
+/** Đạn ta và đạn địch khác màu để nhìn là biết đạn nào bay tới mình. */
+const SIDES = ["ally", "foe"] as const;
+/** Màu vệt khói sau đạn theo phe. */
+const TRAIL = { ally: 0xfff2c4, foe: 0xff9c6e } as const;
+/** Màu mảnh gỗ văng khi trúng đạn. */
+const CHIPS = [0x8a5a3a, 0xc8914f, 0x5b3a26, 0xe8c48a] as const;
 
 function flat(geo: THREE.BufferGeometry, color: number): FlatMesh {
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
@@ -123,6 +130,9 @@ export class GameView {
   private lairK = 0;
   private arcKey = "";
   private wake = new Wake();
+  /** Hạt bay: vệt khói sau đạn, khói nòng, mảnh gỗ. */
+  readonly sparks = new Sparks();
+  private trailAcc = 0;
   private birds = new Birds();
   private tmpM = new THREE.Matrix4();
   private tmpP = new THREE.Vector3();
@@ -174,14 +184,15 @@ export class GameView {
     this.overlay = this.fx.scene;
     this.overlay.add(this.arcs);
 
-    for (const look of PROJ_LOOKS) {
-      const m = new THREE.InstancedMesh(projectileGeometry(look), litMaterial(), look === "ball" ? 300 : 120);
-      m.frustumCulled = false;
-      m.castShadow = true;
-      m.count = 0;
-      this.projectiles.set(look, m);
-      this.scene.add(m);
-    }
+    for (const look of PROJ_LOOKS)
+      for (const side of SIDES) {
+        const m = new THREE.InstancedMesh(projectileGeometry(look, side), litMaterial(), look === "ball" ? 300 : 120);
+        m.frustumCulled = false;
+        m.castShadow = true;
+        m.count = 0;
+        this.projectiles.set(`${look}|${side}`, m);
+        this.scene.add(m);
+      }
     this.mineMesh = new THREE.InstancedMesh(mineGeometry(), litMaterial(), 60);
     this.mineMesh.frustumCulled = false;
     this.mineMesh.castShadow = true;
@@ -189,7 +200,7 @@ export class GameView {
     this.whale.group.visible = false;
     this.whale.group.rotation.order = "YXZ";
     this.treasure.visible = false;
-    this.scene.add(this.mineMesh, this.whale.group, this.treasure, this.wake.mesh, this.birds.mesh);
+    this.scene.add(this.mineMesh, this.whale.group, this.treasure, this.wake.mesh, this.birds.mesh, this.sparks.mesh);
     this.overlay.add(this.digRing, this.digFill);
     void Builder;
     this.resize();
@@ -232,6 +243,7 @@ export class GameView {
       if (I.kind === "home") this.homeModel = m;
     }
     this.wake.clear();
+    this.sparks.clear();
     this.birds.setWorld(state.islands, state.islands.length * 31 + Math.round(state.islands[1]?.x ?? 0));
     this.arcKey = "";
     this.buildArcs(state);
@@ -395,7 +407,8 @@ export class GameView {
       g.rotation.y = a;
       g.rotation.z = Math.sin(t * 1.7 + v.phase) * 0.045 + sink * 0.45;
       g.rotation.x = Math.sin(t * 2.1 + v.phase) * 0.025 - sink * 0.2;
-      g.visible = !(s === pl && sink > 2.5);
+      // vừa hồi sinh (miễn thương): nhấp nháy
+      g.visible = !(s === pl && sink > 2.5) && !(s.invuln > 0 && Math.floor(t * 12) % 2 === 0);
       if (s === pl) {
         const key = state.cargo.join(",");
         if (key !== v.cargoKey) {
@@ -450,20 +463,28 @@ export class GameView {
 
     // đạn theo kiểu (đại bác, chùm, xích xoay, lửa, súng cối bay vòng cao)
     const counts = new Map<string, number>();
+    this.trailAcc += dt;
+    const puff = this.trailAcc >= 1 / 45;
+    if (puff) this.trailAcc = 0;
     for (const pr of state.projectiles) {
-      const look = WEAPONS[pr.weaponId]?.look ?? "ball";
-      const m = this.projectiles.get(look) ?? this.projectiles.get("ball")!;
-      const i = counts.get(look) ?? 0;
+      const side = pr.faction === "player" ? "ally" : "foe";
+      const look0 = WEAPONS[pr.weaponId]?.look ?? "ball";
+      const key = `${look0}|${side}`;
+      const m = this.projectiles.get(key) ?? this.projectiles.get(`ball|${side}`)!;
+      const look = this.projectiles.has(key) ? look0 : "ball";
+      const i = counts.get(key) ?? 0;
       if (i >= m.instanceMatrix.count) continue;
-      counts.set(look, i + 1);
+      counts.set(key, i + 1);
       const arcH = pr.lob ? 4.2 : look === "flame" ? 0.7 : BALANCE.combat.arcHeight;
       this.tmpP.set(pr.x, 0.6 + Math.sin(Math.PI * Math.min(1, pr.age / pr.life)) * arcH, pr.z);
+      // vệt khói sau đạn: màu theo phe, đạn cầu vồng để vệt dài hơn
+      if (puff && look !== "flame") this.sparks.spawn(this.tmpP.x, this.tmpP.y, this.tmpP.z, { life: pr.lob ? 0.5 : 0.26, size: look === "grape" ? 0.12 : 0.2, grow: -0.25, color: TRAIL[side] });
       this.tmpQ.setFromAxisAngle(this.upAxis, look === "chain" ? t * 14 + pr.id : Math.atan2(pr.vx, pr.vz));
       this.tmpM.compose(this.tmpP, this.tmpQ, this.one);
       m.setMatrixAt(i, this.tmpM);
     }
-    for (const [look, m] of this.projectiles) {
-      m.count = counts.get(look) ?? 0;
+    for (const [key, m] of this.projectiles) {
+      m.count = counts.get(key) ?? 0;
       m.instanceMatrix.needsUpdate = true;
     }
     // mìn nổi
@@ -502,6 +523,7 @@ export class GameView {
       }
 
     this.wake.update(dt);
+    this.sparks.update(dt);
     const p = state.player;
     const pv = this.ships.get(p.id);
     this.birds.update(t, dt, pv?.model.group.position.x ?? p.x, pv?.model.group.position.z ?? p.z);
@@ -555,6 +577,10 @@ export class GameView {
       u.uWpp!.value = this.wpp;
       u.uSinP!.value = sinP;
     }
+    const su = this.sparks.material.uniforms;
+    (su.uCamR!.value as THREE.Vector3).copy(this.camR);
+    (su.uCamU!.value as THREE.Vector3).copy(this.camU);
+    su.uWpp!.value = this.wpp;
     const wu = this.wake.material.uniforms;
     (wu.uCamR!.value as THREE.Vector3).copy(this.camR);
     (wu.uCamU!.value as THREE.Vector3).copy(this.camU);
@@ -567,12 +593,34 @@ export class GameView {
     const dist = (yc: number): number => -(C.y + this.camU.y * yc) / f.y;
     const d0 = dist(this.camera.bottom), d1 = dist(this.camera.top);
     this.renderer.info.reset();
-    this.px.render(this.scene, this.overlay, this.camera, this.water ? [this.water, this.wake.mesh] : [this.wake.mesh], {
+    this.px.render(this.scene, this.overlay, this.camera, this.water ? [this.water, this.wake.mesh, this.sparks.mesh] : [this.wake.mesh, this.sparks.mesh], {
       a: (d0 - NEAR) / range,
       b: (d1 - d0) / range,
       range,
       sinPitch: sinP,
     });
+  }
+
+  /** Trúng thân tàu: mảnh gỗ văng (chí mạng văng nhiều hơn). */
+  hitFx(x: number, z: number, crit: boolean, byPlayer: boolean): void {
+    this.sparks.splinters(x, 0.9, z, crit ? 12 : 7, CHIPS);
+    // chớp lửa nhỏ, sắc nét tại điểm trúng (thay cho đám khói lớn che mất tàu)
+    const col = byPlayer ? 0xfff0b0 : 0xff7a48;
+    for (let k = 0; k < (crit ? 9 : 5); k++) {
+      const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 3;
+      this.sparks.spawn(x, 0.9, z, { vx: Math.cos(a) * sp, vy: 1 + Math.random() * 2, vz: Math.sin(a) * sp, life: 0.16 + Math.random() * 0.08, size: 0.16, grow: -0.4, color: col });
+    }
+  }
+
+  /** Khói nòng sau phát bắn, bay theo hướng bắn rồi nở ra. */
+  muzzleSmoke(x: number, z: number, a: number): void {
+    for (let k = 0; k < 3; k++) {
+      const sp = 0.8 + k * 0.5;
+      this.sparks.spawn(x + Math.sin(a) * 0.4, 0.75, z + Math.cos(a) * 0.4, {
+        vx: Math.sin(a) * sp + (Math.random() - 0.5) * 0.4, vy: 0.35, vz: Math.cos(a) * sp + (Math.random() - 0.5) * 0.4,
+        life: 0.5 + k * 0.12, size: 0.22 + k * 0.05, grow: 0.5, color: k ? 0xd9d6cc : 0xf4f1e6,
+      });
+    }
   }
 
   /** Vòng loang trên mặt biển: nổ lan, xúc tu đập, đào xong kho báu. */
@@ -716,6 +764,7 @@ export class GameView {
       (u.uTint!.value as THREE.Color).setHex(a[4]).lerp(this.tintCol.setHex(b[4]), f);
     }
     this.wake.material.uniforms.uNight!.value = night;
+    this.sparks.material.uniforms.uNight!.value = night;
     (this.scene.background as THREE.Color).setHex(PAL.deep).lerp(this.skyCol.setHex(0x101a3e), night);
   }
 

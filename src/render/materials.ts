@@ -48,7 +48,7 @@ export function litMaterial(): THREE.MeshToonMaterial {
 let flash: THREE.MeshToonMaterial | null = null;
 /** Cùng vật liệu nhưng ửng đỏ: tàu vừa trúng đạn. */
 export function flashMaterial(): THREE.MeshToonMaterial {
-  if (!flash) flash = patchLit(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRADIENT, emissive: new THREE.Color(0x8a3a22) }));
+  if (!flash) flash = patchLit(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRADIENT, emissive: new THREE.Color(0xd8d2c8) }));
   return flash;
 }
 

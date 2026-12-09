@@ -128,20 +128,29 @@ export function mineGeometry(): THREE.BufferGeometry {
 }
 
 /** Hình đạn theo kiểu vẽ trong dữ liệu vũ khí. */
-export function projectileGeometry(look: string): THREE.BufferGeometry {
+/**
+ * Hình đạn theo kiểu và phe. Đạn tự phát sáng: đạn ta vàng trắng, đạn địch đỏ cam, để giữa trận vẫn
+ * nhìn ra ngay đạn nào đang bay tới mình (GDD v2: đạn rõ ràng hơn).
+ */
+export function projectileGeometry(look: string, side: "ally" | "foe" = "ally"): THREE.BufferGeometry {
   const b = new Builder();
-  if (look === "grape") b.ico(0.1, PAL.black, {}, 0);
+  const foe = side === "foe";
+  const core = foe ? 0xff3f24 : 0xffe28a, hot = foe ? 0xffb070 : 0xfffbe6;
+  if (look === "grape") b.ico(0.12, core, {}, 0, 1.8);
   else if (look === "chain") {
-    b.ico(0.12, PAL.ironDark, { x: -0.22 }, 0);
-    b.ico(0.12, PAL.ironDark, { x: 0.22 }, 0);
+    b.ico(0.13, core, { x: -0.22 }, 0, 1.7);
+    b.ico(0.13, core, { x: 0.22 }, 0, 1.7);
     b.beam([-0.2, 0, 0], [0.2, 0, 0], 0.03, PAL.iron, 4);
   } else if (look === "flame") {
-    b.ico(0.17, 0xff8a3c, {}, 1, 1.9);
-    b.ico(0.1, 0xfff1a0, { y: 0.04 }, 0, 2);
+    b.ico(0.17, foe ? 0xff4a2a : 0xff8a3c, {}, 1, 1.9);
+    b.ico(0.1, foe ? 0xffb070 : 0xfff1a0, { y: 0.04 }, 0, 2);
   } else if (look === "mortar") {
-    b.ico(0.24, PAL.black, {}, 1);
-    b.box(0.06, 0.12, 0.06, PAL.lamp, { y: 0.26 }, 1.9);
-  } else b.ico(0.17, PAL.black, {}, 1);
+    b.ico(0.26, core, {}, 1, 1.75);
+    b.box(0.06, 0.12, 0.06, hot, { y: 0.28 }, 2);
+  } else {
+    b.ico(0.25, core, {}, 1, 1.75);
+    b.ico(0.12, hot, { y: 0.08, z: 0.08 }, 0, 2);
+  }
   return b.build()!;
 }
 

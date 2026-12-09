@@ -21,6 +21,9 @@ export const BALANCE = {
     bonusK: 5,
   },
 
+  /** Chìm tàu: chờ base giây, mỗi lần chìm sau trong cùng chuyến/màn +perExtra, tối đa max; ra lại được miễn thương. */
+  respawn: { base: 10, perExtra: 3, max: 20, invuln: 2 },
+
   ship: {
     /** Tỉ lệ tốc độ xoay khi đứng yên. */
     standstillTurn: 0.65,
@@ -28,7 +31,6 @@ export const BALANCE = {
     brake: 7,
     hardHitSpeed: 3.5,
     rockDamage: 15,
-    respawnSeconds: 15,
     homeRepairPerSec: 12,
     /** Thợ mộc tự hồi máu sau chừng này giây không giao tranh. */
     calmRegenAfter: 3,

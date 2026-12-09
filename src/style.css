@@ -75,9 +75,28 @@ button.icon { width: 44px; padding: 0; font-size: 22px; }
 .tag.focus { border-color: var(--gold); }
 .tag i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; border: 7px solid transparent; border-left: 10px solid var(--gold); transform-origin: 0 50%; }
 .ft { position: absolute; color: var(--gold); font-size: 26px; text-shadow: 0 2px 0 var(--shadow); animation: up 1s forwards; transform: translate(-50%, -50%); }
-.ft.dmg { color: #fff; font-size: 22px; }
-.ft.crit { color: #ffd166; font-size: 28px; }
+.ft.dmg { color: #fff; font-size: 24px; animation: hitPop 0.9s forwards; }
+.ft.crit { color: #ffd166; font-size: 34px; animation: hitPop 1.1s forwards; }
+.ft.crit small { display: block; font-size: 18px; color: #ff9a3c; letter-spacing: 1px; }
+.ft.hurt { color: #ff5a4a; font-size: 28px; animation: hitPop 0.9s forwards; }
 @keyframes up { to { margin-top: -46px; opacity: 0; } }
+@keyframes hitPop { 0% { transform: translate(-50%, -50%) scale(0.4); } 18% { transform: translate(-50%, -50%) scale(1.45); }
+  32% { transform: translate(-50%, -50%) scale(1); } 100% { margin-top: -44px; opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+/* bị bắn: viền đỏ quanh màn hình, thanh máu rung */
+#hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 110px 34px rgba(226, 52, 40, 0.8); transition: opacity 0.45s; }
+#hurt.on { opacity: 1; transition: none; }
+.meter.shake { animation: shake 0.3s; }
+@keyframes shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+/* chìm tàu: đếm ngược hồi sinh */
+#sunkO { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8, 12, 30, 0.5); pointer-events: none; text-align: center; }
+.sunkH { font-size: 60px; color: #ff6a4a; letter-spacing: 6px; text-shadow: 4px 4px 0 var(--shadow); }
+.sunkS { font-size: 24px; color: #e8dcc0; text-shadow: 2px 2px 0 var(--shadow); }
+#sunkN { font-size: 128px; line-height: 0.95; color: #fff4d6; text-shadow: 5px 5px 0 var(--shadow); }
+#sunkN.tick { animation: pop 0.35s; }
+#sunkN.last { color: var(--gold); }
+#sunkL { font-size: 24px; color: #ffb0a0; text-shadow: 2px 2px 0 var(--shadow); min-height: 1em; }
+#sunkTip { font-size: 22px; color: #9fe6e0; max-width: min(560px, 90vw); margin: 12px auto 0; text-shadow: 2px 2px 0 var(--shadow); }
+@media (max-height: 430px) { .sunkH { font-size: 44px; } #sunkN { font-size: 84px; } }
 
 .ov { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(10, 14, 40, 0.25); }
 /* màn tiêu đề ngang: bảng tiêu đề lệch trái, đảo Hang ổ hiện bên phải */

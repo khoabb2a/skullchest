@@ -103,6 +103,10 @@ export const sfx = {
   dig(): void {
     noise(0.15, 900, 0.12, "bandpass");
   },
+  /** Tiếng tích tắc 3 giây cuối trước khi tàu mới ra khơi. */
+  tick(last = false): void {
+    tone(last ? 1320 : 880, last ? 1320 : 880, last ? 0.22 : 0.08, 0.07, "square");
+  },
   level(): void {
     [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, f, 0.12, 0.06, "square"), i * 70));
   },

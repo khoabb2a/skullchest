@@ -18,6 +18,7 @@ export function createShip(id: number, cls: ShipClassDef, x: number, z: number, 
     hitFlash: 0,
     hidden: false,
     rise: 1,
+    invuln: 0,
   };
 }
 
