@@ -1,5 +1,6 @@
 import type { GameState } from "./state";
 import { cargoValue } from "./stage";
+import type { CounterKind } from "./quests";
 
 // Kết quả một chuyến / một màn, rút gọn từ trạng thái lõi thành dữ liệu thuần để cộng vào hồ sơ bằng lệnh
 // (sau này gửi được lên máy chủ kèm nhật ký đầu vào để máy chủ chạy lại và xác nhận).
@@ -22,6 +23,13 @@ export interface StageResult extends RunResult {
   /** Giây chơi tới lúc có kết quả. */
   time: number;
   sunk: number;
+  /** Đếm cho nhiệm vụ dẫn dắt (cộng dồn vào hồ sơ dù thắng hay thua). */
+  counts: Partial<Record<CounterKind, number>>;
+}
+
+/** Phần đếm nhiệm vụ của màn đang chơi. */
+export function stageCounts(s: GameState): Partial<Record<CounterKind, number>> {
+  return { play: 1, chests: s.stats.chests, merchants: s.stats.sunkMerchants, cards: s.stats.cards, delivered: s.stage?.delivered ?? 0, skills: s.stats.skills };
 }
 
 /** Biển êm / chuyến biển mở: vàng đã cất, đồ bỏ túi, bản vẽ. */
@@ -43,6 +51,7 @@ export function stageResult(s: GameState): StageResult {
     stars: won ? S.stars.filter(Boolean).length : 0,
     time: Math.round(S.doneAt || s.t),
     sunk: s.stats.timesSunk,
+    counts: stageCounts(s),
     gold: s.stats.gold + extra.gold,
     wood: s.stats.wood + extra.wood,
     iron: s.stats.iron + extra.iron,

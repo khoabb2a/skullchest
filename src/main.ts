@@ -8,6 +8,8 @@ import { createGame, endRun, spawnShip, step, useSkill } from "./core/game";
 import { buyOffer, robTrader } from "./core/happen";
 import { applyCommand, currentStage, defaultLoadout, loadoutFromProfile, parseProfile, runResult, stageResult, stageUnlocked, type Command, type CommandResult, type RunReport } from "./core/profile";
 import { nextStage, stageById } from "./data/stages";
+import { currentQuest, questDone, questProgress, questTarget } from "./core/quests";
+import { stageCounts } from "./core/result";
 import { emptyInput, type GameEvent, type GameState } from "./core/state";
 import { quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/replay";
 import { BALANCE } from "./data/balance";
@@ -101,11 +103,39 @@ function runCommand(cmd: Command, okMsg = ""): CommandResult {
   return r;
 }
 
-const hub = new HubScreen(() => profile, runCommand, (msg) => {
-  $("hubMsg").textContent = msg;
-  clearTimeout(msgTimer);
-  msgTimer = window.setTimeout(() => ($("hubMsg").textContent = ""), 2200);
-});
+const hub = new HubScreen(
+  () => profile,
+  runCommand,
+  (msg) => {
+    $("hubMsg").textContent = msg;
+    clearTimeout(msgTimer);
+    msgTimer = window.setTimeout(() => ($("hubMsg").textContent = ""), 2200);
+  },
+  (where) => (where === "map" ? toMap() : startStage(currentStage(profile))),
+);
+
+/** Nhiệm vụ dẫn dắt trên HUD: dòng tiến độ (cả phần đếm của màn đang chơi) và nhãn chỉ mục tiêu, 4 lần mỗi giây. */
+let questT = 0;
+let questDoneId = "";
+function updateQuestHud(dt: number): void {
+  questT -= dt;
+  if (questT > 0) return;
+  questT = 0.25;
+  const q = state.stage ? currentQuest(profile) : null;
+  const atSea = !!q && (q.where === "sea" || q.kind === "play" || (q.kind === "win" && q.stage === state.stage?.def.id));
+  if (!q || !atSea) {
+    hud.setQuest(null, false, null);
+    return;
+  }
+  const prog = Math.min(q.n, questProgress(profile, q, stageCounts(state)));
+  const done = prog >= q.n;
+  hud.setQuest(done ? `${q.text}: xong! Về đảo nhận thưởng` : q.n > 1 ? `${q.text} ${prog}/${q.n}` : q.text, done, done ? null : questTarget(state, q));
+  if (done && questDoneId !== q.id) {
+    questDoneId = q.id;
+    hud.toast(`Xong nhiệm vụ: ${q.text}`, 2.4, true);
+    sfx.card();
+  }
+}
 const map = new MapScreen(() => profile, (id) => startStage(id), runCommand);
 
 function homeKey(): string {
@@ -200,6 +230,9 @@ function startStage(id: string): void {
   input.signature = state.loadout.signature;
   hud.toast(`${def.id} ${def.name}: ${goalLine(id)}`, 3, true);
   sfx.bell();
+  const q = currentQuest(profile);
+  questDoneId = q && questDone(profile, q) ? q.id : "";
+  questT = 0;
 }
 
 function goalLine(id: string): string {
@@ -585,7 +618,7 @@ $("hubB").onclick = () => {
 };
 $("sailB").onclick = () => {
   unlockAudio();
-  toMap();
+  startStage(currentStage(profile));
 };
 $("mapBackB").onclick = toHub;
 $("seHomeB").onclick = toHub;
@@ -668,7 +701,10 @@ function frame(now: number): void {
   const alpha = mode === "play" || mode === "title" || mode === "hub" || mode === "starter" || mode === "map" ? acc / DT : 1;
   view.lowerPlayer = mode === "play" && !!state.choice;
   view.render(state, prev, alpha, mode === "pause" || mode === "trade" ? 0 : dt * (mode === "play" && state.choice ? CARD_RULES.slowMo : 1), mode === "pause" || mode === "trade" ? 0 : dt);
-  if (mode === "play" || mode === "trade") hud.update(state, dt, (x, y, z) => view.project(x, y, z));
+  if (mode === "play" || mode === "trade") {
+    updateQuestHud(dt);
+    hud.update(state, dt, (x, y, z) => view.project(x, y, z));
+  }
   requestAnimationFrame(frame);
 }
 toTitle();

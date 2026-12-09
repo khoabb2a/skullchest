@@ -14,6 +14,9 @@ import { stageResult } from "../src/core/result";
 import { starCount } from "../src/core/stage";
 import { quantize, Recorder, replay, stateHash } from "../src/core/replay";
 import { emptyInput, type CardOffer, type GameState, type Loadout, type PlayerInput } from "../src/core/state";
+import { currentQuest } from "../src/core/quests";
+import { QUESTS } from "../src/data/quests";
+import { WEAPONS } from "../src/data/weapons";
 
 const DT = BALANCE.fixedDt;
 
@@ -35,6 +38,16 @@ function dodge(st: GameState): PlayerInput | null {
     }
   }
   return null;
+}
+
+/** Phía trước mũi tàu trống (không đảo, không đá) trong một quãng: dùng Lướt sóng mới an toàn. */
+function clearAhead(st: GameState, dist: number): boolean {
+  const p = st.player;
+  for (let k = 2; k <= dist; k += 2) {
+    const x = p.x + Math.sin(p.a) * k, z = p.z + Math.cos(p.a) * k;
+    if (st.islands.some((I) => Math.hypot(x - I.x, z - I.z) < I.r * 1.25 + 2)) return false;
+  }
+  return true;
 }
 
 function pickCard(st: GameState): number {
@@ -107,9 +120,10 @@ export function playStage(def: StageDef, seed: number, loadout: Loadout, rec?: R
         else if (target) input = orbit(st, target.x, target.z, 7.5);
       } else if (hostile[0]) input = orbit(st, hostile[0].x, hostile[0].z, p.cls.maxSpeed > 7 ? 8 : 6.5);
       else input.target = home;
-      // kỹ năng riêng khi có địch gần; Vá tàu khi yếu
-      // (Lướt sóng không dùng bừa: bot không biết né đá)
-      if (near && st.loadout.signature !== "dash") input.skills = [st.loadout.signature];
+      // kỹ năng riêng khi có địch gần; Vá tàu khi yếu. Lướt sóng chỉ để thoát thân (máu dưới nửa, phía trước trống),
+      // không dùng khi đánh boss: lướt ra xa là mất nhịp bắn.
+      const sig = st.loadout.signature;
+      if (near && (sig !== "dash" || (def.kind !== "boss" && p.hp < p.cls.maxHp * 0.5 && clearAhead(st, 12)))) input.skills = [sig];
       if (p.hp < p.cls.maxHp * 0.35 && st.cargo.length) input.skills = [...input.skills, "patch"];
     }
     const q = quantize(input);
@@ -158,7 +172,9 @@ function spend(prof: { p: Profile }): string[] {
   };
   for (let guard = 0; guard < 6; guard++) {
     const before = did.length;
-    tryDo(`Cấp tàu ${prof.p.ships[prof.p.ship]!.level + 1}`, { t: "upgradeShip", ship: prof.p.ship });
+    // nhiệm vụ đóng tàu thứ hai: để dành vàng, không nâng cấp khác
+    const saving = currentQuest(prof.p)?.kind === "ships";
+    if (!saving) tryDo(`Cấp tàu ${prof.p.ships[prof.p.ship]!.level + 1}`, { t: "upgradeShip", ship: prof.p.ship });
     if (prof.p.res.gold >= 350) tryDo("Pháo thủ", { t: "hire", officer: "gunner" });
     tryDo("Bến cảng", { t: "upgradeBuilding", building: "harbor" });
     tryDo("Xưởng tàu 2", { t: "upgradeBuilding", building: "shipyard" });
@@ -168,7 +184,23 @@ function spend(prof: { p: Profile }): string[] {
       if (!slotOpen(prof.p, S.id)) continue;
       const best = prof.p.gear.items.filter((x) => x.slot === S.id).sort((a, b) => b.rarity - a.rarity)[0];
       if (best && prof.p.gear.equipped[S.id] !== best.uid) tryDo("Lắp đồ", { t: "equipGear", uid: best.uid });
-      if (prof.p.res.gold > 600) tryDo("Cường hóa", { t: "enhanceSlot", slot: S.id });
+      if (prof.p.res.gold > 600 && !saving) tryDo("Cường hóa", { t: "enhanceSlot", slot: S.id });
+    }
+    // làm theo nhật ký thuyền trưởng: học bản vẽ, đóng tàu thứ hai, cường hóa lần đầu
+    const q = currentQuest(prof.p);
+    if (q?.kind === "blueprint")
+      for (const w of Object.values(WEAPONS).filter((x) => x.blueprint).sort((a, b) => (a.rarity === "common" ? 0 : 1) - (b.rarity === "common" ? 0 : 1)))
+        if (!prof.p.blueprints.length) tryDo(`Bản vẽ ${w.name}`, { t: "learnBlueprint", weapon: w.id });
+    if (q?.kind === "ships") tryDo("Đóng tàu thứ hai", { t: "buildShip", ship: "brig" });
+    if (q?.kind === "enhance") for (const S of GEAR_SLOTS) if (!Object.values(prof.p.gear.slotLv).some((l) => l > 0)) tryDo("Cường hóa", { t: "enhanceSlot", slot: S.id });
+    // đóng tàu thứ hai đổi tàu đang dùng: quay lại Xuồng
+    if (prof.p.ship !== (process.env.SHIP ?? "sloop")) tryDo("Dùng lại tàu chính", { t: "selectShip", ship: process.env.SHIP ?? "sloop" });
+    for (let g = 0; g < 20; g++) {
+      const cq = currentQuest(prof.p);
+      const r = applyCommand(prof.p, { t: "claimQuest" });
+      if (!cq || !r.ok) break;
+      prof.p = r.profile;
+      did.push(`✓${cq.id}`);
     }
     if (did.length === before) break;
   }
@@ -187,7 +219,7 @@ for (const def of STAGES) {
   }
   const did = [...new Set(spend(prof))];
   console.log(
-    `${def.id.padEnd(5)} ${log!.won ? "thắng" : "THUA "} ${log!.stars}★ ${Math.round(log!.time)}s · lượt chơi ${plays} · lực chiến ${combatPower(loadoutFromProfile(prof.p))}/${def.power} · thuyền trưởng cấp ${prof.p.captain.level} · đồ ${prof.p.gear.items.length} · ` +
+    `${def.id.padEnd(5)} ${log!.won ? "thắng" : "THUA "} ${log!.stars}★ ${Math.round(log!.time)}s · lượt chơi ${plays} · lực chiến ${combatPower(loadoutFromProfile(prof.p))}/${def.power} · thuyền trưởng cấp ${prof.p.captain.level} · nhiệm vụ ${prof.p.quest.step}/${QUESTS.length} · đồ ${prof.p.gear.items.length} · ` +
       `${prof.p.res.gold} vàng ${prof.p.res.wood} gỗ ${prof.p.res.iron} thép ${prof.p.res.pearls} ngọc${did.length ? ` → ${did.join(", ")}` : ""}`,
   );
 }

@@ -11,7 +11,7 @@
 <div id="game"></div>
 
 <div class="hud" id="hud" hidden>
-  <div id="clock"><div id="bar"><div id="mark"></div></div><div id="clockT"></div><div id="wanted" aria-label="Truy nã"></div><div id="obj" class="pnl" hidden><span id="objT"></span><span id="objS"></span></div></div>
+  <div id="clock"><div id="bar"><div id="mark"></div></div><div id="clockT"></div><div id="wanted" aria-label="Truy nã"></div><div id="obj" class="pnl" hidden><span id="objT"></span><span id="objS"></span></div><div id="questL" class="pnl" hidden><i class="ic" data-icon="log"></i><span id="questT"></span></div></div>
   <div id="tr">
     <div id="pocket" class="pnl" hidden></div>
     <div id="gold" class="pnl"><i class="ic" data-icon="coin"></i><span id="goldN">0</span></div>
@@ -77,17 +77,27 @@
 <div class="ov" id="hubO" hidden>
   <div class="card hub">
     <div class="hubTop">
-      <h2>Hang ổ</h2>
       <div id="hubCap" class="cap"></div>
       <div id="hubRes" class="res"></div>
+      <button id="hubBackB" class="mini" aria-label="Về màn đầu">Màn đầu</button>
     </div>
-    <div class="hubBar">
+    <div class="hubMid">
+      <div id="hubQuest" class="quest" hidden></div>
       <div class="tabs" role="tablist" id="hubTabs">
-        <button role="tab" data-tab="ships">Xưởng tàu</button><button role="tab" data-tab="gear">Trang bị</button><button role="tab" data-tab="forge">Lò rèn</button><button role="tab" data-tab="tavern">Quán rượu</button><button role="tab" data-tab="build">Công trình</button>
+        <button role="tab" data-tab="ships">Tàu</button><button role="tab" data-tab="gear">Trang bị</button><button role="tab" data-tab="forge">Vũ khí</button><button role="tab" data-tab="build">Công trình</button>
       </div>
-      <div class="row hubBtns"><button class="pri" id="sailB">Ra khơi</button><button id="hubBackB">Màn đầu</button></div>
     </div>
     <div id="hubBody" class="scroll"></div>
+    <div class="hubFoot">
+      <nav id="hubNav" class="nav" aria-label="Đảo">
+        <button data-nav="yard"><b class="ic" data-icon="b_shipyard"></b><span>Xưởng tàu</span></button>
+        <button data-nav="crew"><i class="ic lk" data-icon="lock"></i><b class="ic" data-icon="crew"></b><span>Thủy thủ</span></button>
+        <button data-nav="voyage"><b class="ic" data-icon="map"></b><span>Hải trình</span></button>
+        <button data-nav="trial"><i class="ic lk" data-icon="lock"></i><b class="ic" data-icon="swords"></b><span>Thử thách</span></button>
+        <button data-nav="market"><i class="ic lk" data-icon="lock"></i><b class="ic" data-icon="sack"></b><span>Chợ</span></button>
+      </nav>
+      <button class="pri sail" id="sailB"><span>RA KHƠI</span><small id="sailNext"></small></button>
+    </div>
     <div id="hubMsg" aria-live="polite"></div>
   </div>
 </div>

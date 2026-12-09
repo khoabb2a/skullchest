@@ -84,7 +84,7 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     calm: 0,
     stats: {
       gold: 0, wood: 0, iron: 0, sunkMerchants: 0, sunkNavy: 0, biggestHaul: 0, lostCargo: 0,
-      sunkAdmiral: 0, krakenKilled: 0, treasures: 0, timesSunk: 0, traded: 0, wantedPeak: 0, goldBanked: 0,
+      sunkAdmiral: 0, krakenKilled: 0, treasures: 0, timesSunk: 0, traded: 0, wantedPeak: 0, goldBanked: 0, chests: 0, cards: 0, skills: 0,
     },
     events: [],
   };
@@ -248,6 +248,7 @@ export function useSkill(state: GameState, sk: SkillId): boolean {
     p.statuses = p.statuses.filter((st) => st.type !== "burn" && st.type !== "breach");
   }
   state.skillCooldown[sk] = skillMax(state, sk);
+  if (sk === state.loadout.signature) state.stats.skills++;
   state.events.push({ type: "skill", skill: sk });
   return true;
 }
@@ -302,6 +303,7 @@ function stepDocks(state: GameState, dt: number): void {
       state.loadTimer = 0;
       if (addCargo(state, "chest")) {
         dock.chests--;
+        state.stats.chests++;
         state.events.push({ type: "load", kind: "chest" });
       }
     }

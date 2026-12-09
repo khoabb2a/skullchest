@@ -1,3 +1,4 @@
+import { featureLevel } from "./unlocks";
 import type { Cost } from "./progression";
 import type { StatusEffectType } from "./types";
 import type { Mods } from "./upgrades";
@@ -85,7 +86,7 @@ export const ENHANCE = {
 };
 
 /** Ghép 3 món cùng ô, cùng phẩm chất → 1 món phẩm chất cao hơn; mở từ cấp thuyền trưởng này. */
-export const MERGE_LEVEL = 5;
+export const MERGE_LEVEL = featureLevel("merge");
 /** Phân rã một món: nhận vàng và thép theo phẩm chất. */
 export const SALVAGE: Cost[] = [{ gold: 15, iron: 1 }, { gold: 40, iron: 2 }, { gold: 100, iron: 5 }, { gold: 250, iron: 10 }, { gold: 600, iron: 20 }];
 /** Túi đồ tối đa (đầy thì món mới tự phân rã). */

@@ -174,11 +174,63 @@ button.icon { width: 44px; padding: 0; font-size: 22px; }
 .tabs button { font-size: 19px; min-height: 38px; padding: 2px 10px; background: #2a3160; color: var(--ink); border-color: var(--edge); box-shadow: none; }
 .tabs button.on { background: var(--gold); color: var(--navy); }
 .scroll { overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; flex: 1 1 auto; min-height: 0; margin: 8px 0; padding-right: 4px; }
-.hubBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.hubBtns { justify-content: flex-end; margin-left: auto; gap: 6px; }
-.hubBtns button { min-height: 40px; padding: 3px 14px; font-size: 22px; }
 .card.hub { position: relative; }
-#hubMsg { position: absolute; left: 14px; bottom: 10px; color: var(--gold); background: var(--navy); border: 2px solid var(--edge); padding: 1px 8px; font-size: 19px; pointer-events: none; }
+#hubMsg { position: absolute; left: 14px; bottom: 76px; color: var(--gold); background: var(--navy); border: 2px solid var(--edge); padding: 1px 8px; font-size: 19px; pointer-events: none; }
+.hubTop .mini { font-size: 17px; min-height: 32px; padding: 1px 10px; box-shadow: none; background: #2a3160; color: var(--ink); border-color: var(--edge); }
+#hubTabs { margin-top: 6px; flex: none; }
+.hubMid { display: flex; flex-direction: column; }
+/* nhật ký thuyền trưởng (nhiệm vụ dẫn dắt) */
+.quest { margin-top: 6px; display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.qBox { flex: 1; display: flex; align-items: center; gap: 8px; background: #252b55; border: 2px solid var(--edge); padding: 4px 8px; min-width: 0; }
+.qBox.done { border-color: var(--gold); background: #343060; }
+.qBox > .ic { width: 30px; height: 30px; flex: none; display: inline-block; }
+.qt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.05; }
+.qt small { font-size: 15px; color: #8fd3f4; }
+.qt b { font-weight: 400; font-size: 20px; color: var(--gold); }
+.qp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qp .meter { width: 90px; margin: 0; }
+.qn { font-size: 16px; }
+.qr .cost { font-size: 16px; }
+.qBox button { font-size: 19px; min-height: 36px; padding: 2px 10px; flex: none; }
+button.link { background: none; border: none; box-shadow: none; color: #aab3d6; text-decoration: underline; font-size: 15px; padding: 0 2px; min-height: 0; }
+.qBox button.link { font-size: 15px; min-height: 0; padding: 0 2px; max-width: 72px; line-height: 1; white-space: normal; }
+button.glow { animation: glow 1s infinite; }
+@keyframes glow { 50% { box-shadow: 0 0 0 3px #fff3b0, 0 3px 0 var(--shadow); } }
+/* chấm đỏ: có việc làm được ngay */
+.tabs button, .nav button { position: relative; }
+.tabs button.dot::after, .nav button.dot::after { content: ""; position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; background: #ff4b3e; border: 2px solid var(--navy); border-radius: 50%; }
+.tabs button.lock { opacity: 0.65; }
+/* thanh dưới: 5 mục đảo + nút ra khơi */
+.hubFoot { display: flex; gap: 8px; align-items: stretch; }
+.nav { display: flex; gap: 4px; flex: 1; min-width: 0; }
+.nav button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 3px 2px; font-size: 16px; min-height: 54px;
+  background: #2a3160; color: var(--ink); border-color: var(--edge); box-shadow: none; line-height: 1; white-space: nowrap; }
+.nav button .ic { width: 26px; height: 26px; display: block; }
+.nav button.on { background: var(--gold); color: var(--navy); }
+.nav button.lock { opacity: 0.6; }
+.nav button.lock.on { opacity: 1; }
+.nav .lk { display: none; position: absolute; top: 3px; right: 4px; width: 14px !important; height: 14px !important; }
+.nav button.lock .lk { display: block; }
+.sail { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 176px; font-size: 27px; padding: 2px 14px; line-height: 1; gap: 2px; }
+.sail small { font-size: 15px; display: flex; gap: 3px; align-items: center; white-space: nowrap; }
+.sail small span { display: inline-flex; align-items: center; gap: 2px; }
+.sail small .ic { width: 14px; height: 14px; display: inline-block; }
+.sail .no { color: #a3242c; }
+/* trang khóa: tính năng mở theo cấp thuyền trưởng */
+.lockP { text-align: center; padding: 10px; }
+.lockP > .ic { width: 48px; height: 48px; display: inline-block; }
+.lockP h3 { font-weight: 400; color: var(--gold); font-size: 26px; margin: 4px 0; }
+.lockP ul { list-style: none; padding: 0; margin: 6px auto; display: inline-flex; flex-direction: column; gap: 4px; text-align: left; font-size: 19px; }
+.lockP li { display: flex; gap: 6px; align-items: center; opacity: 0.75; }
+.lockP li.ok { opacity: 1; color: #5fd38a; }
+.lockP li .ic { width: 18px; height: 18px; display: inline-block; flex: none; }
+/* nhiệm vụ trên HUD: dòng dưới mục tiêu màn, nhãn chỉ mục tiêu nhiệm vụ */
+#questL { margin-top: 4px; display: flex; gap: 6px; align-items: center; font-size: 18px; padding: 1px 8px; width: max-content; max-width: 46vw; color: #ffe9a8; }
+#questL .ic { width: 18px; height: 18px; flex: none; display: inline-block; }
+#questL.done { color: #5fd38a; border-color: #5fd38a; }
+#questL.up { animation: pop 0.35s; }
+.tag.quest { border-color: var(--gold); color: var(--gold); }
+.tag.quest::before { content: "!"; color: var(--navy); background: var(--gold); padding: 0 5px; margin-right: 5px; }
 #hubMsg:empty { display: none; }
 /* màn ngang đủ cao: bảng Hang ổ lệch trái, đảo Hang ổ (công trình, tàu ở bến) hiện bên phải */
 @media (min-aspect-ratio: 6/5) and (min-height: 461px) { #hubO { justify-content: flex-start; padding-left: max(12px, 2.5vw); background: linear-gradient(90deg, rgba(10, 14, 40, 0.45), rgba(10, 14, 40, 0) 70%); }
@@ -227,7 +279,23 @@ button.danger { background: var(--red); color: #fff; }
   .card.hub { padding: 8px 10px; }
   .card h2 { font-size: 30px; }
   .item h3 { font-size: 20px; }
-  .tabs button { min-height: 34px; font-size: 17px; }
+  .tabs button { min-height: 32px; font-size: 17px; }
+  .nav button { min-height: 44px; font-size: 14px; }
+  .nav button .ic { width: 22px; height: 22px; }
+  .sail { min-width: 136px; font-size: 22px; padding: 2px 8px; }
+  .sail small { font-size: 13px; }
+  #hubMsg { bottom: 60px; }
+  .hubTop .mini { min-height: 28px; font-size: 15px; }
+  .qt small, .qr { display: none; }
+  .qBox { padding: 2px 6px; }
+  .qBox > .ic { width: 24px; height: 24px; }
+  .qt b { font-size: 18px; }
+  .qBox button { min-height: 32px; font-size: 17px; }
+  /* màn thấp: thẻ con bên trái, nhật ký bên phải trên cùng một hàng */
+  .hubMid { flex-direction: row-reverse; align-items: center; gap: 8px; }
+  .hubMid .quest { flex: 1; min-width: 0; margin-top: 4px; }
+  #hubTabs { margin-top: 4px; flex-wrap: nowrap; }
+  .scroll { margin: 6px 0; }
 }
 
 .contracts .ic { width: 16px; height: 16px; display: inline-block; margin-right: 4px; vertical-align: -2px; }

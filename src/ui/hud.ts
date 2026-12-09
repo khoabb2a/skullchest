@@ -244,6 +244,28 @@ export class Hud {
   }
 
   private objKey = "";
+  private questKey = "";
+  /** Id nhãn đang là mục tiêu nhiệm vụ ("i<id>" đảo, "home", "s<id>" tàu). */
+  private questTarget: string | null = null;
+
+  /** Dòng nhiệm vụ dẫn dắt dưới mục tiêu màn (main đặt vài lần mỗi giây); null là ẩn. */
+  setQuest(text: string | null, done: boolean, target: string | null): void {
+    this.questTarget = target;
+    const key = text === null ? "" : `${text}|${done}`;
+    if (key === this.questKey) return;
+    const grew = this.questKey !== "" && key !== "";
+    this.questKey = key;
+    const box = $("questL");
+    box.hidden = text === null;
+    if (text === null) return;
+    $("questT").textContent = text;
+    box.classList.toggle("done", done);
+    if (grew) {
+      box.classList.remove("up");
+      void box.offsetWidth;
+      box.classList.add("up");
+    }
+  }
 
   /** Dòng mục tiêu dưới đồng hồ: tiến độ màn + 3 sao đang giữ được. */
   private updateObjective(state: GameState): void {
@@ -310,6 +332,18 @@ export class Hud {
     if (TR) marks.push({ id: "treasure", x: TR.x, z: TR.z, text: TR.dig > 0 ? "Đang đào..." : "Kho báu bí mật", cls: "gold" });
     const K = state.happen.kraken;
     if (K && K.phase >= 1 && K.phase < 4) marks.push({ id: "lair", x: K.x, z: K.z, text: K.phase === 1 ? "Vực Thẳm" : "Kraken!", cls: "nav", offOnly: K.phase > 1 });
+    // mục tiêu nhiệm vụ: nhãn sẵn có được tô vàng và luôn hiện; tàu buôn chưa có nhãn thì thêm
+    const qt = this.questTarget;
+    if (qt) {
+      const m = marks.find((x) => x.id === qt);
+      if (m) {
+        m.cls += " quest";
+        m.offOnly = false;
+      } else if (qt[0] === "s") {
+        const s = state.ships.find((o) => `s${o.id}` === qt && o.sinking === 0);
+        if (s) marks.push({ id: qt, x: s.x, z: s.z, text: "Tàu buôn", cls: "quest" });
+      }
+    }
     // vùng đặt nhãn: chừa góc trên (đồng hồ, vàng) và dải dưới (khoang hàng, nút kỹ năng)
     const W = window.innerWidth, H = window.innerHeight, pad = 64;
     const L = 72, Rr = W - 72, T = 78, B = H - (W < 700 || H < 420 ? 112 : 128);
@@ -373,8 +407,14 @@ export class Hud {
       for (let k = 0; k < 6 && placed.some((q) => Math.abs(q.y - l.y) < (q.h + l.h) / 2 + 2 && Math.abs(q.x - l.x) < (q.w + l.w) / 2 + 4); k++) l.y += l.y < H / 2 ? 28 : -28;
       placed.push(l);
     }
+    // nhãn không đè bảng góc trên trái (đồng hồ, mục tiêu màn, nhiệm vụ) và góc trên phải (vàng, tạm dừng)
+    const obs = [$("clock").getBoundingClientRect(), $("tr").getBoundingClientRect()];
     for (const l of labs) {
       l.x = Math.min(W - l.w / 2 - 4, Math.max(l.w / 2 + 4, l.x));
+      for (const r of obs)
+        if (r.height > 0 && l.x + l.w / 2 > r.left - 4 && l.x - l.w / 2 < r.right + 4 && l.y + l.h / 2 > r.top - 4 && l.y - l.h / 2 < r.bottom + 4) l.y = r.bottom + l.h / 2 + 6;
+    }
+    for (const l of labs) {
       l.e.style.left = `${l.x}px`;
       l.e.style.top = `${l.y}px`;
       const arrow = l.e.lastChild as HTMLElement;

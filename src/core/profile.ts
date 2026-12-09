@@ -19,6 +19,8 @@ import { CHAPTERS, LOSE_KEEP, REPLAY_3STAR, stageById, STAGES } from "../data/st
 import type { RunResult, StageResult } from "./result";
 import { BAG_SIZE, ENHANCE, GEAR_DROPS, GEAR_SLOTS, MERGE_LEVEL, SALVAGE, type GearSlot } from "../data/gear";
 import { gearMods, makeItem, mergeItems, newGear, rollRarity, slotDef, validItem, type GearItem, type GearState } from "./gear";
+import { COUNTERS, currentQuest, newQuestState, questDone, type QuestState } from "./quests";
+import { featureLevel, type FeatureId } from "../data/unlocks";
 import type { Loadout } from "./state";
 export { runResult, stageResult, type RunResult, type StageResult } from "./result";
 
@@ -66,6 +68,8 @@ export interface Profile {
   captain: { xp: number; level: number };
   /** Trang bị tàu: túi đồ, món đang lắp mỗi ô, cấp cường hóa ô. */
   gear: GearState;
+  /** Nhật ký thuyền trưởng (nhiệm vụ dẫn dắt). */
+  quest: QuestState;
   /** Hải trình: số sao cao nhất mỗi màn (đã thắng ≥ 1), rương chương đã mở ("1:0" = chương 1, mốc đầu). */
   campaign: { stars: Record<string, number>; chests: string[]; last: string };
   best: number;
@@ -96,6 +100,7 @@ export function newProfile(): Profile {
     captain: { xp: 0, level: 1 },
     campaign: { stars: {}, chests: [], last: "" },
     gear: newGear(),
+    quest: newQuestState(),
     best: 0,
     runs: 0,
     sound: true,
@@ -151,6 +156,11 @@ export function parseProfile(json: string | null): Profile {
     }
     p.gear.seed = num(gr.seed, p.gear.seed) >>> 0;
     p.gear.nextId = Math.max(num(gr.nextId, 1), ...p.gear.items.map((x) => Number(x.uid) + 1 || 1));
+    const qs = (o.quest ?? {}) as Partial<QuestState>;
+    p.quest = newQuestState();
+    p.quest.step = Math.max(0, Math.floor(num(qs.step, 0)));
+    p.quest.skip = qs.skip === true;
+    for (const k of COUNTERS) p.quest.counters[k] = Math.max(0, num(qs.counters?.[k], 0));
     p.best = num(o.best, 0);
     p.runs = num(o.runs, 0);
     p.sound = o.sound !== false;
@@ -280,6 +290,13 @@ export function buildingBlock(p: Profile, id: BuildingId): string | null {
   return null;
 }
 
+// ---------------- mở tính năng ----------------
+
+/** Tính năng đã mở theo cấp thuyền trưởng. */
+export function featureOpen(p: Profile, id: FeatureId): boolean {
+  return p.captain.level >= featureLevel(id);
+}
+
 // ---------------- trang bị ----------------
 
 /** Ô trang bị đã mở theo cấp thuyền trưởng. */
@@ -343,7 +360,9 @@ export type Command =
   | { t: "unequipGear"; slot: GearSlot }
   | { t: "enhanceSlot"; slot: GearSlot }
   | { t: "mergeGear"; uids: string[] }
-  | { t: "salvageGear"; uids: string[] };
+  | { t: "salvageGear"; uids: string[] }
+  | { t: "claimQuest" }
+  | { t: "skipTutorial"; skip: boolean };
 
 // ---------------- hải trình ----------------
 
@@ -431,6 +450,7 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       return { ok: true, profile: p };
     }
     case "learnBlueprint": {
+      if (!featureOpen(p, "forge")) return fail(`Lò rèn mở ở cấp thuyền trưởng ${featureLevel("forge")}`);
       const why = blueprintBlock(p, cmd.weapon);
       if (why) return fail(why);
       pay(p, BLUEPRINT_COST[WEAPONS[cmd.weapon]!.rarity]);
@@ -438,6 +458,7 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       return { ok: true, profile: p };
     }
     case "equipWeapon": {
+      if (!featureOpen(p, "forge")) return fail(`Lò rèn mở ở cấp thuyền trưởng ${featureLevel("forge")}`);
       const h = shipAt(cmd.ship, Math.max(1, shipLevel(p, cmd.ship))).hardpoints.find((x) => x.id === cmd.hardpoint);
       const W = WEAPONS[cmd.weapon];
       if (!p.ships[cmd.ship] || !h || !W || !W.allowed.includes(h.position) || !knownWeapons(p).includes(cmd.weapon)) return fail("Không lắp được");
@@ -445,6 +466,7 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       return { ok: true, profile: p };
     }
     case "hire": {
+      if (!featureOpen(p, "tavern")) return fail(`Quán rượu mở ở cấp thuyền trưởng ${featureLevel("tavern")}`);
       const o = OFFICERS.find((x) => x.id === cmd.officer);
       if (!o || p.officers.includes(cmd.officer)) return fail("Không thuê được");
       if (!pay(p, o.cost)) return fail("Chưa đủ tài nguyên");
@@ -514,6 +536,7 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
         }
       }
       p.campaign.last = R.stage;
+      for (const k of COUNTERS) p.quest.counters[k] += Math.max(0, Math.floor(R.counts?.[k] ?? 0));
       r.stage = { id: R.stage, won: R.won, reward, first, starsBefore: before, stars: p.campaign.stars[R.stage] ?? 0, kept: keep };
       return { ok: true, profile: p, report: r };
     }
@@ -543,8 +566,21 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       if (p.captain.level < MERGE_LEVEL) return fail(`Ghép đồ mở ở cấp thuyền trưởng ${MERGE_LEVEL}`);
       const r = mergeItems(p.gear, cmd.uids);
       if (typeof r === "string") return fail(r);
+      p.quest.counters.merge++;
       return { ok: true, profile: p };
     }
+    case "claimQuest": {
+      const q = currentQuest(p);
+      if (!q) return fail("Không có nhiệm vụ");
+      if (!questDone(p, q)) return fail("Chưa xong nhiệm vụ");
+      give(p, q.reward);
+      if (q.gear !== undefined) addItem(p, dropItem(p, q.gear));
+      p.quest.step++;
+      return { ok: true, profile: p };
+    }
+    case "skipTutorial":
+      p.quest.skip = cmd.skip;
+      return { ok: true, profile: p };
     case "salvageGear": {
       const eq = new Set(Object.values(p.gear.equipped));
       const list = p.gear.items.filter((x) => cmd.uids.includes(x.uid) && !eq.has(x.uid));

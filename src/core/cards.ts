@@ -104,6 +104,7 @@ export function chooseCard(state: GameState, index: number): boolean {
   if (!offer) return false;
   applyOffer(state, offer);
   state.choice = null;
+  state.stats.cards++;
   state.events.push({ type: "card", name: offer.name });
   openChoice(state);
   return true;

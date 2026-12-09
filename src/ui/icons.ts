@@ -164,6 +164,10 @@ export const ICONS = {
   check: svg(["........", ".......e", "......ee", "e....ee.", "ee..ee..", ".eeee...", "..ee....", "........"]),
   cross: svg(["........", ".R....R.", "..R..R..", "...RR...", "...RR...", "..R..R..", ".R....R.", "........"]),
   xp: svg(["........", "...bb...", "..bWbb..", ".bbbbbb.", ".bbbbbb.", "..bbbb..", "...bb...", "........"]),
+  lock: svg(["..GGGG..", ".G....G.", ".G....G.", "yyyyyyyy", "yddddddy", "yddkkddy", "ydddkddy", "yyyyyyyy"]),
+  log: svg(["OOOOOOO.", "OwwwwwwO", ".wkkkkw.", ".wwwwww.", ".wkkkkw.", ".wkkwww.", "OwwwwwwO", ".OOOOOOO"]),
+  swords: svg(["W......W", ".l....l.", "..l..l..", "...ll...", "..lyyl..", ".yo..oy.", "o......o", "........"]),
+  sack: svg(["...kk...", "..oyyo..", "...oo...", "..oOOo..", ".oOOOOo.", ".OOyyOO.", ".OOOOOO.", "..oooo.."]),
 
   // vũ khí
   w_bronze_cannon: svg([

@@ -47,13 +47,31 @@ async function run(name, width, height, touch) {
   await page.click('.item.pick[data-id="sloop"] button');
   await wait(600);
   check(await ev(() => window.__rdl.mode === "hub" && window.__rdl.profile.ship === "sloop"), "chọn Xuồng Tia Chớp, vào Hang ổ");
+  check(await page.locator("#hubQuest").isVisible() && (await page.locator("#hubQuest").innerText()).includes("Ra khơi màn 1-1"), "nhật ký thuyền trưởng: nhiệm vụ đầu tiên");
+  check((await page.locator("#hubNav button").count()) === 5, "thanh dưới có 5 mục");
   await shot("hub-ships");
+  // mở tính năng theo cấp: cấp 1 thì Quán rượu, Lò rèn khóa (cả lệnh lẫn giao diện)
+  await page.click('#hubNav button[data-nav="crew"]');
+  await wait(200);
+  check((await page.locator("#hubBody .lockP").count()) === 1 && (await ev(() => document.querySelector('#hubNav button[data-nav="crew"]').classList.contains("lock"))), "Thủy thủ khóa ở cấp 1");
+  await shot("hub-crew-locked");
+  check(await ev(() => !window.__rdl.cmd({ t: "hire", officer: "gunner" }).ok && !window.__rdl.cmd({ t: "learnBlueprint", weapon: "mortar" }).ok), "lệnh thuê sĩ quan, học bản vẽ bị chặn khi chưa đủ cấp");
+  await page.click('#hubNav button[data-nav="trial"]');
+  await wait(200);
+  await shot("hub-trial");
+  await page.click('#hubNav button[data-nav="yard"]');
   await ev(() => window.__rdl.grant(20000, 300, 300, 10, 12));
-  for (const tab of ["forge", "tavern", "build"]) {
+  await ev(() => { window.__rdl.profile.captain.level = 7; });
+  for (const tab of ["forge", "build"]) {
     await page.click(`#hubTabs button[data-tab="${tab}"]`);
     await wait(250);
     await shot(`hub-${tab}`);
   }
+  await page.click('#hubNav button[data-nav="crew"]');
+  await wait(250);
+  check((await page.locator("#hubBody .lockP").count()) === 0, "cấp 7: Quán rượu mở");
+  await shot("hub-tavern");
+  await page.click('#hubNav button[data-nav="yard"]');
   // xây công trình, thuê sĩ quan, học bản vẽ, đóng tàu
   await page.click('#hubTabs button[data-tab="build"]');
   for (const id of ["harbor", "lighthouse", "forge", "shipyard", "tavern"]) {
@@ -63,10 +81,11 @@ async function run(name, width, height, touch) {
   }
   const lv = await ev(() => window.__rdl.profile.buildings);
   check(lv.harbor >= 1 && lv.lighthouse >= 1 && lv.forge >= 2 && lv.shipyard >= 2, `xây công trình: ${JSON.stringify(lv)}`);
-  await page.click('#hubTabs button[data-tab="tavern"]');
+  await page.click('#hubNav button[data-nav="crew"]');
   await page.locator('#hubBody button[data-act="hire"][data-id="gunner"]').click();
   await wait(150);
   check(await ev(() => window.__rdl.profile.crew.includes("gunner")), "thuê Pháo thủ, tự lên tàu");
+  await page.click('#hubNav button[data-nav="yard"]');
   await page.click('#hubTabs button[data-tab="forge"]');
   await page.locator('#hubBody button[data-act="learn"][data-id="mortar"]').click();
   await wait(150);
@@ -89,12 +108,9 @@ async function run(name, width, height, touch) {
   check(saved === "brig", "hồ sơ đã lưu vào máy");
 
   // ---- ra khơi ----
-  await ev(() => {
-    window.__rdl.profile.captain.level = 2;
-  });
-  await page.click("#sailB");
+  await page.click('#hubNav button[data-nav="voyage"]');
   await wait(500);
-  check(await ev(() => window.__rdl.mode === "map"), "nút Ra khơi mở bản đồ chương");
+  check(await ev(() => window.__rdl.mode === "map"), "mục Hải trình mở bản đồ chương");
   await shot("map");
   // các sự kiện lớn (cá voi, tàu buôn lưu động, kho báu, Kraken) kiểm trên chuyến biển mở
   await ev(() => window.__rdl.start(false));
@@ -292,7 +308,7 @@ async function run(name, width, height, touch) {
   await shot("hub-return");
 
   // ---- hải trình: thắng 1-1, sang 1-2, thua vì hết giờ ----
-  await page.click("#sailB");
+  await page.click('#hubNav button[data-nav="voyage"]');
   await wait(500);
   await page.click('.node[data-stage="1-1"]');
   await wait(300);
@@ -322,6 +338,14 @@ async function run(name, width, height, touch) {
   await page.click("#seHomeB");
   await wait(500);
   check(await ev(() => window.__rdl.mode === "hub"), "về đảo sau màn");
+  // nhật ký: ra khơi xong thì nhận thưởng, sang nhiệm vụ kế
+  const g0 = await ev(() => window.__rdl.profile.res.gold);
+  const claim = page.locator('#hubQuest button[data-act="claimQuest"]');
+  check((await claim.count()) === 1, "nhiệm vụ Ra khơi xong: hiện nút Nhận thưởng");
+  await shot("hub-quest-done");
+  if (await claim.count()) await claim.click();
+  await wait(200);
+  check(await ev((g) => window.__rdl.profile.quest.step >= 1 && window.__rdl.profile.res.gold > g, g0), "nhận thưởng nhiệm vụ, sang nhiệm vụ kế");
 
   // ---- trang bị: lắp món vừa rơi, cường hóa ô ----
   await page.click('#hubTabs button[data-tab="gear"]');
@@ -339,6 +363,20 @@ async function run(name, width, height, touch) {
   await wait(200);
   check(await ev((b) => JSON.stringify(window.__rdl.profile.gear.slotLv) !== b, before), "cường hóa một ô");
   await shot("hub-gear");
+
+  // ---- nút Ra khơi: vào thẳng màn kế tiếp, HUD có dòng nhiệm vụ và nhãn chỉ đường ----
+  await page.click("#sailB");
+  await wait(700);
+  check(await ev(() => window.__rdl.mode === "play" && window.__rdl.state.stage?.def.id === "1-2"), "nút Ra khơi vào thẳng màn kế tiếp (1-2)");
+  check(await page.locator("#questL").isVisible(), "dòng nhiệm vụ trên HUD");
+  check((await page.locator("#tags .tag.quest").count()) === 1, "nhãn chỉ mục tiêu nhiệm vụ");
+  await shot("stage-quest");
+  await ev(() => document.getElementById("pauseB").click());
+  await wait(200);
+  await page.click("#quitB");
+  await wait(500);
+  await page.click("#seHomeB");
+  await wait(400);
 
   // ---- nhật ký đầu vào: lái thật vài giây, rút lui, chạy lại khớp ----
   await ev(() => window.__rdl.stage("1-2"));

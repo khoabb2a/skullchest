@@ -26,7 +26,7 @@ try {
   await ev(() => {
     const p = window.__rdl.profile;
     Object.assign(p.buildings, { forge: 3, shipyard: 2, tavern: 3, harbor: 2, lighthouse: 2 });
-    p.ships.frigate = 3;
+    p.ships.frigate = { level: 4, branch: "" };
     p.ship = "frigate";
     window.__rdl.hub();
   });
@@ -49,7 +49,12 @@ try {
     st.loot = [];
     st.happen.whale = st.happen.trader = st.happen.kraken = null;
   });
-  const lineup = [["sloop", -9, 55], ["brig", -3, 55], ["frigate", 4, 55], ["merchant", -9, 64], ["navy_patrol", -3, 64], ["navy_admiral", 4, 64], ["trader", 10, 60]];
+  // hàng trên: 4 tàu người chơi · giữa: tàu buôn, thuyền vàng, tàu buôn lưu động · dưới: hải quân, tàu chỉ huy, Đô đốc, tháp pháo
+  const lineup = [
+    ["sloop", -12, 51], ["brig", -4, 51], ["frigate", 4, 51], ["junk", 12, 51],
+    ["merchant", -13, 60], ["gold_ship", -6, 60], ["trader", 8, 60],
+    ["navy_patrol", -12, 69], ["navy_captain", -4, 69], ["navy_admiral", 4, 69], ["fort_tower", 12, 69],
+  ];
   await ev((L) => {
     const st = window.__rdl.state;
     for (const [id, x, z] of L) {

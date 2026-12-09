@@ -291,6 +291,10 @@ export interface RunStats {
   wantedPeak: number;
   /** Tổng vàng đã cất trong chuyến (kể cả phần đã tiêu ở tàu buôn lưu động). */
   goldBanked: number;
+  /** Đếm cho nhiệm vụ dẫn dắt: rương đã chất, thẻ đã chọn, lần dùng kỹ năng riêng. */
+  chests: number;
+  cards: number;
+  skills: number;
 }
 
 /** Trạng thái màn chơi (null = Biển êm / chuyến biển mở). */

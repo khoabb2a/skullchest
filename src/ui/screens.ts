@@ -5,8 +5,11 @@ import {
 import type { CardOffer, GameState } from "../core/state";
 import { BLUEPRINT_COST, BUILDINGS, CAPTAIN, OFFICERS, SHIP_GROWTH, SHIP_LEVELS, SHIP_MAX_LEVEL, type BuildingId, type Cost } from "../data/progression";
 import { PLAYER_SHIPS, SHIPS, SKILL_INFO } from "../data/ships";
-import { CHAPTERS, KIND_INFO, NEXT_CHAPTERS, STAGES, type StageDef, type Star3 } from "../data/stages";
-import { chapterStars, currentStage, enhanceBlock, enhanceMax, loadoutFromProfile, slotOpen, stageUnlocked } from "../core/profile";
+import { CHAPTERS, KIND_INFO, NEXT_CHAPTERS, stageById, STAGES, type StageDef, type Star3 } from "../data/stages";
+import { chapterStars, currentStage, enhanceBlock, enhanceMax, featureOpen, loadoutFromProfile, slotOpen, stageUnlocked } from "../core/profile";
+import { currentQuest, questProgress } from "../core/quests";
+import { QUESTS, type QuestDef } from "../data/quests";
+import { FEATURES, type FeatureId } from "../data/unlocks";
 import { ENHANCE, GEAR_PASSIVES, GEAR_SLOTS, MERGE_LEVEL, RARITIES, SALVAGE, STAT_NAME, type GearSlot } from "../data/gear";
 import { mainValue, mergeGroups, slotDef, subValue, type GearItem } from "../core/gear";
 import { combatPower } from "../core/power";
@@ -144,7 +147,44 @@ export function showStarter(onHover: (id: string) => void, onPick: (id: string) 
 
 // ---------------- Hang ổ ----------------
 
-export type HubTab = "ships" | "gear" | "forge" | "tavern" | "build";
+/** Thẻ con của Xưởng tàu. */
+export type HubTab = "ships" | "gear" | "forge" | "build";
+/** Thanh điều hướng dưới đáy đảo (Hải trình mở bản đồ nên không là trang). */
+export type HubNav = "yard" | "crew" | "trial" | "market";
+
+/** Nhãn nút "Đi" của nhiệm vụ theo nơi làm. */
+const QUEST_GO: Record<QuestDef["where"], string> = { sea: "Ra khơi", map: "Hải trình", shipyard: "Xưởng tàu", gear: "Trang bị", forge: "Vũ khí" };
+
+/** Trang khóa: tính năng mở ở cấp nào, có gì. */
+function lockHtml(p: Profile, title: string, ids: FeatureId[]): string {
+  const rows = ids
+    .map((id) => {
+      const f = FEATURES.find((x) => x.id === id)!;
+      const ok = p.captain.level >= f.level;
+      return `<li class="${ok ? "ok" : ""}">${ic(ok ? "check" : "lock")}<span>Cấp ${f.level}: ${esc(f.name)}${f.ready ? "" : ` <span class="note">(bản sau)</span>`}</span></li>`;
+    })
+    .join("");
+  return `<div class="lockP">${ic("lock")}<h3>${esc(title)}</h3><ul>${rows}</ul><p class="note">Thuyền trưởng đang cấp ${p.captain.level}. Thắng màn ở Hải trình để lên cấp.</p></div>`;
+}
+
+/** Chấm đỏ: chỗ nào trên đảo đang có việc làm được ngay. */
+export function hubDots(p: Profile): Record<string, boolean> {
+  const ships = PLAYER_SHIPS.some((id) => (p.ships[id] ? !levelBlock(p, id) : !shipBlock(p, id)));
+  const worn = new Set(Object.values(p.gear.equipped));
+  const gear =
+    GEAR_SLOTS.some((S) => {
+      if (!slotOpen(p, S.id)) return false;
+      const cur = p.gear.items.find((x) => x.uid === p.gear.equipped[S.id]);
+      return p.gear.items.some((x) => x.slot === S.id && !worn.has(x.uid) && (!cur || x.rarity > cur.rarity));
+    }) ||
+    (p.captain.level >= MERGE_LEVEL && mergeGroups(p.gear).length > 0);
+  const forge = featureOpen(p, "forge") && Object.values(WEAPONS).some((w) => w.blueprint && !blueprintBlock(p, w.id));
+  const build = BUILDINGS.some((b) => !buildingBlock(p, b.id));
+  const crew = featureOpen(p, "tavern") && OFFICERS.some((o) => !p.officers.includes(o.id) && canAfford(p, o.cost));
+  const C = CHAPTERS[0]!;
+  const voyage = C.chests.some((t, i) => !p.campaign.chests.includes(`${C.id}:${i}`) && chapterStars(p, C.id) >= t.stars);
+  return { ships, gear, forge, build, yard: ships || gear || forge || build, crew, voyage };
+}
 
 /** Lực chiến hiện tại của tàu đang dùng (tàu, cấp, trang bị, sĩ quan, vũ khí). */
 export function powerOf(p: Profile): number {
@@ -182,6 +222,7 @@ function growthText(id: string): string {
 }
 
 export class HubScreen {
+  nav: HubNav = "yard";
   tab: HubTab = "ships";
   /** Món đang xem trong túi đồ. */
   private sel = "";
@@ -191,10 +232,20 @@ export class HubScreen {
     private run: (cmd: Command, okMsg: string) => CommandResult,
     /** Báo một dòng ở góc Hang ổ. */
     private say: (msg: string) => void = () => {},
+    /** Rời đảo: mở bản đồ Hải trình hoặc ra khơi ngay màn kế tiếp. */
+    private go: (where: "map" | "sail") => void = () => {},
   ) {
     $("hubTabs").querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => {
       b.onclick = () => {
         this.tab = b.dataset.tab as HubTab;
+        this.render();
+      };
+    });
+    $("hubNav").querySelectorAll<HTMLButtonElement>("button[data-nav]").forEach((b) => {
+      b.onclick = () => {
+        const n = b.dataset.nav!;
+        if (n === "voyage") return this.go("map");
+        this.nav = n as HubNav;
         this.render();
       };
     });
@@ -204,19 +255,60 @@ export class HubScreen {
     const p = this.getProfile();
     $("hubRes").innerHTML = resHtml(p.res);
     const need = captainNeed(p.captain.level);
-    const next = p.captain.level < CAPTAIN.krakenLevel ? ` · cấp ${CAPTAIN.krakenLevel}: mở Kraken Vực Thẳm` : "";
-    $("hubCap").innerHTML = `<span>Thuyền trưởng cấp ${p.captain.level}</span><span class="power" title="Lực chiến">${ic("volley")}${powerOf(p)}</span><div class="meter xp" title="${Math.floor(p.captain.xp)}/${need} kinh nghiệm"><b style="width:${Math.min(100, (p.captain.xp / need) * 100)}%"></b></div><span class="note wideOnly">${Math.floor(p.captain.xp)}/${need}${next}</span>`;
-    $("hubTabs").querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => {
-      b.classList.toggle("on", b.dataset.tab === this.tab);
-      b.setAttribute("aria-selected", String(b.dataset.tab === this.tab));
+    const nf = FEATURES.find((f) => f.level > p.captain.level);
+    const next = nf ? ` · cấp ${nf.level}: ${nf.name.split(":")[0]}` : "";
+    $("hubCap").innerHTML = `<span>Thuyền trưởng cấp ${p.captain.level}</span><span class="power" title="Lực chiến">${ic("volley")}${powerOf(p)}</span><div class="meter xp" title="${Math.floor(p.captain.xp)}/${need} kinh nghiệm"><b style="width:${Math.min(100, (p.captain.xp / need) * 100)}%"></b></div><span class="note wideOnly">${Math.floor(p.captain.xp)}/${need}${esc(next)}</span>`;
+    const D = hubDots(p);
+    const lockNav: Record<string, boolean> = { crew: !featureOpen(p, "tavern"), trial: true, market: true };
+    $("hubNav").querySelectorAll<HTMLButtonElement>("button[data-nav]").forEach((b) => {
+      const n = b.dataset.nav!;
+      b.classList.toggle("on", n === this.nav);
+      b.classList.toggle("dot", !!D[n]);
+      b.classList.toggle("lock", !!lockNav[n]);
+      b.setAttribute("aria-current", String(n === this.nav));
     });
+    const tabs = $("hubTabs");
+    tabs.hidden = this.nav !== "yard";
+    tabs.querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => {
+      const t = b.dataset.tab!;
+      b.classList.toggle("on", t === this.tab);
+      b.classList.toggle("dot", !!D[t]);
+      b.classList.toggle("lock", t === "forge" && !featureOpen(p, "forge"));
+      b.setAttribute("aria-selected", String(t === this.tab));
+    });
+    // nút Ra khơi: màn kế tiếp, lực chiến so với đề xuất
+    const sd = stageById(currentStage(p));
+    const pw = powerOf(p);
+    $("sailNext").innerHTML = sd ? `${esc(sd.id)} ${esc(sd.name)} · <span class="${pw < sd.power ? "no" : ""}">${ic("volley")}${sd.power}</span>` : "";
+    const qb = $("hubQuest");
+    qb.innerHTML = this.questHtml(p);
+    qb.hidden = !qb.innerHTML;
     const body = $("hubBody");
-    body.innerHTML = this.tab === "ships" ? this.ships(p) : this.tab === "gear" ? this.gear(p) : this.tab === "forge" ? this.forge(p) : this.tab === "tavern" ? this.tavern(p) : this.build(p);
-    body.querySelectorAll<HTMLElement>("[data-act]").forEach((el) => {
-      const go = (): void => this.act(el.dataset.act!, el.dataset.id ?? "", (el as HTMLSelectElement).value);
-      if (el.tagName === "SELECT") el.onchange = go;
-      else el.onclick = go;
-    });
+    if (this.nav === "crew") body.innerHTML = featureOpen(p, "tavern") ? this.tavern(p) : lockHtml(p, "Thủy thủ", ["tavern"]);
+    else if (this.nav === "trial") body.innerHTML = lockHtml(p, "Thử thách", ["dungeon", "tower", "bosshunt", "arena"]);
+    else if (this.nav === "market") body.innerHTML = lockHtml(p, "Chợ đảo", ["market"]);
+    else if (this.tab === "forge" && !featureOpen(p, "forge")) body.innerHTML = lockHtml(p, "Lò rèn", ["forge"]);
+    else body.innerHTML = this.tab === "ships" ? this.ships(p) : this.tab === "gear" ? this.gear(p) : this.tab === "forge" ? this.forge(p) : this.build(p);
+    for (const box of [body, qb])
+      box.querySelectorAll<HTMLElement>("[data-act]").forEach((el) => {
+        const go = (): void => this.act(el.dataset.act!, el.dataset.id ?? "", (el as HTMLSelectElement).value);
+        if (el.tagName === "SELECT") el.onchange = go;
+        else el.onclick = go;
+      });
+  }
+
+  /** Bảng Nhật ký thuyền trưởng: nhiệm vụ đang làm, tiến độ, nút nhận thưởng hoặc nút dẫn tới nơi làm. */
+  private questHtml(p: Profile): string {
+    if (p.quest.skip) return `<span class="note">Nhật ký thuyền trưởng đang tắt.</span><button class="link" data-act="questOn">Bật lại hướng dẫn</button>`;
+    const q = currentQuest(p);
+    if (!q) return "";
+    const prog = Math.min(q.n, questProgress(p, q));
+    const done = prog >= q.n;
+    const R = q.gear !== undefined ? RARITIES[q.gear] : undefined;
+    const reward = `${costHtml(q.reward)}${R ? ` <span class="cost"><span style="color:${R.color}">${ic("chest")}${esc(R.name)}</span></span>` : ""}`;
+    const meter = q.n > 1 ? `<div class="meter"><b style="width:${(prog / q.n) * 100}%"></b></div><span class="qn">${prog}/${q.n}</span>` : "";
+    const btn = done ? `<button class="pri glow" data-act="claimQuest">Nhận thưởng</button>` : `<button data-act="questGo">${QUEST_GO[q.where]}</button>`;
+    return `<div class="qBox${done ? " done" : ""}">${ic("log")}<div class="qt"><small>Nhật ký thuyền trưởng ${p.quest.step + 1}/${QUESTS.length}${done ? " · xong!" : ""}</small><b>${esc(q.text)}</b><div class="qp">${meter}<span class="qr">${reward}</span></div></div>${btn}<button class="link" data-act="questOff">Bỏ qua hướng dẫn</button></div>`;
   }
 
   private act(act: string, id: string, value: string): void {
@@ -243,6 +335,17 @@ export class HubScreen {
         n++;
       }
       this.say(n ? `Ghép được ${n} món mới` : "Chưa đủ 3 món cùng loại để ghép");
+    } else if (act === "claimQuest") {
+      const q = currentQuest(p);
+      if (this.run({ t: "claimQuest" }, "Nhận thưởng nhiệm vụ!").ok && q?.gear !== undefined) this.say(`Nhận thưởng! Có trang bị mới trong túi đồ`);
+    } else if (act === "questOff") this.run({ t: "skipTutorial", skip: true }, "Đã tắt hướng dẫn");
+    else if (act === "questOn") this.run({ t: "skipTutorial", skip: false }, "Đã bật hướng dẫn");
+    else if (act === "questGo") {
+      const q = currentQuest(p);
+      if (q?.where === "sea") return this.go("sail");
+      if (q?.where === "map") return this.go("map");
+      this.nav = "yard";
+      this.tab = q?.where === "gear" ? "gear" : q?.where === "forge" ? "forge" : "ships";
     }
     this.render();
   }
