@@ -27,7 +27,7 @@ Từ 09/12/2026 game đi theo GDD v2: chương → màn 2–4 phút. Các mục 
 
 Đợt 3 · Hệ màn, chương 1:
 - [x] Chương 1 "Vịnh Ngọc Bích": 10 màn, 5 loại — cướp hàng (1-1, 1-2, 1-6), diệt hạm (1-3, 1-7), đuổi thuyền vàng (1-4, 1-8), chiếm đảo phá tháp pháo (1-5, 1-9), boss Đô đốc Sắt (1-10); lực chiến đề xuất 110 → 240
-- [x] 3 sao: thắng · không chìm · mục tiêu riêng (thời gian, máu còn lại, một lần cất nhiều món); thắng thì thủy thủ vớt nốt hàng trôi gần; chìm lần thứ 3 là thua, thua giữ 50% hàng đã cất
+- [x] 3 sao: thắng · không chìm · mục tiêu riêng (thời gian, máu còn lại, một lần cất nhiều món); thắng thì thủy thủ vớt nốt hàng trôi gần; chìm lần thứ 3 là thua, thua giữ 50% hàng đã cất (tạm)
 - [x] Rương chương ở 10 / 20 / 30 sao; bản đồ Hải trình có đường đi, nút màn, bảng thông tin màn
 - [x] Ghi đầu vào (lượng tử 1/256) và hành động; chạy lại từ seed + đầu vào cho cùng dấu vân tay trạng thái (Node và trình duyệt)
 - [x] `npm run stage-sim`: bot chơi từng màn với cả 4 tàu, rồi chơi nối cả chương bằng hồ sơ và lệnh
@@ -43,8 +43,15 @@ Từ 09/12/2026 game đi theo GDD v2: chương → màn 2–4 phút. Các mục 
 - [x] Mở tính năng theo cấp thuyền trưởng: Lò rèn 3, ghép đồ 5, Quán rượu 7; chợ đảo 7, phó bản ngày 10, tiến hóa 12, tháp và săn boss 15, đấu trường 20 hiện là "sắp có"
 - [x] Nhật ký thuyền trưởng: 17 nhiệm vụ nối nhau (ra khơi, chất rương, đánh chìm tàu buôn, chọn thẻ, chở hàng, thắng màn, lắp đồ, nâng tàu, dùng kỹ năng, 3 sao, cường hóa, học bản vẽ, đóng tàu thứ hai, ghép đồ, hạ Đô đốc); dòng nhiệm vụ trên HUD, nhãn "!" chỉ đảo còn rương, tàu buôn hoặc bến gần nhất; bỏ qua được
 
-Giai đoạn B (chưa làm): nhiệm vụ ngày/tuần, phó bản ngày (thẻ tháng thêm 1 lượt), tiến hóa tàu, chương 2, trang phục và cửa hàng.
-Giai đoạn C: chơi mạng (máy chủ kiểm lệnh hồ sơ và nhật ký trận), lên store. Sau C mới xét sprite-stacking.
+Cổng A còn lại: đưa lên skullchest.vercel.app (cần nối Vercel với GitHub khoabb2a), chơi thử chương 1 trên điện thoại.
+
+Các giai đoạn sau (theo GDD):
+- B · Vòng ngày: chương 2, nhiệm vụ ngày và tuần, 2 phó bản ngày, tiến hóa tàu (8 nhánh), sĩ quan và chợ đảo làm lại, cửa hàng trang phục (mua hàng, quảng cáo ở chế độ giả)
+- C · Nội dung dài hạn: chương 3–4, Tàu Ma, Tháp Vực Thẳm, săn boss, bộ trang bị, bản tiếng Anh; sau C mới xét sprite-stacking
+- D · Lên store: Capacitor, AdMob, mua hàng trong app, đấu trường với bot
+- E · Chơi mạng: đồng bộ đám mây (máy chủ kiểm lệnh hồ sơ và nhật ký trận), đấu trường người thật, bảng xếp hạng, boss hợp sức
+
+Câu hỏi còn mở (GDD): thẻ ngày/tuần/tháng có thêm lượt phó bản không; thua màn giữ 50% hàng đã cất có quá dễ không (code đang dùng 50%).
 
 ## Mốc (bản chuyến 10 phút, lịch sử)
 
