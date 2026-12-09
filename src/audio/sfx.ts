@@ -1,0 +1,109 @@
+// Âm thanh tổng hợp bằng Web Audio, không file âm thanh. Giới hạn 3 tiếng pháo trong 60 ms để không vỡ tiếng.
+
+let ctx: AudioContext | null = null;
+let enabled = true;
+let recentBooms: number[] = [];
+
+export function audioOn(): boolean {
+  return enabled;
+}
+export function setAudio(on: boolean): void {
+  enabled = on;
+}
+
+/** Gọi trong sự kiện chạm/bấm đầu tiên để mở khoá âm thanh trên điện thoại. */
+export function unlockAudio(): void {
+  try {
+    if (!ctx) ctx = new AudioContext();
+    if (ctx.state === "suspended") void ctx.resume();
+  } catch {
+    ctx = null;
+  }
+}
+
+const jitter = (): number => 1 + (Math.random() * 2 - 1) * 0.1;
+
+function noise(dur: number, freq: number, vol: number, type: BiquadFilterType = "lowpass"): void {
+  if (!ctx || !enabled || vol < 0.01) return;
+  const n = Math.floor(ctx.sampleRate * dur);
+  const b = ctx.createBuffer(1, n, ctx.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+  const s = ctx.createBufferSource();
+  s.buffer = b;
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq * jitter();
+  const g = ctx.createGain();
+  g.gain.value = vol;
+  s.connect(f).connect(g).connect(ctx.destination);
+  s.start();
+}
+
+function tone(f1: number, f2: number, dur: number, vol: number, type: OscillatorType = "square"): void {
+  if (!ctx || !enabled) return;
+  const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime, j = jitter();
+  o.type = type;
+  o.frequency.setValueAtTime(f1 * j, t);
+  o.frequency.exponentialRampToValueAtTime(f2 * j, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start();
+  o.stop(t + dur);
+}
+
+export const sfx = {
+  boom(vol = 1): void {
+    const now = performance.now();
+    recentBooms = recentBooms.filter((x) => now - x < 60);
+    if (recentBooms.length >= 3) return;
+    recentBooms.push(now);
+    noise(0.55, 380, 0.4 * vol);
+    tone(95, 38, 0.32, 0.26 * vol, "sine");
+  },
+  swivel(): void {
+    noise(0.12, 1400, 0.08, "bandpass");
+  },
+  splash(): void {
+    noise(0.3, 1600, 0.1, "bandpass");
+  },
+  wood(): void {
+    noise(0.25, 600, 0.3, "bandpass");
+    tone(220, 90, 0.18, 0.08, "triangle");
+  },
+  coin(): void {
+    tone(880, 880, 0.06, 0.06);
+    setTimeout(() => tone(1320, 1320, 0.09, 0.06), 60);
+  },
+  load(): void {
+    tone(300, 420, 0.08, 0.07, "triangle");
+  },
+  hurt(): void {
+    noise(0.45, 240, 0.55);
+    tone(160, 60, 0.3, 0.18, "sawtooth");
+  },
+  bell(): void {
+    tone(660, 650, 0.6, 0.08, "triangle");
+    setTimeout(() => tone(990, 980, 0.5, 0.06, "triangle"), 180);
+  },
+  /** Tù và trầm: cá voi, Kraken, Đô đốc. */
+  horn(low = 1): void {
+    tone(110 * low, 98 * low, 1.1, 0.09, "sawtooth");
+    tone(165 * low, 150 * low, 1.0, 0.05, "triangle");
+  },
+  slam(vol = 1): void {
+    noise(0.7, 260, 0.5 * vol);
+    tone(70, 32, 0.5, 0.3 * vol, "sine");
+  },
+  card(): void {
+    tone(660, 990, 0.1, 0.06, "triangle");
+    setTimeout(() => tone(990, 1320, 0.12, 0.05, "triangle"), 70);
+  },
+  dig(): void {
+    noise(0.15, 900, 0.12, "bandpass");
+  },
+  level(): void {
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, f, 0.12, 0.06, "square"), i * 70));
+  },
+};

@@ -1,0 +1,32 @@
+{
+  "name": "ruong-dau-lau",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Rương Đầu Lâu — game hải tặc pixel 3D, dựng hoàn toàn bằng code (three.js).",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build && node tools/check-assets.mjs",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "sim": "tsx tools/balance-sim.ts",
+    "check-assets": "node tools/check-assets.mjs",
+    "visual-check": "node tools/visual-check.mjs",
+    "shots": "vite build && node tools/shots.mjs",
+    "input-check": "vite build && node tools/input-check.mjs",
+    "ui-check": "vite build && node tools/ui-check.mjs",
+    "gallery": "vite build && node tools/gallery.mjs"
+  },
+  "dependencies": {
+    "@fontsource/vt323": "^5.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/three": "0.187.0",
+    "playwright": "^1.65.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

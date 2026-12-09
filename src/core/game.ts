@@ -1,0 +1,426 @@
+import { BALANCE, haulBonus, LOOT } from "../data/balance";
+import { SHIPS } from "../data/ships";
+import { addCargo, damageShip, gainXp, isCargo, respawnPlayer, sinkShip, spawnShip } from "./actions";
+import { refreshPlayer, skillCooldown } from "./cards";
+import { autoFire, stepMines, stepProjectiles, stepStatuses } from "./combat";
+import { addMapPiece, planHappenings, stepHappenings } from "./happen";
+import { angDiff, heading, makeRng } from "./math";
+import { defaultLoadout } from "./profile";
+import { avoidHeading, createShip, maxSpeed, nearIsland, randomTarget, steerManual, steerToward } from "./ship";
+import type { Contract, GameState, Loadout, PlayerInput, Ship, SkillId } from "./state";
+import { generateIslands, islandDistance } from "./world";
+
+export { spawnShip } from "./actions";
+
+export interface NewGameOptions {
+  seed?: number;
+  endless?: boolean;
+  /** Cấu hình chuyến từ hồ sơ Hang ổ; bỏ trống = xuồng bậc I, 4 vũ khí thường. */
+  loadout?: Loadout;
+}
+
+export function createGame(opts: NewGameOptions = {}): GameState {
+  const seed = opts.seed ?? 1;
+  const endless = !!opts.endless;
+  const loadout = opts.loadout ?? defaultLoadout();
+  const islands = generateIslands(seed);
+  const home = islands[0]!;
+  const player = createShip(1, loadout.ship, home.dockX, home.dockZ + 1, 0, loadout.weapons, loadout.weaponLevel);
+  const state: GameState = {
+    seed,
+    rng: makeRng(seed),
+    t: 0,
+    endless,
+    over: false,
+    nextId: 2,
+    islands,
+    home,
+    ships: [player],
+    player,
+    baseCls: loadout.ship,
+    loadout,
+    projectiles: [],
+    mines: [],
+    telegraphs: [],
+    loot: [],
+    cargo: [],
+    haul: 0,
+    loadTimer: 0,
+    unloadTimer: 0,
+    respawnTimer: 0,
+    skillCooldown: { windSurge: 0, focusVolley: 0, patch: 0 },
+    windSurge: 0,
+    focusId: null,
+    xp: 0,
+    level: 1,
+    nextLevelXp: BALANCE.xp.firstLevel,
+    runXp: 0,
+    mods: { ...loadout.mods },
+    elements: {},
+    tags: { blackpowder: 0, rapid: 0, seaspirit: 0, control: 0 },
+    cardsTaken: {},
+    choice: null,
+    pendingLevels: 0,
+    wanted: 0,
+    lastCrime: -999,
+    admiralSpawned: false,
+    lastNavySpawn: -999,
+    pocket: { pearls: 0, shards: 0, maps: 0 },
+    blueprints: [],
+    happen: { whale: null, trader: null, treasure: null, kraken: null },
+    contracts: endless ? [] : loadout.contracts.map((c) => ({ ...c, progress: 0, done: false })),
+    calm: 0,
+    stats: {
+      gold: 0, wood: 0, iron: 0, sunkMerchants: 0, sunkNavy: 0, biggestHaul: 0, lostCargo: 0,
+      sunkAdmiral: 0, krakenKilled: 0, treasures: 0, timesSunk: 0, traded: 0, wantedPeak: 0, goldBanked: 0,
+    },
+    events: [],
+  };
+  refreshPlayer(state);
+  player.hp = player.cls.maxHp;
+  state.happen = planHappenings(state);
+  for (let i = 0; i < BALANCE.spawn.merchants; i++) spawnShip(state, SHIPS.merchant!);
+  return state;
+}
+
+/** Một bước mô phỏng cố định. Sự kiện cho phần vẽ/âm thanh nằm trong state.events (xóa đầu mỗi bước). */
+export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.fixedDt): void {
+  state.events.length = 0;
+  if (state.over) return;
+  state.t += dt;
+  if (!state.endless && state.t >= BALANCE.runSeconds) {
+    endRun(state);
+    return;
+  }
+  if (input.focusId !== null) state.focusId = input.focusId;
+  state.calm += dt;
+
+  stepPlayer(state, input, dt);
+  for (const s of state.ships) if (s !== state.player) stepAi(state, s, dt);
+  stepHappenings(state, dt);
+  const onHit = (target: Ship, dmg: number): void => damageShip(state, target, dmg);
+  stepProjectiles(state, dt, onHit);
+  stepMines(state, dt, onHit);
+  for (const s of state.ships) {
+    stepStatuses(s, dt);
+    if (s.alive && s.sinking === 0 && s.hp <= 0) sinkShip(state, s);
+  }
+  stepSinking(state, dt);
+  stepLoot(state, dt);
+  stepSpawns(state, dt);
+  updateContracts(state);
+}
+
+export function endRun(state: GameState): void {
+  if (state.over) return;
+  state.over = true;
+  state.choice = null;
+  state.stats.lostCargo += state.cargo.length;
+  state.stats.biggestHaul = Math.max(state.stats.biggestHaul, state.haul);
+  finishContracts(state);
+  state.events.push({ type: "end" });
+}
+
+// ---------------- người chơi ----------------
+
+/**
+ * Hỗ trợ men bờ: sát đảo mà hướng muốn đi chĩa vào bờ thì bỏ phần chĩa vào, tàu trượt dọc bờ thay vì
+ * húc đầu đứng im. Lao gần như thẳng vào bờ thì chọn phía tiếp tuyến gần mũi tàu hiện tại.
+ */
+function coastAssist(state: GameState, s: Ship, want: number): number {
+  let dx = Math.sin(want), dz = Math.cos(want);
+  for (const I of state.islands) {
+    if (islandDistance(I, s.x, s.z) > BALANCE.steer.coastAssist) continue;
+    const L = Math.hypot(s.x - I.x, s.z - I.z) || 1;
+    const nx = (s.x - I.x) / L, nz = (s.z - I.z) / L;
+    const dot = dx * nx + dz * nz;
+    if (dot >= 0) continue;
+    let tx = dx - nx * dot, tz = dz - nz * dot;
+    if (Math.hypot(tx, tz) < 0.2) {
+      const side = Math.sign(Math.sin(s.a) * -nz + Math.cos(s.a) * nx) || 1;
+      tx = -nz * side;
+      tz = nx * side;
+    }
+    const k = Math.hypot(tx, tz) || 1;
+    dx = tx / k;
+    dz = tz / k;
+  }
+  return heading(dx, dz);
+}
+
+function stepPlayer(state: GameState, input: PlayerInput, dt: number): void {
+  const p = state.player;
+  for (const k of Object.keys(state.skillCooldown) as SkillId[]) state.skillCooldown[k] = Math.max(0, state.skillCooldown[k] - dt);
+  state.windSurge = Math.max(0, state.windSurge - dt);
+
+  if (!p.alive || p.sinking > 0) {
+    state.respawnTimer -= dt;
+    if (state.respawnTimer <= 0 && p.sinking > 0) respawnPlayer(state);
+    return;
+  }
+
+  let hard: boolean;
+  const mv = input.move;
+  const m = mv ? Math.min(1, Math.hypot(mv.x, mv.z)) : 0;
+  if (mv && m > 0.01) {
+    // lái theo hướng: quay mũi về hướng muốn đi; lệch nhiều thì tự giảm ga để vòng quay hẹp lại
+    const want = coastAssist(state, p, heading(mv.x, mv.z));
+    const off = Math.abs(angDiff(p.a, want));
+    const S = BALANCE.steer;
+    const k = off > S.sharpTurn ? S.sharpTurnSpeed : 1 - (off / S.sharpTurn) * S.turnSlow;
+    hard = steerToward(state, p, want, maxSpeed(state, p) * m * k, dt);
+  } else if (input.target) {
+    const dx = input.target.x - p.x, dz = input.target.z - p.z;
+    const d = Math.hypot(dx, dz);
+    hard = d > 1.2 ? steerToward(state, p, coastAssist(state, p, heading(dx, dz)), d > 3 ? 99 : 1.2, dt) : steerToward(state, p, p.a, 0, dt);
+  } else {
+    hard = steerManual(state, p, input.turn, input.throttle, dt);
+  }
+  if (hard) {
+    damageShip(state, p, BALANCE.ship.rockDamage);
+    state.events.push({ type: "rock" });
+  }
+
+  for (const sk of input.skills) useSkill(state, sk);
+  autoFire(state, p, dt);
+  if (p.weapons.some((w) => w.hasTarget)) state.calm = 0;
+  // Thợ mộc: tự hồi máu khi không giao tranh
+  if (state.mods.regen > 0 && state.calm > BALANCE.ship.calmRegenAfter && p.hp < p.cls.maxHp)
+    p.hp = Math.min(p.cls.maxHp, p.hp + p.cls.maxHp * state.mods.regen * dt);
+  stepDocks(state, dt);
+}
+
+/** Thời gian hồi đầy của một kỹ năng sau thẻ Thủy thủ lành nghề (HUD dùng để vẽ vòng hồi chiêu). */
+export function skillMax(state: GameState, sk: SkillId): number {
+  return skillCooldown(state, BALANCE.skills[sk].cooldown);
+}
+
+export function useSkill(state: GameState, sk: SkillId): boolean {
+  const p = state.player;
+  if (state.over || !p.alive || p.sinking > 0 || state.skillCooldown[sk] > 0) return false;
+  const S = BALANCE.skills;
+  if (sk === "windSurge") {
+    state.windSurge = S.windSurge.duration;
+    p.statuses = p.statuses.filter((st) => st.type !== "torn_sails");
+  } else if (sk === "focusVolley") {
+    if (autoFire(state, p, 0, true, S.focusVolley.damageMult) === 0) return false;
+  } else {
+    // Vá tàu tốn 1 món trên boong (GDD: đổi chiến lợi phẩm lấy mạng sống)
+    if (state.cargo.length === 0 || p.hp >= p.cls.maxHp) return false;
+    state.cargo.pop();
+    p.hp = Math.min(p.cls.maxHp, p.hp + p.cls.maxHp * S.patch.healFrac);
+    p.statuses = p.statuses.filter((st) => st.type !== "burn" && st.type !== "breach");
+  }
+  state.skillCooldown[sk] = skillMax(state, sk);
+  state.events.push({ type: "skill", skill: sk });
+  return true;
+}
+
+function bank(state: GameState, gold: number): void {
+  state.stats.gold += gold;
+  state.stats.goldBanked += gold;
+}
+
+function stepDocks(state: GameState, dt: number): void {
+  const p = state.player;
+  const C = BALANCE.cargo;
+  // chất rương ở bến đảo kho báu
+  const dock = state.islands.find((I) => I.kind === "treasure" && I.chests > 0 && nearIsland(I, p.x, p.z, C.dockRadius));
+  if (dock && p.v < C.dockMaxSpeed) {
+    state.loadTimer += dt;
+    if (state.loadTimer >= C.loadInterval) {
+      state.loadTimer = 0;
+      if (addCargo(state, "chest")) {
+        dock.chests--;
+        state.events.push({ type: "load", kind: "chest" });
+      }
+    }
+  } else state.loadTimer = 0;
+
+  // cất hàng ở Hang ổ (Bến cảng mở rộng cất nhanh hơn; Kế toán cộng vàng)
+  const atHome = nearIsland(state.home, p.x, p.z, C.dockRadius + 0.3) && p.v < C.dockMaxSpeed + 0.6;
+  if (atHome && state.cargo.length > 0) {
+    state.unloadTimer += dt;
+    if (state.unloadTimer >= C.unloadInterval / state.loadout.unloadMult) {
+      state.unloadTimer = 0;
+      const kind = state.cargo.pop()!;
+      const L = LOOT[kind];
+      const gold = Math.round(L.gold * (1 + state.mods.bankGold));
+      bank(state, gold);
+      state.stats.wood += L.wood;
+      state.stats.iron += L.iron;
+      state.haul++;
+      state.events.push({ type: "bank", kind, gold });
+      gainXp(state, BALANCE.xp.perBanked);
+    }
+  } else state.unloadTimer = 0;
+
+  // một lần cập bến = một chuyến hàng: rời bến hoặc cất hết thì chốt thưởng
+  if (state.haul > 0 && (state.cargo.length === 0 || !atHome)) {
+    const bonus = Math.round(haulBonus(state.haul) * (1 + state.mods.bankGold));
+    bank(state, bonus);
+    state.stats.biggestHaul = Math.max(state.stats.biggestHaul, state.haul);
+    state.events.push({ type: "haul", count: state.haul, bonus });
+    state.haul = 0;
+  }
+
+  // sửa tàu gần Hang ổ
+  if (Math.hypot(p.x - state.home.x, p.z - state.home.z) < state.home.r + 6 && p.hp < p.cls.maxHp) {
+    p.hp = Math.min(p.cls.maxHp, p.hp + BALANCE.ship.homeRepairPerSec * dt);
+  }
+}
+
+function stepSinking(state: GameState, dt: number): void {
+  for (let i = state.ships.length - 1; i >= 0; i--) {
+    const s = state.ships[i]!;
+    if (s.sinking <= 0) continue;
+    s.sinking += dt;
+    s.v *= 0.95;
+    if (s !== state.player && s.sinking > 3) {
+      s.alive = false;
+      state.ships.splice(i, 1);
+    }
+  }
+}
+
+function stepLoot(state: GameState, dt: number): void {
+  const p = state.player;
+  const C = BALANCE.cargo;
+  const R = C.pickupRadius * (1 + state.mods.pickup);
+  for (let i = state.loot.length - 1; i >= 0; i--) {
+    const L = state.loot[i]!;
+    L.age += dt;
+    L.grace -= dt;
+    if (L.age > C.floatSeconds) {
+      state.loot.splice(i, 1);
+      continue;
+    }
+    if (L.grace > 0 || p.sinking > 0 || !p.alive) continue;
+    if (Math.hypot(L.x - p.x, L.z - p.z) >= R) continue;
+    if (isCargo(L.kind)) {
+      if (state.cargo.length >= p.cls.cargoCapacity) continue;
+      state.cargo.push(L.kind);
+    } else if (L.kind === "map") addMapPiece(state);
+    else if (L.kind === "pearl") state.pocket.pearls++;
+    else state.pocket.shards++;
+    state.loot.splice(i, 1);
+    state.events.push({ type: "pickup", kind: L.kind });
+  }
+}
+
+// ---------------- AI ----------------
+
+function stepAi(state: GameState, s: Ship, dt: number): void {
+  // tàu buôn lưu động và Kraken do src/core/happen.ts điều khiển
+  if (s.sinking > 0 || s.faction === "trader" || s.faction === "monster") return;
+  const p = state.player;
+  const playerUp = p.alive && p.sinking === 0;
+  const dP = Math.hypot(s.x - p.x, s.z - p.z);
+
+  if (s.faction === "merchant") {
+    if (playerUp && dP < 7 && s.ai.flee <= 0) s.ai.flee = 4;
+    if (s.ai.flee > 0) {
+      s.ai.flee -= dt;
+      steerToward(state, s, avoidHeading(state, s, s.x + (s.x - p.x), s.z + (s.z - p.z)), s.cls.maxSpeed, dt);
+    } else {
+      if (Math.hypot(s.ai.tx - s.x, s.ai.tz - s.z) < 4) randomTarget(state.rng, state, s);
+      steerToward(state, s, avoidHeading(state, s, s.ai.tx, s.ai.tz), s.cls.maxSpeed * 0.6, dt);
+    }
+    return;
+  }
+
+  // hải quân: giữ mình ngang mạn người chơi ở cự ly ~7 để xoay mạn bắn
+  if (!playerUp) {
+    if (Math.hypot(s.ai.tx - s.x, s.ai.tz - s.z) < 4) randomTarget(state.rng, state, s);
+    steerToward(state, s, avoidHeading(state, s, s.ai.tx, s.ai.tz), s.cls.maxSpeed * 0.5, dt);
+  } else {
+    const rx = -Math.cos(p.a), rz = Math.sin(p.a);
+    s.ai.side = (s.x - p.x) * rx + (s.z - p.z) * rz >= 0 ? 1 : -1;
+    const K = BALANCE.spawn.navyKeepDistance;
+    const tx = p.x + rx * s.ai.side * K, tz = p.z + rz * s.ai.side * K;
+    const far = dP > 16;
+    steerToward(state, s, avoidHeading(state, s, tx, tz), far ? s.cls.maxSpeed : s.cls.maxSpeed * 0.75, dt);
+  }
+  autoFire(state, s, dt);
+}
+
+function stepSpawns(state: GameState, dt: number): void {
+  const S = BALANCE.spawn, W = BALANCE.wanted;
+  const merchants = state.ships.filter((s) => s.faction === "merchant" && s.sinking === 0).length;
+  if (merchants < S.merchants && state.rng.next() < dt / S.merchantRespawn) spawnShip(state, SHIPS.merchant!);
+
+  if (state.endless) return;
+  // truy nã giảm dần khi yên ắng đủ lâu
+  if (state.wanted > 0 && state.t - state.lastCrime > W.calmAfter) {
+    const before = Math.floor(state.wanted);
+    state.wanted = Math.max(0, state.wanted - dt / W.decaySeconds);
+    if (Math.floor(state.wanted) !== before) state.events.push({ type: "wanted", stars: Math.floor(state.wanted) });
+  }
+  const stars = Math.floor(state.wanted);
+  // mỗi sao truy nã thêm 1 tàu tuần tra và tới dồn dập hơn
+  let want = stars;
+  for (const e of S.navySchedule) if (state.t >= e.at) want = e.count + stars;
+  want = Math.min(W.maxPatrols, want);
+  const navy = state.ships.filter((s) => s.cls.id === "navy_patrol" && s.sinking === 0).length;
+  const gap = S.navyMinGap * Math.max(0.4, 1 - W.gapPerStar * stars);
+  if (navy < want && state.t - state.lastNavySpawn > gap) {
+    state.lastNavySpawn = state.t;
+    spawnShip(state, SHIPS.navy_patrol!);
+    state.events.push({ type: "navy" });
+  }
+  if (!state.admiralSpawned && stars >= W.admiralStars && state.t >= W.admiralAfter) {
+    state.admiralSpawned = true;
+    spawnShip(state, SHIPS.navy_admiral!);
+    state.events.push({ type: "admiral" });
+  }
+}
+
+// ---------------- hợp đồng ----------------
+
+/** Hợp đồng chỉ chốt khi hết chuyến (giữ tàu không chìm). */
+const AT_END: ReadonlySet<Contract["kind"]> = new Set(["noSink", "wanted"]);
+
+function contractValue(state: GameState, c: Contract): number {
+  const S = state.stats;
+  switch (c.kind) {
+    case "sinkNavy":
+      return S.sunkNavy;
+    case "sinkMerchant":
+      return S.sunkMerchants;
+    case "bigHaul":
+      return Math.max(S.biggestHaul, state.haul);
+    case "bankGold":
+      return S.goldBanked;
+    case "noSink":
+      return S.timesSunk === 0 ? 1 : 0;
+    case "treasure":
+      return S.treasures;
+    case "kraken":
+      return S.krakenKilled;
+    case "wanted":
+      return Math.max(c.progress, Math.floor(state.wanted));
+    case "trade":
+      return S.traded;
+    case "admiral":
+      return S.sunkAdmiral;
+  }
+}
+
+function updateContracts(state: GameState): void {
+  for (const c of state.contracts) {
+    if (c.done) continue;
+    c.progress = contractValue(state, c);
+    if (!AT_END.has(c.kind) && c.progress >= c.n) {
+      c.done = true;
+      state.events.push({ type: "contract", title: c.title });
+    }
+  }
+}
+
+function finishContracts(state: GameState): void {
+  for (const c of state.contracts) {
+    if (c.done || !AT_END.has(c.kind)) continue;
+    c.progress = contractValue(state, c);
+    c.done = c.progress >= c.n;
+  }
+}

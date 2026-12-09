@@ -1,0 +1,286 @@
+import { skillMax } from "../core/game";
+import type { GameState, SkillId } from "../core/state";
+import { BALANCE } from "../data/balance";
+import { ICONS, type IconName } from "./icons";
+
+// HUD bằng DOM phủ trên canvas: chữ sắc nét, dễ làm khả năng tiếp cận.
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+interface Mark {
+  id: string;
+  x: number;
+  z: number;
+  text: string;
+  cls: string;
+  /** Chỉ hiện khi ngoài màn hình. */
+  offOnly?: boolean;
+}
+
+export class Hud {
+  private last = "";
+  private tags = new Map<string, HTMLDivElement>();
+  private toastT = 0;
+  private skillEls = new Map<SkillId, HTMLButtonElement>();
+  private cargoKey = "";
+  private wantedKey = "";
+  private pocketKey = "";
+  private bossKey = "";
+
+  constructor(onSkill: (s: SkillId) => void) {
+    // biểu tượng pixel dựng từ bitmap (src/ui/icons.ts)
+    document.querySelectorAll<HTMLElement>(".ic[data-icon]").forEach((e) => {
+      e.innerHTML = ICONS[e.dataset.icon as IconName] ?? "";
+    });
+    document.querySelectorAll<HTMLButtonElement>(".skill").forEach((b) => {
+      const s = b.dataset.skill as SkillId;
+      this.skillEls.set(s, b);
+      b.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        onSkill(s);
+      });
+    });
+    setTimeout(() => ($("help").hidden = true), 12000);
+  }
+
+  show(on: boolean): void {
+    $("hud").hidden = !on;
+  }
+
+  private queue: { text: string; seconds: number }[] = [];
+  private current = "";
+
+  /** Thông báo giữa màn hình. Đang có thông báo quan trọng thì xếp hàng (tối đa 3, bỏ trùng). */
+  toast(text: string, seconds = 2, urgent = false): void {
+    if (text === this.current && this.toastT > 0) {
+      this.toastT = Math.max(this.toastT, seconds);
+      return;
+    }
+    if (!urgent && this.toastT > 0.7) {
+      if (!this.queue.some((q) => q.text === text) && this.queue.length < 3) this.queue.push({ text, seconds });
+      return;
+    }
+    this.showToast(text, seconds);
+  }
+
+  private showToast(text: string, seconds: number): void {
+    const e = $("toast");
+    e.textContent = text;
+    e.classList.add("on");
+    this.current = text;
+    this.toastT = seconds;
+  }
+
+  clearToasts(): void {
+    this.queue = [];
+    this.toastT = 0;
+    this.current = "";
+    $("toast").classList.remove("on");
+  }
+
+  floatText(px: number, py: number, text: string, cls = ""): void {
+    const e = document.createElement("div");
+    e.className = `ft ${cls}`;
+    e.textContent = text;
+    e.style.left = `${px}px`;
+    e.style.top = `${py}px`;
+    $("hud").appendChild(e);
+    setTimeout(() => e.remove(), 1000);
+  }
+
+  update(state: GameState, dt: number, project: (x: number, y: number, z: number) => { x: number; y: number }): void {
+    if (this.toastT > 0) {
+      this.toastT -= dt;
+      if (this.toastT <= 0) {
+        const next = this.queue.shift();
+        if (next) this.showToast(next.text, next.seconds);
+        else {
+          this.current = "";
+          $("toast").classList.remove("on");
+        }
+      }
+    }
+    const rem = Math.max(0, BALANCE.runSeconds - state.t);
+    const clock = state.endless ? "Biển êm" : `${Math.floor(rem / 60)}:${String(Math.floor(rem % 60)).padStart(2, "0")} tới nửa đêm`;
+    const p = state.player;
+    const n = state.cargo.length, cap = p.cls.cargoCapacity;
+    const load = n === 0 ? "Khoang trống" : `${n}/${cap} món · ${n < 3 ? "nhẹ tênh" : n < cap - 1 ? "hơi nặng" : n < cap ? "nặng, chạy chậm" : "đầy boong"}`;
+    const key = `${clock}|${state.stats.gold}|${load}`;
+    if (key !== this.last) {
+      this.last = key;
+      $("clockT").textContent = clock;
+      $("goldN").textContent = String(state.stats.gold);
+      $("cargoT").textContent = load;
+    }
+    // hàng ô khoang: mỗi món trên boong một biểu tượng, ô trống mờ (giống thanh hàng của mẫu)
+    const ck = `${state.cargo.join(",")}|${cap}`;
+    if (ck !== this.cargoKey) {
+      const grew = state.cargo.length > (this.cargoKey ? this.cargoKey.split("|")[0]!.split(",").filter(Boolean).length : 0);
+      this.cargoKey = ck;
+      let html = "";
+      for (let i = 0; i < cap; i++) {
+        const k = state.cargo[i];
+        const cls = k && grew && i === state.cargo.length - 1 ? "ic new" : "ic";
+        html += `<b class="${cls}">${k ? ICONS[k] : ICONS.slot}</b>`;
+      }
+      $("cargoI").innerHTML = html;
+    }
+    $("mark").style.left = `${(state.endless ? 0.3 : Math.min(1, state.t / BALANCE.runSeconds)) * 120}px`;
+    $("hullB").style.width = `${Math.max(0, (p.hp / p.cls.maxHp) * 100)}%`;
+    $("xpB").style.width = `${(state.xp / state.nextLevelXp) * 100}%`;
+    $("lvN").textContent = `Cấp ${state.level}`;
+    // sao truy nã (chế độ biển êm không có)
+    const stars = Math.floor(state.wanted);
+    const wk = state.endless ? "-" : String(stars);
+    if (wk !== this.wantedKey) {
+      const w = $("wanted");
+      const up = this.wantedKey !== "" && Number(wk) > Number(this.wantedKey);
+      this.wantedKey = wk;
+      w.hidden = state.endless || stars === 0;
+      w.innerHTML = [0, 1, 2].map((i) => `<i class="ic">${i < stars ? ICONS.star : ICONS.starOff}</i>`).join("");
+      w.classList.remove("hot");
+      if (up) {
+        void w.offsetWidth;
+        w.classList.add("hot");
+      }
+    }
+    // đồ bỏ túi: Ngọc Hải Linh, mảnh bản vẽ, mảnh bản đồ
+    const pk = state.pocket, needMaps = state.loadout.mapPieces;
+    const pkKey = `${pk.pearls}|${pk.shards}|${pk.maps}|${!!state.happen.treasure}`;
+    if (pkKey !== this.pocketKey) {
+      this.pocketKey = pkKey;
+      const parts: string[] = [];
+      if (pk.pearls) parts.push(`<span title="Ngọc Hải Linh"><i class="ic">${ICONS.pearl}</i>${pk.pearls}</span>`);
+      if (pk.shards) parts.push(`<span title="Mảnh bản vẽ"><i class="ic">${ICONS.shard}</i>${pk.shards}</span>`);
+      if (pk.maps || state.happen.treasure) parts.push(`<span title="Mảnh bản đồ"><i class="ic">${ICONS.map}</i>${state.happen.treasure ? "X" : `${pk.maps}/${needMaps}`}</span>`);
+      $("pocket").innerHTML = parts.join("");
+      $("pocket").hidden = !parts.length;
+    }
+    // thanh máu boss: Kraken đã trồi đầu, hoặc Đô đốc Sắt
+    const boss = state.ships.find((s) => s.sinking === 0 && ((s.cls.id === "kraken" && !s.hidden) || s.cls.id === "navy_admiral"));
+    const bk = boss ? `${boss.id}|${Math.ceil((boss.hp / boss.cls.maxHp) * 100)}` : "";
+    if (bk !== this.bossKey) {
+      this.bossKey = bk;
+      $("boss").hidden = !boss;
+      if (boss) {
+        $("bossN").textContent = boss.cls.name;
+        $("bossB").style.width = `${Math.max(0, (boss.hp / boss.cls.maxHp) * 100)}%`;
+      }
+    }
+    for (const [s, b] of this.skillEls) {
+      const cd = state.skillCooldown[s], max = skillMax(state, s);
+      b.style.setProperty("--cd", `${(cd / max) * 100}%`);
+      b.classList.toggle("off", cd > 0 || (s === "patch" && state.cargo.length === 0));
+    }
+    this.updateTags(state, project);
+  }
+
+  private updateTags(state: GameState, project: (x: number, y: number, z: number) => { x: number; y: number }): void {
+    const marks: Mark[] = [];
+    for (const I of state.islands) {
+      if (I.kind !== "treasure") continue;
+      if (I.chests === 0 && Math.hypot(I.x - state.player.x, I.z - state.player.z) > 30) continue;
+      marks.push({ id: `i${I.id}`, x: I.dockX, z: I.dockZ, text: `${I.name} ${I.chests}/${I.maxChests}`, cls: "" });
+    }
+    const n = state.cargo.length;
+    marks.push({ id: "home", x: state.home.dockX, z: state.home.dockZ, text: n ? "Hang ổ · cất vàng" : "Hang ổ", cls: n ? "gold" : "" });
+    for (const s of state.ships) {
+      if (s.sinking > 0 || s.hidden) continue;
+      if (s.cls.id === "navy_admiral") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Đô đốc Sắt", cls: "nav" });
+      else if (s.faction === "navy") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Hải quân", cls: "nav", offOnly: state.focusId !== s.id });
+      if (s.faction === "trader") {
+        const robbed = !!state.happen.trader?.robbed;
+        marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: robbed ? "Tàu buôn bị cướp" : "Tàu buôn lưu động · cập mạn", cls: robbed ? "nav" : "trade" });
+      }
+      if (state.focusId === s.id && s.faction !== "trader") marks.push({ id: `f${s.id}`, x: s.x, z: s.z, text: "Mục tiêu", cls: "focus" });
+    }
+    const TR = state.happen.treasure;
+    if (TR) marks.push({ id: "treasure", x: TR.x, z: TR.z, text: TR.dig > 0 ? "Đang đào..." : "Kho báu bí mật", cls: "gold" });
+    const K = state.happen.kraken;
+    if (K && K.phase >= 1 && K.phase < 4) marks.push({ id: "lair", x: K.x, z: K.z, text: K.phase === 1 ? "Vực Thẳm" : "Kraken!", cls: "nav", offOnly: K.phase > 1 });
+    // vùng đặt nhãn: chừa góc trên (đồng hồ, vàng) và dải dưới (khoang hàng, nút kỹ năng)
+    const W = window.innerWidth, H = window.innerHeight, pad = 64;
+    const L = 72, Rr = W - 72, T = 78, B = H - (W < 700 || H < 420 ? 112 : 128);
+    const seen = new Set<string>();
+    type Lab = { e: HTMLDivElement; x: number; y: number; w: number; h: number; tx: number; ty: number; edge: "" | "t" | "b" | "l" | "r" };
+    const labs: Lab[] = [];
+    for (const m of marks) {
+      let e = this.tags.get(m.id);
+      if (!e) {
+        e = document.createElement("div");
+        e.className = "tag";
+        e.innerHTML = "<span></span><i></i>";
+        $("tags").appendChild(e);
+        this.tags.set(m.id, e);
+      }
+      seen.add(m.id);
+      const { x: tx, y: ty } = project(m.x, 2.4, m.z);
+      const on = tx > pad && tx < W - pad && ty > pad && ty < B;
+      if (m.offOnly && on) {
+        e.style.display = "none";
+        continue;
+      }
+      e.style.display = "";
+      e.className = `tag ${m.cls}`;
+      (e.firstChild as HTMLElement).textContent = m.text;
+      const lab: Lab = { e, x: tx, y: ty, w: e.offsetWidth || 120, h: e.offsetHeight || 26, tx, ty, edge: "" };
+      if (on) lab.y -= 26;
+      else {
+        // kéo nhãn về mép vùng đặt nhãn theo hướng từ tâm tới mục tiêu
+        const cx = W / 2, cy = (T + B) / 2, dx = tx - cx, dy = ty - cy;
+        const kx = (dx > 0 ? Rr - cx : cx - L) / Math.abs(dx || 1e-6), ky = (dy > 0 ? B - cy : cy - T) / Math.abs(dy || 1e-6);
+        const k = Math.min(kx, ky);
+        lab.x = cx + dx * k;
+        lab.y = cy + dy * k;
+        lab.edge = ky <= kx ? (dy > 0 ? "b" : "t") : dx > 0 ? "r" : "l";
+      }
+      labs.push(lab);
+    }
+    // nhãn trên cùng một mép: xếp theo thứ tự dọc mép rồi giãn cho khỏi chồng, cả dãy dồn vào trong màn hình
+    const gap = 6;
+    for (const edge of ["t", "b"] as const) {
+      const row = labs.filter((l) => l.edge === edge).sort((a, b) => a.x - b.x);
+      for (let i = 1; i < row.length; i++) row[i]!.x = Math.max(row[i]!.x, row[i - 1]!.x + (row[i - 1]!.w + row[i]!.w) / 2 + gap);
+      const last = row[row.length - 1];
+      if (last) {
+        const over = last.x + last.w / 2 - (W - 6);
+        if (over > 0) for (const l of row) l.x -= over;
+        for (let i = 0; i < row.length; i++) row[i]!.x = Math.max(row[i]!.x, i ? row[i - 1]!.x + (row[i - 1]!.w + row[i]!.w) / 2 + gap : row[i]!.w / 2 + 6);
+      }
+    }
+    for (const edge of ["l", "r"] as const) {
+      const col = labs.filter((l) => l.edge === edge).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < col.length; i++) col[i]!.y = Math.max(col[i]!.y, col[i - 1]!.y + (col[i - 1]!.h + col[i]!.h) / 2 + 4);
+      const last = col[col.length - 1];
+      if (last && last.y > B) for (const l of col) l.y -= last.y - B;
+    }
+    // nhãn trong màn hình: tránh các nhãn đã đặt bằng cách dịch lên/xuống từng nấc
+    const placed: Lab[] = labs.filter((l) => l.edge !== "");
+    for (const l of labs) {
+      if (l.edge !== "") continue;
+      for (let k = 0; k < 6 && placed.some((q) => Math.abs(q.y - l.y) < (q.h + l.h) / 2 + 2 && Math.abs(q.x - l.x) < (q.w + l.w) / 2 + 4); k++) l.y += l.y < H / 2 ? 28 : -28;
+      placed.push(l);
+    }
+    for (const l of labs) {
+      l.x = Math.min(W - l.w / 2 - 4, Math.max(l.w / 2 + 4, l.x));
+      l.e.style.left = `${l.x}px`;
+      l.e.style.top = `${l.y}px`;
+      const arrow = l.e.lastChild as HTMLElement;
+      if (l.edge === "") {
+        arrow.style.display = "none";
+        continue;
+      }
+      // mũi tên chỉ từ vị trí cuối của nhãn tới mục tiêu, đặt ngay ngoài mép nhãn
+      arrow.style.display = "";
+      const ang = Math.atan2(l.ty - l.y, l.tx - l.x);
+      const ca = Math.abs(Math.cos(ang)) || 1e-6, sa = Math.abs(Math.sin(ang)) || 1e-6;
+      const dist = Math.min(l.w / 2 / ca, l.h / 2 / sa) + 3;
+      arrow.style.transform = `rotate(${ang}rad) translate(${dist}px,-50%)`;
+    }
+    for (const [id, e] of this.tags)
+      if (!seen.has(id)) {
+        e.remove();
+        this.tags.delete(id);
+      }
+  }
+}

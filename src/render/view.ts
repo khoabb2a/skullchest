@@ -1,0 +1,733 @@
+import * as THREE from "three";
+import { fwdX, fwdZ, rightX, rightZ } from "../core/math";
+import type { GameState, Ship } from "../core/state";
+import { BALANCE } from "../data/balance";
+import { WEAPONS } from "../data/weapons";
+import type { LootKind } from "../data/types";
+import { Builder } from "./builder";
+import { FxLayer } from "./fxlayer";
+import { makeIsland, type HomeLevels, type IslandModel } from "./islands";
+import { Birds } from "./life";
+import { flashMaterial, glowUniforms, litMaterial } from "./materials";
+import { makeKrakenHead, makeTentacle, makeTreasureMark, makeWhale, mineGeometry, projectileGeometry } from "./monsters";
+import { PAL } from "./palette";
+import { PixelRenderer } from "./pixel";
+import { hullLength, makeLoot, makeShip, makeStack, type ShipModel } from "./ships";
+import { Wake } from "./wake";
+import { makeWater, type WaterMesh } from "./water";
+
+// Phần vẽ chỉ đọc trạng thái lõi, không quyết định luật chơi.
+
+/** Chiều rộng tối thiểu nhìn thấy (đơn vị thế giới). */
+const VIEW_W = 23;
+const MIN_W = 17;
+/** Camera nhìn từ phía nam, cúi ~56°. */
+const CAM_OFF = new THREE.Vector3(0, 60, 40);
+/** Số dòng pixel cảnh mong muốn (cỡ pixel luôn là số nguyên nên thực tế dao động quanh số này). */
+const LINES = 300;
+const NEAR = 20;
+const FAR = 160;
+const SUN_OFF = new THREE.Vector3(-16, 30, 14);
+
+export interface Snapshot {
+  x: number;
+  z: number;
+  a: number;
+}
+
+interface ShipView {
+  model: ShipModel;
+  cargoKey: string;
+  stack: THREE.Mesh | null;
+  wakeAcc: number;
+  phase: number;
+  len: number;
+  /** Đầu Kraken / xúc tu: nhô lên hụp xuống theo rise, không vệt sóng. */
+  monster: "" | "kraken" | "tentacle";
+  /** Hướng đang quay (quái quay dần về phía tàu người chơi). */
+  face: number;
+}
+
+type FlatMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+
+/** Vòng loang trên mặt biển (nổ lan, xúc tu đập, đào xong kho báu). */
+interface Pulse {
+  mesh: FlatMesh;
+  x: number;
+  z: number;
+  r: number;
+  t: number;
+  life: number;
+}
+
+const PROJ_LOOKS = ["ball", "grape", "chain", "flame", "mortar"] as const;
+
+function flat(geo: THREE.BufferGeometry, color: number): FlatMesh {
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 2;
+  m.visible = false;
+  return m;
+}
+
+function monsterModel(g: THREE.Group): ShipModel {
+  return { group: g, body: g.children[0] as THREE.Mesh, cargo: new THREE.Group(), cargoY: 0 };
+}
+
+/** Mốc bầu trời theo tiến độ chuyến (0 sáng → 1 nửa đêm): màu nắng, cường độ nắng, ánh sáng trời, sắc nước. */
+const SKY: [number, number, number, number, number][] = [
+  [0, 0xfff3dc, 2.05, 1.05, 0xffffff],
+  [0.5, 0xffe6bc, 1.95, 1.0, 0xfffaf2],
+  [0.72, 0xffa070, 1.55, 0.82, 0xffe2cc],
+  [0.86, 0xa07ad0, 0.95, 0.6, 0xe6d8ff],
+  [1, 0x6a80d0, 0.6, 0.45, 0xffffff],
+];
+
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+export class GameView {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, NEAR, FAR);
+  readonly scene = new THREE.Scene();
+  readonly fx = new FxLayer();
+  readonly overlay: THREE.Scene;
+  private px: PixelRenderer;
+  private sun = new THREE.DirectionalLight(0xfff3dc, 2.05);
+  private hemi = new THREE.HemisphereLight(0xd6ecff, 0x2a4a5a, 1.05);
+  private camR = new THREE.Vector3();
+  private camU = new THREE.Vector3();
+  private camF = new THREE.Vector3();
+  private camTarget = new THREE.Vector3();
+  private shake = 0;
+  wpp = 0.1;
+  private water: WaterMesh | null = null;
+  private world = new THREE.Group();
+  private islandModels = new Map<number, IslandModel>();
+  private homeModel: IslandModel | null = null;
+  private ships = new Map<number, ShipView>();
+  private projectiles = new Map<string, THREE.InstancedMesh>();
+  private mineMesh: THREE.InstancedMesh;
+  private lootMeshes = new Map<number, THREE.Mesh>();
+  private teles: { ring: FlatMesh; fill: FlatMesh; prog: FlatMesh }[] = [];
+  private pulses: Pulse[] = [];
+  private whale = makeWhale();
+  private whaleT = 0;
+  private whaleSpout = false;
+  private whaleFace = 0;
+  private treasure = makeTreasureMark();
+  private digRing = flat(new THREE.RingGeometry(0.9, 1, 32), 0xffd166);
+  private digFill = flat(new THREE.CircleGeometry(1, 32), 0xffd166);
+  private lairK = 0;
+  private arcKey = "";
+  private wake = new Wake();
+  private birds = new Birds();
+  private tmpM = new THREE.Matrix4();
+  private tmpP = new THREE.Vector3();
+  private tmpQ = new THREE.Quaternion();
+  private upAxis = new THREE.Vector3(0, 1, 0);
+  private one = new THREE.Vector3(1, 1, 1);
+  private arcs = new THREE.Group();
+  private arcMeshes = new Map<string, { fill: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; edge: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; range: number }>();
+  private t = 0;
+  private raycaster = new THREE.Raycaster();
+  private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private cssW = 1;
+  private cssH = 1;
+  private skyCol = new THREE.Color();
+  private tintCol = new THREE.Color();
+  private worldW = 40;
+  /** Màn hình tiêu đề: camera đặt đảo Hang ổ lệch phải để chừa chỗ cho bảng tiêu đề. */
+  titleFocus: { x: number; z: number } | null = null;
+  /** Đang chọn thẻ: camera dời lên để tàu hiện ở nửa dưới màn hình, không bị bảng thẻ che. */
+  lowerPlayer = false;
+  private shiftK = 0;
+
+  constructor(container: HTMLElement) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.BasicShadowMap;
+    // bóng chỉ tính một lần mỗi khung (đường vẽ pixel gọi render nhiều lượt)
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.info.autoReset = false;
+    container.appendChild(this.renderer.domElement);
+    this.px = new PixelRenderer(this.renderer);
+    this.px.setOutline(PAL.outline, 1.06);
+
+    this.camera.position.copy(CAM_OFF);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld();
+    this.camR.setFromMatrixColumn(this.camera.matrixWorld, 0);
+    this.camU.setFromMatrixColumn(this.camera.matrixWorld, 1);
+    this.camF.setFromMatrixColumn(this.camera.matrixWorld, 2).negate();
+
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(this.sun.shadow.camera, { left: -26, right: 26, top: 22, bottom: -22, near: 1, far: 120 });
+    this.sun.shadow.bias = -0.0015;
+    this.sun.shadow.normalBias = 0.02;
+    this.scene.add(this.sun, this.sun.target, this.hemi, this.world);
+    this.scene.background = new THREE.Color(PAL.deep);
+
+    this.overlay = this.fx.scene;
+    this.overlay.add(this.arcs);
+
+    for (const look of PROJ_LOOKS) {
+      const m = new THREE.InstancedMesh(projectileGeometry(look), litMaterial(), look === "ball" ? 300 : 120);
+      m.frustumCulled = false;
+      m.castShadow = true;
+      m.count = 0;
+      this.projectiles.set(look, m);
+      this.scene.add(m);
+    }
+    this.mineMesh = new THREE.InstancedMesh(mineGeometry(), litMaterial(), 60);
+    this.mineMesh.frustumCulled = false;
+    this.mineMesh.castShadow = true;
+    this.mineMesh.count = 0;
+    this.whale.group.visible = false;
+    this.whale.group.rotation.order = "YXZ";
+    this.treasure.visible = false;
+    this.scene.add(this.mineMesh, this.whale.group, this.treasure, this.wake.mesh, this.birds.mesh);
+    this.overlay.add(this.digRing, this.digFill);
+    void Builder;
+    this.resize();
+  }
+
+  resize(): void {
+    this.cssW = window.innerWidth;
+    this.cssH = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.px.setSize(this.cssW, this.cssH, dpr, LINES);
+    const { bufW, bufH, lowW, lowH, ps } = this.px;
+    const asp = this.cssW / this.cssH;
+    const worldW = Math.max(VIEW_W * Math.min(asp, 1.9), MIN_W);
+    this.worldW = worldW;
+    // k: đơn vị thế giới trên một pixel thiết bị; khung pixel thấp phủ lowW×ps (≥ bufW) bắt đầu từ góc dưới trái
+    const k = worldW / bufW;
+    this.wpp = k * ps;
+    const left = (-bufW * k) / 2, bottom = (-bufH * k) / 2;
+    Object.assign(this.camera, { left, right: left + lowW * ps * k, bottom, top: bottom + lowH * ps * k });
+    this.camera.updateProjectionMatrix();
+    this.fx.setLines(lowH);
+  }
+
+  /** Dựng cảnh cho một chuyến mới. */
+  setWorld(state: GameState, home: HomeLevels = {}): void {
+    for (const m of this.islandModels.values()) this.world.remove(m.group);
+    this.islandModels.clear();
+    this.homeModel = null;
+    for (const v of this.ships.values()) this.world.remove(v.model.group);
+    this.ships.clear();
+    for (const g of this.lootMeshes.values()) this.world.remove(g);
+    this.lootMeshes.clear();
+    if (this.water) this.scene.remove(this.water);
+    this.water = makeWater(state.islands);
+    this.scene.add(this.water);
+    for (const I of state.islands) {
+      const m = makeIsland(I, I.kind === "home" ? home : {});
+      this.world.add(m.group);
+      this.islandModels.set(I.id, m);
+      if (I.kind === "home") this.homeModel = m;
+    }
+    this.wake.clear();
+    this.birds.setWorld(state.islands, state.islands.length * 31 + Math.round(state.islands[1]?.x ?? 0));
+    this.arcKey = "";
+    this.buildArcs(state);
+    for (const P of this.pulses) this.overlay.remove(P.mesh);
+    this.pulses = [];
+    this.whale.group.visible = false;
+    this.whaleT = 0;
+    this.lairK = 0;
+    this.camTarget.copy(this.lookAt(state.player.x, state.player.z, 0, 0));
+  }
+
+  private lookAt(px: number, pz: number, a: number, v: number): THREE.Vector3 {
+    if (this.titleFocus) {
+      const land = this.cssW / this.cssH > 1.2;
+      return new THREE.Vector3(this.titleFocus.x - (land ? this.worldW * 0.17 : 0), 0, this.titleFocus.z + (land ? 1.0 : 5));
+    }
+    const groundH = (this.camera.top - this.camera.bottom) / Math.max(0.3, -this.camF.y);
+    return new THREE.Vector3(px + fwdX(a) * v * 0.35, 0, pz + fwdZ(a) * v * 0.35 - this.shiftK * groundH * 0.2);
+  }
+
+  /** Góc bắn quanh tàu người chơi; dựng lại khi lắp vũ khí mới hoặc tầm bắn đổi (thẻ Ống nhòm). */
+  private buildArcs(state: GameState): void {
+    const p = state.player;
+    const rk = 1 + state.mods.range + (p.cls.passive === "longRange" ? 0.15 : 0);
+    const key = p.weapons.map((w) => `${w.hardpointId}:${w.weaponId}`).join(",") + `|${rk.toFixed(3)}`;
+    if (key === this.arcKey) return;
+    this.arcKey = key;
+    for (const a of this.arcMeshes.values()) {
+      this.arcs.remove(a.fill, a.edge);
+      a.fill.geometry.dispose();
+      a.edge.geometry.dispose();
+    }
+    this.arcMeshes.clear();
+    for (const wpn of p.weapons) {
+      const h = p.cls.hardpoints.find((hp) => hp.id === wpn.hardpointId);
+      const w0 = WEAPONS[wpn.weaponId];
+      if (!h || !w0 || h.arcDeg >= 360) continue;
+      const w = { range: w0.range * rk };
+      // trong khung tàu: mũi = +z cục bộ, mạn phải = -x cục bộ; góc của RingGeometry đo từ +x
+      const arc = (h.arcDeg * Math.PI) / 180;
+      const start = -((h.bearingDeg * Math.PI) / 180) - Math.PI / 2 - arc / 2;
+      const mk = (r0: number, r1: number): THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> => {
+        const m = new THREE.Mesh(
+          new THREE.RingGeometry(r0, r1, 32, 1, start, arc),
+          new THREE.MeshBasicMaterial({ color: 0xa8e6ff, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide }),
+        );
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(-h.offset[0], 0.05, h.offset[1]);
+        m.renderOrder = 1;
+        this.arcs.add(m);
+        return m;
+      };
+      this.arcMeshes.set(wpn.hardpointId, { fill: mk(1.4, w.range - 0.25), edge: mk(w.range - 0.25, w.range), range: w.range });
+    }
+  }
+
+  private get dprEff(): number {
+    return this.px.bufW / this.cssW;
+  }
+
+  /** Điểm trên mặt biển dưới toạ độ màn hình (px CSS). */
+  screenToWorld(cx: number, cy: number): { x: number; z: number } | null {
+    const { lowW, lowH, ps, bufH } = this.px;
+    const dx = cx * this.dprEff, dyb = bufH - cy * this.dprEff;
+    const ndc = new THREE.Vector2((dx / (lowW * ps)) * 2 - 1, (dyb / (lowH * ps)) * 2 - 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = new THREE.Vector3();
+    return this.raycaster.ray.intersectPlane(this.plane, hit) ? { x: hit.x, z: hit.z } : null;
+  }
+
+  /**
+   * Hướng trên màn hình (dx sang phải, dy xuống dưới) → hướng đơn vị trên mặt biển có hình chiếu đúng hướng đó
+   * (đã tính độ cúi của camera), để kéo cần lái lên trên là tàu chạy lên trên màn hình.
+   */
+  screenDirToWorld(dx: number, dy: number): { x: number; z: number } {
+    const R = this.camR, U = this.camU;
+    const det = R.x * U.z - R.z * U.x || -1;
+    const gx = (dx * U.z - R.z * -dy) / det, gz = (R.x * -dy - dx * U.x) / det;
+    const L = Math.hypot(gx, gz) || 1;
+    return { x: gx / L, z: gz / L };
+  }
+
+  /** Toạ độ màn hình (px CSS) của một điểm thế giới. */
+  project(x: number, y: number, z: number): { x: number; y: number } {
+    const { lowW, lowH, ps, bufH } = this.px;
+    const v = this.tmpP.set(x, y, z).project(this.camera);
+    const dx = ((v.x + 1) / 2) * lowW * ps, dyb = ((v.y + 1) / 2) * lowH * ps;
+    return { x: dx / this.dprEff, y: (bufH - dyb) / this.dprEff };
+  }
+
+  /** Tìm tàu địch gần điểm chạm (để đánh dấu mục tiêu). */
+  pickShip(state: GameState, cx: number, cy: number): number | null {
+    let best: number | null = null, bestD = 48;
+    for (const s of state.ships) {
+      if (s === state.player || s.sinking > 0) continue;
+      const p = this.project(s.x, 1, s.z);
+      const d = Math.hypot(p.x - cx, p.y - cy);
+      if (d < bestD) {
+        bestD = d;
+        best = s.id;
+      }
+    }
+    return best;
+  }
+
+  addShake(s: number): void {
+    this.shake = Math.max(this.shake, s);
+  }
+
+  spawnFx(name: Parameters<FxLayer["spawn"]>[0], x: number, y: number, z: number, flip = false): void {
+    this.fx.spawn(name, x, y, z, { flip });
+  }
+
+  /** Vẽ một khung. alpha: nội suy giữa bước mô phỏng trước và hiện tại. */
+  render(state: GameState, prev: Map<number, Snapshot>, alpha: number, dt: number, realDt = dt): void {
+    this.t += dt;
+    this.shiftK += ((this.lowerPlayer ? 1 : 0) - this.shiftK) * Math.min(1, realDt * 5);
+    const t = this.t;
+    glowUniforms.uT.value = t;
+    this.setSky(state.endless ? 0.3 : Math.min(1, state.t / BALANCE.runSeconds));
+
+    // tàu và quái
+    const seen = new Set<number>();
+    const pl = state.player;
+    for (const s of state.ships) {
+      seen.add(s.id);
+      let v = this.ships.get(s.id);
+      if (!v) {
+        const mk = s.cls.model;
+        const monster = mk === "kraken" || mk === "tentacle" ? mk : "";
+        const model = mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : makeShip(s.cls, s === pl ? state.loadout.tier : 1);
+        v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z) };
+        model.group.rotation.order = "YXZ";
+        this.world.add(model.group);
+        this.ships.set(s.id, v);
+      }
+      const p0 = prev.get(s.id);
+      const x = p0 ? p0.x + (s.x - p0.x) * alpha : s.x;
+      const z = p0 ? p0.z + (s.z - p0.z) * alpha : s.z;
+      const a = p0 ? p0.a + angLerp(p0.a, s.a) * alpha : s.a;
+      const g = v.model.group;
+      const sink = s.sinking;
+      v.model.body.material = s.hitFlash > 0 ? flashMaterial() : litMaterial();
+      if (v.monster) {
+        // quái quay dần về phía tàu người chơi, nhô lên theo rise, chìm hẳn khi chết
+        const want = Math.atan2(pl.x - s.x, pl.z - s.z);
+        v.face += angLerp(v.face, want) * Math.min(1, dt * (v.monster === "kraken" ? 0.8 : 2.5));
+        const H = v.monster === "kraken" ? 2.3 : 4.6;
+        g.position.set(x, -H * (1 - s.rise) - sink * 1.1 + Math.sin(t * 1.6 + v.phase) * 0.06, z);
+        g.rotation.y = v.face;
+        g.rotation.x = v.monster === "tentacle" ? Math.sin(t * 1.7 + v.phase) * 0.12 + sink * 0.3 : 0;
+        g.rotation.z = v.monster === "tentacle" ? Math.sin(t * 1.3 + v.phase) * 0.16 : Math.sin(t * 0.9 + v.phase) * 0.02;
+        g.visible = s.rise > 0.02 || (sink > 0 && sink < 2.8);
+        if (s.rise > 0.1 && s.rise < 0.95 && !s.hidden && Math.random() < dt * 30) {
+          const ra = Math.random() * Math.PI * 2, rr = s.cls.radius * (0.7 + Math.random() * 0.5);
+          this.wake.spawn(x + Math.cos(ra) * rr, z + Math.sin(ra) * rr, Math.cos(ra) * 0.8, Math.sin(ra) * 0.8, 1.0, 0.34, 0.5);
+        }
+        continue;
+      }
+      g.position.set(x, Math.sin(t * 2.2 + v.phase) * 0.05 - sink * 0.6, z);
+      g.rotation.y = a;
+      g.rotation.z = Math.sin(t * 1.7 + v.phase) * 0.045 + sink * 0.45;
+      g.rotation.x = Math.sin(t * 2.1 + v.phase) * 0.025 - sink * 0.2;
+      g.visible = !(s === pl && sink > 2.5);
+      if (s === pl) {
+        const key = state.cargo.join(",");
+        if (key !== v.cargoKey) {
+          v.cargoKey = key;
+          if (v.stack) {
+            v.model.cargo.remove(v.stack);
+            v.stack.geometry.dispose();
+          }
+          v.stack = makeStack(state.cargo as LootKind[], 3);
+          if (v.stack) v.model.cargo.add(v.stack);
+        }
+        if (v.stack) v.stack.material = s.hitFlash > 0 ? flashMaterial() : litMaterial();
+        v.model.cargo.rotation.z = Math.sin(t * 3) * 0.012 * state.cargo.length;
+      }
+      // bọt: một vệt sau đuôi, hai gợn chữ V ở mũi
+      v.wakeAcc += dt;
+      if (s.v > 0.8 && sink === 0 && v.wakeAcc >= 1 / 30) {
+        v.wakeAcc = 0;
+        const fx = fwdX(a), fz = fwdZ(a), rx = rightX(a), rz = rightZ(a);
+        const sp = Math.min(1, s.v / 6);
+        const sternX = x - fx * v.len * 0.48, sternZ = z - fz * v.len * 0.48;
+        const j = (Math.random() - 0.5) * 0.5;
+        this.wake.spawn(sternX + rx * j * 0.4, sternZ + rz * j * 0.4, -fx * 0.4 + rx * j, -fz * 0.4 + rz * j, 1.3 + sp * 0.5, 0.34, 0.4);
+        for (const side of [-1, 1]) {
+          const bx = x + fx * v.len * 0.3 + rx * side * 0.42, bz = z + fz * v.len * 0.3 + rz * side * 0.42;
+          this.wake.spawn(bx, bz, rx * side * (0.7 + sp * 0.8) - fx * 0.3, rz * side * (0.7 + sp * 0.8) - fz * 0.3, 0.8 + sp * 0.5, 0.26, 0.35);
+        }
+      }
+    }
+    // tàu đang chìm: bọt sủi quanh thân
+    for (const s of state.ships)
+      if (s.sinking > 0 && s.sinking < 2.6 && Math.random() < dt * 24) {
+        const a = Math.random() * Math.PI * 2, r = 0.4 + Math.random() * 1.1 * Math.max(1, s.cls.radius);
+        this.wake.spawn(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, Math.cos(a) * 0.5, Math.sin(a) * 0.5, 1.1, 0.3, 0.45);
+      }
+    for (const [id, v] of this.ships)
+      if (!seen.has(id)) {
+        this.world.remove(v.model.group);
+        v.model.body.geometry.dispose();
+        v.stack?.geometry.dispose();
+        this.ships.delete(id);
+      }
+
+    // đảo: rương còn lại, vàng đã cất ở Hang ổ, cờ và chuông
+    for (const I of state.islands) {
+      const m = this.islandModels.get(I.id);
+      if (!m) continue;
+      m.setChests(I.chests);
+      m.update(t);
+    }
+    this.homeModel?.setGold(state.stats.gold);
+
+    // đạn theo kiểu (đại bác, chùm, xích xoay, lửa, súng cối bay vòng cao)
+    const counts = new Map<string, number>();
+    for (const pr of state.projectiles) {
+      const look = WEAPONS[pr.weaponId]?.look ?? "ball";
+      const m = this.projectiles.get(look) ?? this.projectiles.get("ball")!;
+      const i = counts.get(look) ?? 0;
+      if (i >= m.instanceMatrix.count) continue;
+      counts.set(look, i + 1);
+      const arcH = pr.lob ? 4.2 : look === "flame" ? 0.7 : BALANCE.combat.arcHeight;
+      this.tmpP.set(pr.x, 0.6 + Math.sin(Math.PI * Math.min(1, pr.age / pr.life)) * arcH, pr.z);
+      this.tmpQ.setFromAxisAngle(this.upAxis, look === "chain" ? t * 14 + pr.id : Math.atan2(pr.vx, pr.vz));
+      this.tmpM.compose(this.tmpP, this.tmpQ, this.one);
+      m.setMatrixAt(i, this.tmpM);
+    }
+    for (const [look, m] of this.projectiles) {
+      m.count = counts.get(look) ?? 0;
+      m.instanceMatrix.needsUpdate = true;
+    }
+    // mìn nổi
+    const nm = Math.min(this.mineMesh.instanceMatrix.count, state.mines.length);
+    for (let i = 0; i < nm; i++) {
+      const mn = state.mines[i]!;
+      this.tmpP.set(mn.x, -0.06 + Math.sin(t * 2.6 + mn.id) * 0.05, mn.z);
+      this.tmpQ.setFromAxisAngle(this.upAxis, mn.id + t * 0.4);
+      this.tmpM.compose(this.tmpP, this.tmpQ, this.one);
+      this.mineMesh.setMatrixAt(i, this.tmpM);
+    }
+    this.mineMesh.count = nm;
+    this.mineMesh.instanceMatrix.needsUpdate = true;
+
+    // hàng trôi
+    const lootSeen = new Set<number>();
+    for (const L of state.loot) {
+      lootSeen.add(L.id);
+      let g = this.lootMeshes.get(L.id);
+      if (!g) {
+        g = makeLoot(L.kind);
+        this.world.add(g);
+        this.lootMeshes.set(L.id, g);
+      }
+      g.position.set(L.x, -0.14 + Math.sin(t * 2.4 + L.id) * 0.06, L.z);
+      g.rotation.y = t * 0.3 + L.id;
+      g.rotation.z = Math.sin(t * 1.8 + L.id) * 0.15;
+      g.visible = L.age < BALANCE.cargo.floatSeconds - 3 || Math.floor(t * 6) % 2 === 0;
+      if (Math.floor((t + L.id) * 2) !== Math.floor((t + L.id - dt) * 2)) this.wake.spawn(L.x, L.z, 0, 0, 1.0, 0.5, 0.5);
+    }
+    for (const [id, g] of this.lootMeshes)
+      if (!lootSeen.has(id)) {
+        this.world.remove(g);
+        g.geometry.dispose();
+        this.lootMeshes.delete(id);
+      }
+
+    this.wake.update(dt);
+    const p = state.player;
+    const pv = this.ships.get(p.id);
+    this.birds.update(t, dt, pv?.model.group.position.x ?? p.x, pv?.model.group.position.z ?? p.z);
+    this.updateHappenings(state, dt);
+
+    // góc bắn quanh tàu người chơi
+    this.buildArcs(state);
+    if (pv) {
+      this.arcs.position.set(pv.model.group.position.x, 0, pv.model.group.position.z);
+      this.arcs.rotation.y = pv.model.group.rotation.y;
+    }
+    this.arcs.visible = p.sinking === 0 && !state.over;
+    // GDD: góc bắn chỉ hiện mờ khi có địch ở gần, góc nào sắp bắn thì sáng lên
+    const near = state.ships.some((s) => s !== p && s.sinking === 0 && s.faction !== "player" && Math.hypot(s.x - p.x, s.z - p.z) < 16);
+    for (const wpn of p.weapons) {
+      const a = this.arcMeshes.get(wpn.hardpointId);
+      if (!a) continue;
+      const on = wpn.hasTarget;
+      const k = Math.min(1, dt * 8);
+      // nền góc bắn luôn xanh nhạt (vàng pha trong không gian tuyến tính thành mảng xám); chỉ viền đổi vàng
+      a.fill.material.color.setHex(0xa8e6ff);
+      a.edge.material.color.setHex(on ? 0xffd166 : 0xa8e6ff);
+      a.fill.material.opacity += ((on ? 0.035 : near ? 0.012 : 0) - a.fill.material.opacity) * k;
+      a.edge.material.opacity += ((on ? 0.75 : near ? 0.3 : 0) - a.edge.material.opacity) * k;
+      a.fill.visible = a.fill.material.opacity > 0.01;
+      a.edge.visible = a.edge.material.opacity > 0.01;
+    }
+
+    // camera theo tàu, nhìn trước theo hướng chạy, khoá theo lưới pixel để không rung hình
+    const look = this.lookAt(pv?.model.group.position.x ?? p.x, pv?.model.group.position.z ?? p.z, p.a, p.v);
+    this.camTarget.lerp(look, 1 - Math.exp(-3 * Math.max(dt, realDt * (this.lowerPlayer || this.shiftK > 0.01 ? 1 : 0))));
+    const tgt = this.camTarget.clone();
+    const ca = tgt.dot(this.camR), cb = tgt.dot(this.camU), q = this.wpp;
+    tgt.addScaledVector(this.camR, Math.round(ca / q) * q - ca).addScaledVector(this.camU, Math.round(cb / q) * q - cb);
+    this.shake = Math.max(0, this.shake - realDt);
+    if (this.shake > 0) tgt.addScaledVector(this.camR, Math.round((Math.random() * 4 - 2) * this.shake * 3) * q).addScaledVector(this.camU, Math.round((Math.random() * 4 - 2) * this.shake * 3) * q);
+    this.camera.position.copy(tgt).add(CAM_OFF);
+    this.camera.updateMatrixWorld();
+    this.sun.position.copy(this.camTarget).add(SUN_OFF);
+    this.sun.target.position.copy(this.camTarget);
+    this.sun.target.updateMatrixWorld();
+
+    // đồng phục cho nước và bọt (hoà sắc khoá theo lưới pixel thế giới)
+    const sinP = -this.camF.y;
+    if (this.water) {
+      const u = this.water.material.uniforms;
+      this.water.position.set(Math.round(this.camTarget.x), 0, Math.round(this.camTarget.z));
+      u.uT!.value = t;
+      (u.uCamR!.value as THREE.Vector3).copy(this.camR);
+      (u.uCamU!.value as THREE.Vector3).copy(this.camU);
+      u.uWpp!.value = this.wpp;
+      u.uSinP!.value = sinP;
+    }
+    const wu = this.wake.material.uniforms;
+    (wu.uCamR!.value as THREE.Vector3).copy(this.camR);
+    (wu.uCamU!.value as THREE.Vector3).copy(this.camU);
+    wu.uWpp!.value = this.wpp;
+
+    this.fx.update(dt, this.camera, this.wpp, this.camR, this.camU);
+
+    // độ sâu mặt nước theo dòng pixel (để dò viền vật thể chạm nước)
+    const C = this.camera.position, f = this.camF, range = FAR - NEAR;
+    const dist = (yc: number): number => -(C.y + this.camU.y * yc) / f.y;
+    const d0 = dist(this.camera.bottom), d1 = dist(this.camera.top);
+    this.renderer.info.reset();
+    this.px.render(this.scene, this.overlay, this.camera, this.water ? [this.water, this.wake.mesh] : [this.wake.mesh], {
+      a: (d0 - NEAR) / range,
+      b: (d1 - d0) / range,
+      range,
+      sinPitch: sinP,
+    });
+  }
+
+  /** Vòng loang trên mặt biển: nổ lan, xúc tu đập, đào xong kho báu. */
+  pulse(x: number, z: number, r: number, color: number, life = 0.6): void {
+    const mesh = flat(new THREE.RingGeometry(0.82, 1, 40), color);
+    this.overlay.add(mesh);
+    this.pulses.push({ mesh, x, z, r, t: 0, life });
+    while (this.pulses.length > 12) {
+      const P = this.pulses.shift()!;
+      this.overlay.remove(P.mesh);
+      P.mesh.geometry.dispose();
+      P.mesh.material.dispose();
+    }
+  }
+
+  /** Vùng đỏ báo trước, cá voi và sóng lớn, Vực Thẳm, dấu X kho báu. */
+  private updateHappenings(state: GameState, dt: number): void {
+    const t = this.t;
+    // vùng đỏ: viền, nền nhấp nháy, đĩa đỏ đậm lớn dần tới viền là lúc đập
+    while (this.teles.length < state.telegraphs.length) {
+      const T = {
+        ring: flat(new THREE.RingGeometry(0.86, 1, 36), 0xff3b3b),
+        fill: flat(new THREE.CircleGeometry(1, 36), 0xff3b3b),
+        prog: flat(new THREE.CircleGeometry(1, 36), 0xff6a3b),
+      };
+      this.overlay.add(T.fill, T.prog, T.ring);
+      this.teles.push(T);
+    }
+    this.teles.forEach((T, i) => {
+      const g = state.telegraphs[i];
+      const on = !!g && g.t > 0;
+      T.ring.visible = T.fill.visible = T.prog.visible = on;
+      if (!g || !on) return;
+      const k = 1 - g.t / g.total;
+      for (const m of [T.ring, T.fill, T.prog]) m.position.set(g.x, 0.06, g.z);
+      T.ring.scale.setScalar(g.r);
+      T.fill.scale.setScalar(g.r);
+      T.prog.scale.setScalar(Math.max(0.01, g.r * k));
+      T.ring.material.opacity = 0.85;
+      T.fill.material.opacity = 0.1 + 0.08 * Math.sin(t * 18);
+      T.prog.material.opacity = 0.32;
+    });
+    // vòng loang
+    for (let i = this.pulses.length - 1; i >= 0; i--) {
+      const P = this.pulses[i]!;
+      P.t += dt;
+      const k = P.t / P.life;
+      if (k >= 1) {
+        this.overlay.remove(P.mesh);
+        P.mesh.geometry.dispose();
+        P.mesh.material.dispose();
+        this.pulses.splice(i, 1);
+        continue;
+      }
+      P.mesh.visible = true;
+      P.mesh.position.set(P.x, 0.07, P.z);
+      P.mesh.scale.setScalar(P.r * (0.35 + 0.65 * Math.sqrt(k)));
+      P.mesh.material.opacity = 0.8 * (1 - k);
+    }
+
+    const u = this.water?.material.uniforms;
+    // cá voi: trồi lên trong lúc cảnh báo, phun nước, rồi lặn chổng đuôi khi sóng lan ra
+    const W = state.happen.whale;
+    const wg = this.whale.group;
+    let whaleShadow = 0, wave = 0;
+    if (W && (W.phase === "warn" || (W.phase === "wave" && this.whaleT < 2.8))) {
+      if (!wg.visible) {
+        wg.visible = true;
+        this.whaleT = 0;
+        this.whaleSpout = false;
+        this.whaleFace = Math.atan2(state.player.x - W.x, state.player.z - W.z) + Math.PI / 2;
+      }
+      wg.position.x = W.x;
+      wg.position.z = W.z;
+      wg.rotation.y = this.whaleFace;
+      if (W.phase === "warn") {
+        const k = 1 - Math.max(0, W.t) / BALANCE.events.whaleWarn;
+        const e = k * k * (3 - 2 * k);
+        wg.position.y = -1.7 + 1.35 * e;
+        wg.rotation.x = -0.08 * e;
+        whaleShadow = Math.min(1, k * 2.2);
+        if (!this.whaleSpout && k > 0.55) {
+          this.whaleSpout = true;
+          this.spawnFx("splash", W.x + Math.sin(this.whaleFace) * 1.1, 0.9, W.z + Math.cos(this.whaleFace) * 1.1);
+        }
+      } else {
+        this.whaleT += dt;
+        const d = Math.min(1, this.whaleT / 1.3);
+        wg.position.y = -0.35 - this.whaleT * 0.75;
+        wg.rotation.x = 0.95 * d;
+        whaleShadow = Math.max(0, 1 - this.whaleT);
+      }
+      this.whale.tail.rotation.x = Math.sin(t * 2.4) * 0.25 - (W.phase === "wave" ? 0.5 : 0);
+    } else if (wg.visible) wg.visible = false;
+    if (W && W.phase === "wave") wave = Math.max(0, 1 - W.r / BALANCE.events.waveMaxRadius) * 1.1;
+    if (u) {
+      (u.uWhale!.value as THREE.Vector4).set(W?.x ?? 0, W?.z ?? 0, whaleShadow, 0);
+      (u.uWave!.value as THREE.Vector4).set(W?.x ?? 0, W?.z ?? 0, W?.r ?? 0, wave);
+    }
+
+    // Vực Thẳm của Kraken: hiện dần khi mở, mờ đi sau khi Kraken chết
+    const K = state.happen.kraken;
+    const lairOn = !!K && K.phase >= 1 && K.phase < 4;
+    this.lairK += ((lairOn ? 1 : 0) - this.lairK) * Math.min(1, dt * (lairOn ? 0.6 : 0.35));
+    if (u) {
+      (u.uLair!.value as THREE.Vector4).set(K?.x ?? 0, K?.z ?? 0, BALANCE.kraken.vortexRadius * 0.75, this.lairK);
+      u.uVortex!.value = K?.vortex ?? 0;
+    }
+
+    // kho báu bí mật: dấu X trên bãi đá, vòng vàng đầy dần khi đào
+    const TR = state.happen.treasure;
+    this.treasure.visible = !!TR;
+    this.digRing.visible = this.digFill.visible = !!TR;
+    if (TR) {
+      this.treasure.position.set(TR.x, 0.24, TR.z);
+      const k = Math.min(1, TR.dig / BALANCE.events.digSeconds);
+      const R = BALANCE.events.digRadius;
+      this.digRing.position.set(TR.x, 0.3, TR.z);
+      this.digRing.scale.setScalar(R);
+      this.digRing.material.opacity = 0.35 + 0.25 * Math.sin(t * 4);
+      this.digFill.position.set(TR.x, 0.29, TR.z);
+      this.digFill.scale.setScalar(Math.max(0.01, R * k));
+      this.digFill.material.opacity = k > 0 ? 0.3 : 0;
+    }
+  }
+
+  private setSky(k: number): void {
+    let i = 0;
+    while (i < SKY.length - 2 && k > SKY[i + 1]![0]) i++;
+    const a = SKY[i]!, b = SKY[i + 1]!;
+    const f = Math.min(1, Math.max(0, (k - a[0]) / (b[0] - a[0])));
+    this.sun.color.setHex(a[1]).lerp(this.skyCol.setHex(b[1]), f);
+    this.sun.intensity = a[2] + (b[2] - a[2]) * f;
+    this.hemi.intensity = a[3] + (b[3] - a[3]) * f;
+    const night = smooth(0.62, 1, k);
+    glowUniforms.uGlowMix.value = smooth(0.55, 0.8, k);
+    glowUniforms.uGlow.value = 0.25 + 1.25 * smooth(0.6, 0.95, k);
+    if (this.water) {
+      const u = this.water.material.uniforms;
+      u.uNight!.value = night;
+      (u.uTint!.value as THREE.Color).setHex(a[4]).lerp(this.tintCol.setHex(b[4]), f);
+    }
+    this.wake.material.uniforms.uNight!.value = night;
+    (this.scene.background as THREE.Color).setHex(PAL.deep).lerp(this.skyCol.setHex(0x101a3e), night);
+  }
+
+  /** Số draw call của khung vừa vẽ (để kiểm tra ngân sách hiệu năng). */
+  get drawCalls(): number {
+    return this.renderer.info.render.calls;
+  }
+}
+
+function angLerp(a: number, b: number): number {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}

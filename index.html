@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1c2140">
+<link rel="icon" href="data:,">
+<title>Rương Đầu Lâu</title>
+</head>
+<body>
+<div id="game"></div>
+
+<div class="hud" id="hud" hidden>
+  <div id="clock"><div id="bar"><div id="mark"></div></div><div id="clockT"></div><div id="wanted" aria-label="Truy nã"></div></div>
+  <div id="tr">
+    <div id="pocket" class="pnl" hidden></div>
+    <div id="gold" class="pnl"><i class="ic" data-icon="coin"></i><span id="goldN">0</span></div>
+    <button id="pauseB" class="icon" aria-label="Tạm dừng">II</button>
+  </div>
+  <div id="boss" hidden><div id="bossN"></div><div class="meter boss"><b id="bossB"></b></div></div>
+  <div id="tags"></div>
+  <div id="toast" class="pnl"></div>
+  <div id="cargoP" class="pnl">
+    <div id="cargoI" aria-hidden="true"></div>
+    <div id="cargoT">Khoang trống</div>
+    <div class="meter" aria-label="Thân tàu"><b id="hullB"></b></div>
+    <div class="lvrow"><span id="lvN">Cấp 1</span><div class="meter xp" aria-label="Ngọc Biển"><b id="xpB"></b></div></div>
+  </div>
+  <div id="help" class="pnl">WASD / mũi tên: lái theo hướng · giữ chuột trên biển: lái tới đó<br>Pháo tự bắn khi địch vào góc mạn · Bấm vào tàu địch để đánh dấu</div>
+  <div id="skills">
+    <button class="skill" data-skill="windSurge" aria-label="Căng buồm"><b class="ic" data-icon="sail"></b><span>Căng buồm</span><i></i></button>
+    <button class="skill" data-skill="patch" aria-label="Vá tàu"><b class="ic" data-icon="patch"></b><span>Vá tàu</span><i></i></button>
+    <button class="skill big" data-skill="focusVolley" aria-label="Loạt pháo tập trung"><b class="ic" data-icon="volley"></b><span>Loạt pháo</span><i></i></button>
+  </div>
+  <div id="choiceO" hidden><div class="chHead"><span>Lên cấp! Chọn một</span></div><div id="choiceRow"></div></div>
+</div>
+
+<div class="ov" id="titleO">
+  <div class="card bare">
+    <h1 class="logo">RƯƠNG<span>ĐẦU LÂU</span></h1>
+    <p class="pnl">Cướp tàu buôn, chất rương vàng lên boong và chạy về Hang ổ trước nửa đêm. Pháo tự bắn khi địch vào góc mạn.</p>
+    <div class="row"><button class="pri" id="startB">Ra khơi</button><button id="hubB">Hang ổ</button><button id="easyB">Biển êm</button><button id="sndB">Âm thanh: bật</button></div>
+    <p class="note" id="bestT"></p>
+    <p class="note">Bản thử nghiệm M3</p>
+  </div>
+</div>
+<div class="ov" id="hubO" hidden>
+  <div class="card hub">
+    <div class="hubTop">
+      <h2>Hang ổ</h2>
+      <div id="hubCap" class="cap"></div>
+      <div id="hubRes" class="res"></div>
+    </div>
+    <div class="hubBar">
+      <div class="tabs" role="tablist" id="hubTabs">
+        <button role="tab" data-tab="ships">Xưởng tàu</button><button role="tab" data-tab="forge">Lò rèn</button><button role="tab" data-tab="tavern">Quán rượu</button><button role="tab" data-tab="build">Công trình</button><button role="tab" data-tab="contracts">Hợp đồng</button>
+      </div>
+      <div class="row hubBtns"><button class="pri" id="sailB">Ra khơi</button><button id="hubBackB">Màn đầu</button></div>
+    </div>
+    <div id="hubBody" class="scroll"></div>
+    <div id="hubMsg" aria-live="polite"></div>
+  </div>
+</div>
+<div class="ov" id="tradeO" hidden>
+  <div class="card wide">
+    <h2>Tàu buôn lưu động</h2>
+    <p class="note" id="tradeGold"></p>
+    <div id="tradeRow" class="offers"></div>
+    <div class="row"><button class="pri" id="leaveB">Giương buồm rời đi</button><button class="danger" id="robB">Cướp tàu (+1 sao truy nã)</button></div>
+  </div>
+</div>
+<div class="ov" id="pauseO" hidden><div class="card"><h2>Tạm dừng</h2><div id="pauseC" class="contracts"></div><div class="row"><button class="pri" id="resB">Tiếp tục</button><button id="quitB">Kết thúc chuyến</button></div></div></div>
+<div class="ov" id="endO" hidden><div class="card wide"><h2 id="endH"></h2><div class="big" id="endG"></div><div class="endCols"><table id="endTb"></table><div id="endR"></div></div><p class="note" id="endN"></p><div class="row"><button class="pri" id="toHubB">Về Hang ổ</button><button id="againB">Ra khơi lần nữa</button></div></div></div>
+<div id="err" hidden></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

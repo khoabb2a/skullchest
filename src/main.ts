@@ -1,0 +1,568 @@
+import "@fontsource/vt323/latin-400.css";
+import "@fontsource/vt323/latin-ext-400.css";
+import "@fontsource/vt323/vietnamese-400.css";
+import "./style.css";
+import { audioOn, setAudio, sfx, unlockAudio } from "./audio/sfx";
+import { chooseCard, openChoice } from "./core/cards";
+import { createGame, endRun, spawnShip, step, useSkill } from "./core/game";
+import { buyOffer, robTrader } from "./core/happen";
+import { applyRun, loadoutFromProfile, parseProfile, type RunReport } from "./core/profile";
+import { emptyInput, type GameEvent, type GameState } from "./core/state";
+import { BALANCE } from "./data/balance";
+import { SHIPS } from "./data/ships";
+import type { ShipClassDef } from "./data/types";
+import { CARD_RULES } from "./data/upgrades";
+import { WEAPONS } from "./data/weapons";
+import { InputManager } from "./input/input";
+import { loadNumber, loadText, saveText } from "./platform/storage";
+import { GameView, type Snapshot } from "./render/view";
+import { Hud } from "./ui/hud";
+import { contractsHtml, endReport, HubScreen, showChoice, showTrade } from "./ui/screens";
+
+// Vòng lặp: logic chạy bước cố định 30 lần/giây, phần vẽ nội suy theo tốc độ màn hình.
+// Chế độ: màn đầu → Hang ổ (nâng cấp giữa các chuyến) → ra khơi (chọn thẻ thì thời gian chậm lại,
+// cập mạn tàu buôn lưu động thì dừng để mua bán) → báo cáo cuối chuyến → Hang ổ.
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+addEventListener("error", (e) => {
+  const b = $("err");
+  b.hidden = false;
+  b.textContent = `Lỗi: ${e.message}`;
+});
+
+type Mode = "title" | "hub" | "play" | "pause" | "trade" | "end";
+
+// hồ sơ Hang ổ (kỷ lục của bản M0 chuyển sang luôn)
+let profile = parseProfile(loadText("profile"));
+profile.best = Math.max(profile.best, loadNumber("best"));
+setAudio(profile.sound);
+function saveProfile(): void {
+  saveText("profile", JSON.stringify(profile));
+}
+
+const view = new GameView($("game"));
+let state: GameState = createGame({ seed: 1, endless: true, loadout: loadoutFromProfile(profile) });
+let mode: Mode = "title";
+const prev = new Map<number, Snapshot>();
+let shownChoice: GameState["choice"] = null;
+let lastStars = 0;
+
+const input = new InputManager({
+  canvas: view.renderer.domElement,
+  screenToWorld: (x, y) => view.screenToWorld(x, y),
+  screenDirToWorld: (dx, dy) => view.screenDirToWorld(dx, dy),
+  pickShip: (x, y) => {
+    const id = view.pickShip(state, x, y);
+    const s = id === null ? null : state.ships.find((o) => o.id === id);
+    // tàu buôn lưu động: chạm không đánh dấu (tránh cướp nhầm), chỉ nhắc cách mua bán
+    if (s && s.faction === "trader" && !state.happen.trader?.robbed) {
+      hud.toast("Cập mạn tàu buôn để mua bán (hoặc cướp)", 2);
+      return null;
+    }
+    return id;
+  },
+  onFirstGesture: unlockAudio,
+});
+const hud = new Hud((s) => {
+  unlockAudio();
+  if (mode === "play" && !useSkillNow(s)) hud.toast(s === "patch" ? "Vá tàu cần 1 món hàng trên boong" : "Chưa sẵn sàng", 1.2, true);
+});
+let worldKey = "";
+let msgTimer = 0;
+const hub = new HubScreen(
+  () => profile,
+  (msg) => {
+    saveProfile();
+    $("hubMsg").textContent = msg;
+    clearTimeout(msgTimer);
+    msgTimer = window.setTimeout(() => ($("hubMsg").textContent = ""), 2200);
+    if (msg) sfx.coin();
+    // công trình, tàu mới hiện ngay trên đảo Hang ổ
+    if (homeKey() !== worldKey) titleWorld();
+  },
+);
+
+function homeKey(): string {
+  return `${profile.ship}|${profile.ships[profile.ship]}|${Object.values(profile.buildings).join(",")}`;
+}
+
+/** Kỹ năng bấm từ nút được xếp vào input; ở đây chỉ kiểm tra trước để báo lý do. */
+function useSkillNow(s: Parameters<typeof useSkill>[1]): boolean {
+  if (state.skillCooldown[s] > 0) return false;
+  if (s === "patch" && state.cargo.length === 0) return false;
+  input.skill(s);
+  return true;
+}
+
+function snapshot(): void {
+  prev.clear();
+  for (const s of state.ships) prev.set(s.id, { x: s.x, z: s.z, a: s.a });
+}
+
+function hideOverlays(): void {
+  for (const id of ["titleO", "hubO", "endO", "pauseO", "tradeO"]) $(id).hidden = true;
+  showChoice(null, pickCard);
+  shownChoice = null;
+  input.cardKeys = false;
+}
+
+/** Thế giới nền của màn đầu và Hang ổ: tàu đang chọn đậu ở bến, công trình theo cấp. */
+function titleWorld(): void {
+  worldKey = homeKey();
+  state = createGame({ seed: 1, endless: true, loadout: loadoutFromProfile(profile) });
+  view.titleFocus = { x: state.home.x, z: state.home.z };
+  view.setWorld(state, profile.buildings);
+  snapshot();
+}
+
+function newRun(endless: boolean): void {
+  state = createGame({ seed: (Math.random() * 1e9) | 0, endless, loadout: loadoutFromProfile(profile) });
+  view.titleFocus = null;
+  view.setWorld(state, profile.buildings);
+  snapshot();
+  input.clear();
+  hideOverlays();
+  hud.clearToasts();
+  mode = "play";
+  lastStars = 0;
+  hud.show(true);
+  hud.toast(endless ? "Biển êm: không đồng hồ, không hải quân (luyện tập)" : state.contracts.length ? `Ra khơi! ${state.contracts.length} hợp đồng đang chờ` : "Ra khơi! Kiếm rương ở các đảo", 2.6);
+  sfx.bell();
+}
+
+function toTitle(): void {
+  mode = "title";
+  titleWorld();
+  hud.show(false);
+  hideOverlays();
+  $("titleO").hidden = false;
+  $("bestT").textContent = profile.best ? `Kỷ lục: ${profile.best} vàng · Thuyền trưởng cấp ${profile.captain.level}` : "";
+}
+
+function toHub(): void {
+  mode = "hub";
+  titleWorld();
+  hud.show(false);
+  hideOverlays();
+  $("hubO").hidden = false;
+  $("hubMsg").textContent = "";
+  hub.render();
+}
+
+function showEnd(): void {
+  mode = "end";
+  hideOverlays();
+  let report: RunReport | null = null;
+  const before = profile.best;
+  if (!state.endless) {
+    report = applyRun(profile, state);
+    saveProfile();
+  }
+  const g = state.stats.gold;
+  const rank = g >= 1500 ? ["Huyền thoại biển khơi", "Cờ vàng"] : g >= 700 ? ["Thuyền trưởng gan dạ", "Cờ bạc"] : ["Thủy thủ tập sự", "Cờ đồng"];
+  $("endH").textContent = rank[0]!;
+  const S = state.stats;
+  const rows: [string, string | number][] = [
+    ["Tàu buôn bị cướp", S.sunkMerchants],
+    ["Tàu hải quân bị chìm", S.sunkNavy],
+    ...(S.sunkAdmiral ? ([["Đô đốc Sắt", "đã chìm"]] as [string, string][]) : []),
+    ...(S.krakenKilled ? ([["Kraken Vực Thẳm", "đã hạ"]] as [string, string][]) : []),
+    ...(S.treasures ? ([["Kho báu bí mật", S.treasures]] as [string, number][]) : []),
+    ["Chuyến hàng lớn nhất", `${S.biggestHaul} món`],
+    ["Hàng mất trên biển", `${S.lostCargo} món`],
+    ["Số lần chìm tàu", S.timesSunk],
+    ["Truy nã cao nhất", `${S.wantedPeak} sao`],
+    ["Cấp trong chuyến", state.level],
+  ];
+  $("endTb").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+  $("endR").innerHTML = endReport(state, report);
+  $("endG").textContent = `${g} vàng`;
+  $("endN").textContent = (report?.best ? "Kỷ lục mới! · " : before ? `Kỷ lục: ${Math.max(before, profile.best)} vàng · ` : "") + rank[1];
+  hud.show(false);
+  $("endO").hidden = false;
+  sfx.bell();
+}
+
+function togglePause(): void {
+  if (mode === "play") {
+    mode = "pause";
+    $("pauseC").innerHTML = state.endless ? "" : `<div class="sect">Hợp đồng</div>${contractsHtml(state.contracts, true)}`;
+    $("pauseO").hidden = false;
+  } else if (mode === "pause") {
+    mode = "play";
+    $("pauseO").hidden = true;
+  }
+}
+
+// ---------------- thẻ lên cấp, tàu buôn ----------------
+
+/** Gọi một hành động ngoài bước mô phỏng rồi xử lý ngay các sự kiện nó sinh ra. */
+function act<T>(f: () => T): T {
+  const n = state.events.length;
+  const r = f();
+  handleEvents(state.events.slice(n));
+  return r;
+}
+
+function pickCard(i: number): void {
+  if (mode !== "play" || !state.choice) return;
+  unlockAudio();
+  if (act(() => chooseCard(state, i))) sfx.card();
+}
+
+function openTrade(): void {
+  if (mode !== "play") return;
+  mode = "trade";
+  $("tradeO").hidden = false;
+  renderTrade();
+}
+
+function renderTrade(): void {
+  showTrade(state, (i) => {
+    const why = act(() => buyOffer(state, i));
+    if (why) hud.toast(why, 1.6, true);
+    else sfx.coin();
+    renderTrade();
+  });
+}
+
+function closeTrade(): void {
+  if (mode !== "trade") return;
+  mode = "play";
+  $("tradeO").hidden = true;
+}
+
+// ---------------- sự kiện lõi → hình, tiếng, chữ ----------------
+
+const LOOT_TEXT: Record<string, string> = { chest: "+1 rương", crate: "+1 thùng", ironbox: "+1 hòm thép", map: "+1 mảnh bản đồ", pearl: "+1 Ngọc Hải Linh", shard: "+1 mảnh bản vẽ" };
+
+function handleEvents(events: GameEvent[]): void {
+  const p = state.player;
+  for (const e of events) {
+    switch (e.type) {
+      case "fire": {
+        if (e.weaponId === "swivel_gun" || e.weaponId === "spirit_flame") sfx.swivel();
+        else if (e.weaponId === "sea_mine") sfx.splash();
+        else {
+          const d = Math.hypot(e.x - p.x, e.z - p.z);
+          sfx.boom(Math.max(0.15, 1 - d / 30));
+          const s = view.project(e.x, 0, e.z), c = view.project(e.x + Math.sin(e.a), 0, e.z + Math.cos(e.a));
+          if (e.faction === "player" || d < 12) view.spawnFx("muzzle", e.x, 0.6, e.z, c.x < s.x);
+          if (e.faction === "player") view.addShake(0.08);
+        }
+        break;
+      }
+      case "hit": {
+        view.spawnFx("explosion", e.x, 0.5, e.z);
+        sfx.wood();
+        const s = view.project(e.x, 1.2, e.z);
+        hud.floatText(s.x, s.y, String(e.damage), e.crit ? "crit" : "dmg");
+        if (e.shipId === p.id) {
+          view.addShake(0.3);
+          sfx.hurt();
+        }
+        break;
+      }
+      case "boom":
+        view.spawnFx("bigExplosion", e.x, 0.4, e.z);
+        view.pulse(e.x, e.z, e.r, 0xffa040, 0.45);
+        sfx.boom(Math.max(0.2, 1 - Math.hypot(e.x - p.x, e.z - p.z) / 30));
+        break;
+      case "splash":
+        view.spawnFx("splash", e.x, 0, e.z);
+        if (Math.hypot(e.x - p.x, e.z - p.z) < 14) sfx.splash();
+        break;
+      case "sunk": {
+        view.spawnFx("bigExplosion", e.x, 0.4, e.z);
+        view.addShake(0.25);
+        const s = state.ships.find((o) => o.id === e.shipId);
+        if (e.faction === "merchant") hud.toast("Cướp được tàu buôn!");
+        else if (s?.cls.id === "navy_admiral") hud.toast("Đô đốc Sắt đã chìm! Chiến lợi phẩm lớn", 3, true);
+        else if (e.faction === "navy") hud.toast("Đánh chìm tàu hải quân!");
+        else if (e.faction === "trader") hud.toast("Tàu buôn lưu động chìm, hàng trôi khắp nơi!");
+        else if (s?.cls.id === "tentacle") hud.toast("Chặt đứt một xúc tu!", 1.4);
+        break;
+      }
+      case "load":
+      case "pickup": {
+        sfx.load();
+        const s = view.project(p.x, 2, p.z);
+        hud.floatText(s.x, s.y, e.type === "load" ? "+1 rương" : (LOOT_TEXT[e.kind] ?? "+1 món"));
+        break;
+      }
+      case "bank": {
+        sfx.coin();
+        const s = view.project(p.x, 2 + state.cargo.length * 0.5, p.z);
+        hud.floatText(s.x, s.y, `+${e.gold}`);
+        break;
+      }
+      case "haul":
+        if (e.bonus > 0) hud.toast(`Chuyến ${e.count} món! Thưởng +${e.bonus}`, 2.4, true);
+        break;
+      case "drop":
+        hud.toast("Trúng đạn! Rơi mất một món", 1.6);
+        break;
+      case "full":
+        hud.toast("Boong đầy! Về Hang ổ cất vàng", 1.6);
+        break;
+      case "levelup":
+        sfx.level();
+        break;
+      case "navy":
+        sfx.bell();
+        hud.toast("Hải quân xuất hiện!", 2);
+        break;
+      case "wanted":
+        if (e.stars > lastStars) {
+          hud.toast(e.stars >= 3 ? "Truy nã 3 sao! Hải quân săn lùng gắt" : `Truy nã ${e.stars} sao: thêm tàu tuần tra`, 2.4, true);
+          sfx.bell();
+        } else hud.toast(e.stars ? `Truy nã giảm còn ${e.stars} sao` : "Hết bị truy nã", 2);
+        lastStars = e.stars;
+        break;
+      case "admiral":
+        sfx.horn(0.8);
+        view.addShake(0.2);
+        hud.toast("Đô đốc Sắt ra khơi săn bạn!", 3, true);
+        break;
+      case "playerSunk":
+        hud.toast(`Tàu chìm! Tàu mới ra khơi sau ${BALANCE.ship.respawnSeconds} giây`, 3, true);
+        break;
+      case "rock":
+        hud.toast("Đâm vào đá!", 1.2);
+        break;
+      case "whaleWarn":
+        sfx.horn(1.2);
+        hud.toast("Cá voi trồi lên! Sóng lớn sắp tới: giảm buồm giữ hàng", 3, true);
+        break;
+      case "whaleWave":
+        view.addShake(0.15);
+        sfx.splash();
+        break;
+      case "whaleHit":
+        if (e.dropped) {
+          view.addShake(0.3);
+          hud.toast("Sóng lớn hất rơi một món!", 2, true);
+        } else hud.toast("Vượt sóng an toàn", 1.4);
+        break;
+      case "trader":
+        sfx.bell();
+        hud.toast("Tàu buôn lưu động thả neo gần đây!", 2.6, true);
+        break;
+      case "traderOpen":
+        openTrade();
+        break;
+      case "traderLeft":
+        hud.toast("Tàu buôn lưu động đã nhổ neo rời đi", 2);
+        break;
+      case "robbed":
+        sfx.bell();
+        hud.toast("Cướp tàu buôn! +1 sao truy nã, hải quân tới hộ tống", 3, true);
+        break;
+      case "trade":
+        hud.toast(`Đã mua: ${e.name}`, 1.6);
+        break;
+      case "mapPiece":
+        hud.toast(`Mảnh bản đồ kho báu ${e.have}/${e.need}`, 2, true);
+        break;
+      case "treasureMap":
+        sfx.bell();
+        hud.toast("Bản đồ đủ mảnh! Kho báu bí mật hiện trên một bãi đá", 3, true);
+        break;
+      case "dug":
+        sfx.coin();
+        setTimeout(() => sfx.coin(), 120);
+        view.pulse(e.x, e.z, 3.2, 0xffd166, 0.8);
+        view.spawnFx("explosion", e.x, 0.6, e.z);
+        hud.toast("Đào được kho báu! Rương vàng lên boong", 2.6, true);
+        break;
+      case "krakenLair":
+        sfx.horn(0.7);
+        hud.toast("Vực Thẳm mở ra... có thứ gì đó dưới đáy biển", 3, true);
+        break;
+      case "krakenWake":
+        sfx.horn(0.6);
+        view.addShake(0.5);
+        hud.toast("KRAKEN THỨC GIẤC! Né vùng đỏ, chặt xúc tu", 3, true);
+        break;
+      case "krakenPhase":
+        sfx.horn(0.55);
+        view.addShake(0.45);
+        hud.toast("Kraken nổi đầu! Xoáy nước đang kéo tàu vào", 3, true);
+        break;
+      case "slam": {
+        view.spawnFx("splash", e.x, 0, e.z);
+        view.pulse(e.x, e.z, BALANCE.kraken.slamRadius * 1.3, 0xffffff, 0.5);
+        const d = Math.hypot(e.x - p.x, e.z - p.z);
+        sfx.slam(Math.max(0.2, 1 - d / 25));
+        if (e.hit) view.addShake(0.45);
+        break;
+      }
+      case "krakenDead":
+        view.spawnFx("bigExplosion", e.x, 0.8, e.z);
+        view.pulse(e.x, e.z, 7, 0xffd166, 1.2);
+        view.addShake(0.6);
+        sfx.level();
+        hud.toast("Hạ được Kraken Vực Thẳm!", 3.5, true);
+        break;
+      case "contract":
+        sfx.coin();
+        hud.toast(`Xong hợp đồng: ${e.title}`, 2.6, true);
+        break;
+      case "blueprint":
+        sfx.level();
+        hud.toast(`Nhận bản vẽ ${WEAPONS[e.weaponId]?.name ?? ""}!`, 2.6, true);
+        break;
+      case "end":
+        showEnd();
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+// ---------------- nút giao diện ----------------
+$("startB").onclick = () => {
+  unlockAudio();
+  newRun(false);
+};
+$("easyB").onclick = () => {
+  unlockAudio();
+  newRun(true);
+};
+$("hubB").onclick = () => {
+  unlockAudio();
+  toHub();
+};
+$("sailB").onclick = () => {
+  unlockAudio();
+  newRun(false);
+};
+$("hubBackB").onclick = toTitle;
+$("againB").onclick = () => newRun(state.endless);
+$("toHubB").onclick = toHub;
+$("resB").onclick = togglePause;
+$("pauseB").onclick = togglePause;
+$("quitB").onclick = () => {
+  $("pauseO").hidden = true;
+  endRun(state);
+  showEnd();
+};
+$("leaveB").onclick = closeTrade;
+$("robB").onclick = () => {
+  act(() => robTrader(state));
+  closeTrade();
+};
+$("sndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
+$("sndB").onclick = () => {
+  setAudio(!audioOn());
+  profile.sound = audioOn();
+  saveProfile();
+  $("sndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
+};
+addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (mode === "play" && state.choice && k >= "1" && k <= "4") {
+    pickCard(Number(k) - 1);
+    return;
+  }
+  if (mode === "trade" && (k === "escape" || k === "enter")) {
+    closeTrade();
+    return;
+  }
+  if ((k === "escape" || k === "p") && (mode === "play" || mode === "pause")) togglePause();
+});
+// cuộc gọi, chuyển app, khoá máy: tự tạm dừng
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && mode === "play") togglePause();
+});
+addEventListener("resize", () => view.resize());
+
+// ---------------- vòng lặp ----------------
+let acc = 0;
+let last = performance.now();
+const DT = BALANCE.fixedDt;
+
+function frame(now: number): void {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (mode === "play") {
+    // đang chọn thẻ: thời gian chậm lại nhưng vẫn lái được
+    acc += dt * (state.choice ? CARD_RULES.slowMo : 1);
+    while (acc >= DT) {
+      acc -= DT;
+      snapshot();
+      step(state, input.read(), DT);
+      handleEvents(state.events);
+      if (mode !== "play") break;
+    }
+    if (mode === "play" && state.choice !== shownChoice) {
+      shownChoice = state.choice;
+      showChoice(state.choice, pickCard);
+      input.cardKeys = !!state.choice;
+    }
+  } else if (mode === "title" || mode === "hub") {
+    // màn đầu, Hang ổ: thế giới vẫn chạy, tàu người chơi đứng ở bến
+    acc += dt;
+    while (acc >= DT) {
+      acc -= DT;
+      snapshot();
+      step(state, emptyInput(), DT);
+    }
+  }
+  const alpha = mode === "play" || mode === "title" || mode === "hub" ? acc / DT : 1;
+  view.lowerPlayer = mode === "play" && !!state.choice;
+  view.render(state, prev, alpha, mode === "pause" || mode === "trade" ? 0 : dt * (mode === "play" && state.choice ? CARD_RULES.slowMo : 1), mode === "pause" || mode === "trade" ? 0 : dt);
+  if (mode === "play" || mode === "trade") hud.update(state, dt, (x, y, z) => view.project(x, y, z));
+  requestAnimationFrame(frame);
+}
+toTitle();
+requestAnimationFrame(frame);
+
+// Dùng cho tools/visual-check.mjs và tools/ui-check.mjs
+Object.assign(window, {
+  __rdl: {
+    get state() {
+      return state;
+    },
+    get mode() {
+      return mode;
+    },
+    get profile() {
+      return profile;
+    },
+    get drawCalls() {
+      return view.drawCalls;
+    },
+    get view() {
+      return view;
+    },
+    start: (endless = false) => newRun(endless),
+    hub: () => toHub(),
+    pick: (i: number) => pickCard(i),
+    trade: () => openTrade(),
+    end: () => {
+      endRun(state);
+      showEnd();
+    },
+    /** Kiểm thử (tools/gallery.mjs): dữ liệu tàu và sinh tàu ở vị trí cho trước. */
+    ships: SHIPS,
+    spawn: (cls: ShipClassDef, x: number, z: number) => spawnShip(state, cls, [x, z]),
+    /** Kiểm thử: lên cấp ngay (mở bảng chọn thẻ). */
+    levelUp: () => {
+      state.pendingLevels++;
+      act(() => openChoice(state));
+    },
+    /** Kiểm thử: cho tài nguyên để mở khoá Hang ổ. */
+    grant: (gold = 5000, wood = 100, iron = 100, pearls = 10, shards = 12) => {
+      profile.res.gold += gold;
+      profile.res.wood += wood;
+      profile.res.iron += iron;
+      profile.res.pearls += pearls;
+      profile.res.shards += shards;
+      saveProfile();
+      if (mode === "hub") hub.render();
+    },
+  },
+});
