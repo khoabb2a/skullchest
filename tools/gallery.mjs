@@ -31,7 +31,7 @@ try {
     window.__rdl.hub();
   });
   await page.waitForTimeout(1200);
-  await ev(() => (document.getElementById("hubO").hidden = true));
+  await ev(() => window.__rdl.show3d());
   await page.waitForTimeout(300);
   await shot("home-max");
 

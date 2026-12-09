@@ -15,10 +15,17 @@ GDD đầy đủ: https://claude.ai/artifact/32UW7aC24kpnjpwTGmS1CK, thẻ "v2 �
   (cường hóa ô, ghép 3 → 1), Lò rèn, Quán rượu (7 sĩ quan), 5 công trình hiện trên đảo, cấp thuyền trưởng mở dần tính năng,
   Nhật ký thuyền trưởng (17 nhiệm vụ dẫn dắt).
 - Phong cách: cảnh 3D render độ phân giải thấp (~300 dòng pixel) + viền tối màu xanh than + toon bốn bậc + hoà sắc (dither) khoá theo lưới thế giới, giống video Tall Order. Bảng màu chung ở `src/render/palette.ts`.
+- Giao diện ngoài trận (từ 10/12/2026, theo mockup đã duyệt): màn đầu, đảo nhà (6 công trình mở các trang), hải đồ 6 vùng,
+  bản đồ chương, biểu tượng trang bị, tàu nhìn ngang ở Xưởng là tranh 2D vẽ bằng AI rồi hạ về lưới pixel thật (~300 dòng,
+  khớp cảnh 3D). Cài vào màn hình chính (PWA) để chơi toàn màn hình; điện thoại dựng đứng thì nhắc xoay ngang.
 
 ## 2. Ba điều không thương lượng
 
-1. **Mọi thứ bằng code.** Không nạp file ảnh, mô hình, âm thanh. Ngoại lệ duy nhất: font VT323 (`@fontsource/vt323`). `npm run build` tự chạy `tools/check-assets.mjs` và chặn bản build nếu vi phạm.
+1. **Cảnh 3D, hiệu ứng, âm thanh bằng code.** Không nạp mô hình, âm thanh. Ảnh chỉ dùng cho giao diện 2D: tranh AI gốc ở
+   `art/src/*.webp`, chạy `npm run art` (tools/art.mjs) để hạ lưới pixel, tách nền hồng #FF00FF, cắt tấm sprite → `src/art/*.png`
+   + `src/ui/art.ts` (tự sinh); biểu tượng app ở `public/icons/`. Phần chuyển động (buồm, dây, cờ, dập dềnh, sóng, sương mù hải đồ)
+   vẽ bằng code trên tranh tĩnh. Font: VT323 (`@fontsource/vt323`). `npm run build` chạy `tools/check-assets.mjs`: chặn âm thanh,
+   mô hình, ảnh nằm ngoài `assets/` và `icons/`, ảnh vượt 3 MB.
 2. **`src/core/` headless.** Không `import "three"`, không `window`/`document`. Lõi phải chạy được trên Node cho `npm run sim`.
 3. **Số liệu nằm trong `src/data/`.** Không hardcode chỉ số tàu, vũ khí, kinh tế trong logic. Thêm vũ khí = thêm dữ liệu.
 
@@ -28,7 +35,7 @@ Không dùng tên, nhân vật, nhạc của Pirates of the Caribbean hay One Pi
 
 ```
 src/
-  data/      ships.ts (4 tàu người chơi + kỹ năng riêng, tàu địch, tháp pháo), weapons.ts (8 khẩu + vũ khí riêng của địch),
+  data/      regions.ts (6 vùng hải đồ, chương theo vùng, tên chương sắp mở), ships.ts (4 tàu người chơi + kỹ năng riêng, tàu địch, tháp pháo), weapons.ts (8 khẩu + vũ khí riêng của địch),
              balance.ts (hồi sinh, kỹ năng, truy nã, sự kiện, Kraken), upgrades.ts (thẻ, cộng hưởng), progression.ts (sĩ quan,
              công trình, đóng tàu, cấp tàu, bản vẽ, cấp thuyền trưởng), stages.ts (chương, 10 màn, sao, rương chương),
              gear.ts (6 ô, phẩm chất, cường hóa, ghép), unlocks.ts (mở tính năng theo cấp), quests.ts (Nhật ký thuyền trưởng),
@@ -49,11 +56,17 @@ src/
   audio/     sfx.ts — Web Audio tổng hợp
   input/     input.ts — cần lái ảo (cảm ứng), WASD theo hướng màn hình, chuột giữ-để-lái, chạm đánh dấu mục tiêu
   ui/        hud.ts — HUD bằng DOM (mục tiêu màn, dòng nhiệm vụ, nhãn chỉ hướng, đếm ngược hồi sinh, thanh boss);
-             screens.ts — chọn tàu đầu, thẻ lên cấp, tàu buôn, đảo (5 mục, nhật ký, chấm đỏ), bản đồ Hải trình, kết quả màn;
+             screens.ts — chọn tàu đầu, thẻ lên cấp, tàu buôn, đảo nhà + trang Xưởng tàu/Kho báu/Lò rèn/Quán rượu (HubScreen),
+             hải đồ (WorldScreen, sương mù vẽ bằng code), bản đồ chương + thẻ màn trượt lên (MapScreen), kết quả màn;
+             maps.ts — bố cục trên tranh (% ảnh): công trình đảo nhà, nhãn vùng hải đồ, nút màn theo chương;
+             art.ts — tự sinh (npm run art); itemArt.ts — tranh trang bị theo ô + phẩm chất, rương chương;
+             shipArt.ts — tàu nhìn ngang: thân tàu là tranh, buồm/dây/cờ/sóng vẽ bằng code (toạ độ cột, xà đo trên tranh);
+             pwa.ts — cài vào màn hình chính (iOS 3 bước, Android hộp thoại cài), toàn màn hình Android, service worker;
              icons.ts — biểu tượng pixel SVG từ bitmap chữ; tips.ts — mẹo hiện lúc chờ hồi sinh
+  art/       src/art/*.png — tranh đã hạ lưới (Vite gắn hash); gốc ở art/src/*.webp (thư mục art/ ở gốc repo)
   platform/  storage.ts — lưu hồ sơ (localStorage; đổi sang Capacitor Preferences khi lên app)
   vendor/pixelfx/  bản chép MIT của patch-gg/pixelfx (core + water, explosions, projectiles)
-tools/       balance-sim.ts (TTK, kinh tế biển mở), stage-sim.ts (bot chơi từng màn với 4 tàu, cả chương bằng lệnh hồ sơ,
+tools/       art.mjs (ảnh AI → ảnh pixel cho giao diện), balance-sim.ts (TTK, kinh tế biển mở), stage-sim.ts (bot chơi từng màn với 4 tàu, cả chương bằng lệnh hồ sơ,
              chạy lại nhật ký), visual-check.mjs, shots.mjs (bộ ảnh xem đồ hoạ), input-check.mjs, ui-check.mjs (đảo, màn,
              trang bị, nhiệm vụ, sự kiện), gallery.mjs (ảnh mô hình), check-assets.mjs
 ```
@@ -64,9 +77,13 @@ tools/       balance-sim.ts (TTK, kinh tế biển mở), stage-sim.ts (bot chơ
   men bờ (`BALANCE.steer`). Chuột giữ để lái tới điểm (`target`). Va chạm đảo dò 3 điểm dọc thân (mũi, giữa, đuôi).
 - Lõi phát `state.events` mỗi bước; `main.ts` biến sự kiện thành hiệu ứng, âm thanh, thông báo. Hành động ngoài bước
   (chọn thẻ, mua bán, cướp) gọi qua `act()` trong `main.ts` để xử lý ngay sự kiện chúng sinh ra.
-- Chế độ trong `main.ts`: title → starter (lần đầu chọn tàu) → hub (đảo) → map (Hải trình) → play (đang chọn thẻ: thời gian
+- Chế độ trong `main.ts`: title → starter (lần đầu chọn tàu) → hub (đảo nhà; trang Xưởng tàu… mở đè lên) → world (hải đồ)
+  → map (bản đồ chương) → play (đang chọn thẻ: thời gian
   ×`CARD_RULES.slowMo`, vẫn lái được) → trade (dừng hẳn) / pause → end (lệnh `finishStage`/`finishRun` cộng vào hồ sơ rồi lưu).
   Nút Ra khơi ở đảo vào thẳng màn kế tiếp (`currentStage`). Biển êm là luyện tập: không cộng hồ sơ.
+  Màn title/hub/world/map là tranh 2D phủ kín: vòng lặp không bước, không vẽ cảnh 3D (đỡ tốn pin); starter vẫn vẽ 3D.
+- Tranh 2D: `.scene` giữ đúng tỉ lệ ảnh và phủ kín màn hình, nút đặt theo % ảnh (`src/ui/maps.ts`), ảnh hiện kiểu pixel.
+  Đổi tranh: thay file trong `art/src/`, chạy `npm run art`, đo lại toạ độ (bãi đất, nút màn, cột buồm) nếu bố cục khác.
 - **Hồ sơ chỉ đổi qua lệnh**: `applyCommand(profile, cmd)` trong `core/profile.ts` là hàm thuần (làm trên bản sao), lệnh là JSON
   (`Command`), kết quả trận đi vào lệnh dưới dạng `StageResult`/`RunResult`. Giao diện gọi `runCommand` trong `main.ts`,
   không sửa `profile` trực tiếp. RNG trang bị có seed nằm trong hồ sơ; `Math.random` chỉ dùng để tạo id hồ sơ và seed màn.
@@ -107,12 +124,14 @@ tools/       balance-sim.ts (TTK, kinh tế biển mở), stage-sim.ts (bot chơ
 npm run typecheck          # luôn
 npm run sim                # khi đụng src/core hoặc src/data — TTK phải nằm trong mốc
 npm run stage-sim          # khi đụng màn, tàu, trang bị, hồ sơ — mọi màn thắng được với cả 4 tàu, nhật ký chạy lại khớp
-npm run build              # gồm check-assets
+npm run art                # khi đổi ảnh gốc trong art/src/ (sinh lại src/art/*.png, src/ui/art.ts, public/icons/)
+npm run build              # gồm check-assets (+ sinh sw.js cho bản cài vào màn hình chính)
 npm run visual-check       # khi đụng render/ui — xem ảnh trong .tmp/screenshots/
 npm run shots              # bộ ảnh đồ hoạ: tiêu đề, 4 đảo, giao tranh, chạng vạng, đêm, điện thoại (.tmp/shots/)
 npm run input-check        # khi đụng input/, core/ship.ts, phần lái trong core/game.ts
-npm run ui-check           # khi đụng ui/, main.ts, core/profile.ts, happen.ts — đảo, mở khóa, nhiệm vụ, màn, trang bị,
-                           # thẻ, tàu buôn, kho báu, Kraken, chạy lại nhật ký (.tmp/ui/)
+npm run ui-check           # khi đụng ui/, main.ts, core/profile.ts, happen.ts — đảo nhà, hải đồ, bản đồ chương, mở khóa,
+                           # nhiệm vụ, màn, trang bị, thẻ, tàu buôn, kho báu, Kraken, chạy lại nhật ký; 3 cỡ màn hình
+                           # (máy tính, điện thoại 844×390, iPhone 13 mini 812×375) (.tmp/ui/)
 npm run gallery            # khi đụng mô hình — 11 mô hình tàu/tháp, Kraken, xúc tu, cá voi, đảo đủ công trình (.tmp/gallery/)
 ```
 
@@ -121,7 +140,7 @@ Sim phải đạt: TTK tàu buôn 3–6 giây (Tàu Pháo 2–6), hải quân 8�
 Stage-sim phải đạt: mỗi cặp màn/tàu thắng ít nhất 2/4 lần; cả chương bằng hồ sơ thắng hết, lực chiến bám lực chiến đề xuất;
 Nhật ký thuyền trưởng đi hết 17 nhiệm vụ; mọi nhật ký trận chạy lại khớp. `ONLY=1-10` để chạy riêng một màn.
 
-Lần đầu chạy visual-check: `npx playwright install chromium`.
+Lần đầu chạy visual-check: `npx playwright install chromium` (hoặc đặt CHROME_PATH tới một Chromium có sẵn).
 Đọc ảnh chụp để xác nhận: không lỗi console, tàu rõ khối, góc bắn hiện khi có địch gần, HUD không chồng nút cảm ứng.
 
 ## 6. Skill nên dùng

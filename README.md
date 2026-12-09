@@ -1,6 +1,6 @@
 # Rương Đầu Lâu
 
-Game hải tặc pixel 3D dựng hoàn toàn bằng code (three.js). Bản thử nghiệm M3: vòng lặp chuyến (thẻ lên cấp, 8 vũ khí,
+Game hải tặc pixel 3D: trận đánh dựng bằng code (three.js), giao diện ngoài trận là tranh pixel (tranh AI đã hạ lưới). Bản thử nghiệm M3: vòng lặp chuyến (thẻ lên cấp, 8 vũ khí,
 truy nã, cá voi, tàu buôn lưu động, kho báu bí mật, Đô đốc Sắt, Kraken Vực Thẳm) và Hang ổ giữa các chuyến (3 tàu × 3 bậc,
 Lò rèn, Quán rượu, công trình, hợp đồng; tự lưu trong máy).
 
@@ -19,13 +19,17 @@ Trên Windows có thể nhấp đúp `chay-game.bat` thay cho hai lệnh trên. 
 
 Hồ sơ Hang ổ lưu trong trình duyệt (localStorage). Muốn chơi lại từ đầu: xoá dữ liệu trang của địa chỉ đang mở.
 
+**Chơi toàn màn hình trên điện thoại:** mở skullchest.vercel.app, trên iPhone chạm Chia sẻ → Thêm vào MH chính; trên Android
+bấm nút cài (biểu tượng tải xuống trên đảo) hoặc menu → Cài đặt ứng dụng. Mở game từ biểu tượng mới là không còn thanh địa chỉ.
+
 ## Lệnh khác
 
 | Lệnh | Việc |
 | --- | --- |
 | `npm run typecheck` | Kiểm tra kiểu TypeScript |
 | `npm run sim` | Mô phỏng cân bằng trên Node (TTK, chạy thử cả chuyến bằng bot) |
-| `npm run build` | Build vào `dist/` và chặn nếu có file ảnh/âm thanh ngoài |
+| `npm run build` | Build vào `dist/` (kèm `sw.js` cho bản cài vào màn hình chính), chặn âm thanh/mô hình và ảnh ngoài chỗ cho phép |
+| `npm run art` | Ảnh AI gốc (`art/src/`) → ảnh pixel cho giao diện (`src/art/`, `src/ui/art.ts`, `public/icons/`) |
 | `npm run visual-check` | Chụp ảnh máy tính + điện thoại, báo lỗi console và draw call (lần đầu: `npx playwright install chromium`) |
 | `npm run input-check` | Thử điều khiển trên điện thoại giả lập (cần lái ảo) và bàn phím: tàu phải quay đúng hướng |
 | `npm run shots` | Bộ ảnh xem đồ hoạ: tiêu đề, từng đảo, giao tranh, chạng vạng, ban đêm, điện thoại (lưu ở `.tmp/shots/`) |

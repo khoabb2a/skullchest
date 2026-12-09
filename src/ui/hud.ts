@@ -407,12 +407,15 @@ export class Hud {
       for (let k = 0; k < 6 && placed.some((q) => Math.abs(q.y - l.y) < (q.h + l.h) / 2 + 2 && Math.abs(q.x - l.x) < (q.w + l.w) / 2 + 4); k++) l.y += l.y < H / 2 ? 28 : -28;
       placed.push(l);
     }
-    // nhãn không đè bảng góc trên trái (đồng hồ, mục tiêu màn, nhiệm vụ) và góc trên phải (vàng, tạm dừng)
-    const obs = [$("clock").getBoundingClientRect(), $("tr").getBoundingClientRect()];
+    // nhãn không đè bảng góc trên trái (đồng hồ, mục tiêu màn, nhiệm vụ), góc trên phải (vàng, tạm dừng):
+    // đẩy xuống dưới bảng; không đè khoang hàng và nút kỹ năng ở đáy: đẩy lên trên
+    const top = [$("clock").getBoundingClientRect(), $("tr").getBoundingClientRect()];
+    const bottom = [$("cargoP").getBoundingClientRect(), $("skills").getBoundingClientRect()];
+    const hit = (l: Lab, r: DOMRect): boolean => r.height > 0 && l.x + l.w / 2 > r.left - 4 && l.x - l.w / 2 < r.right + 4 && l.y + l.h / 2 > r.top - 4 && l.y - l.h / 2 < r.bottom + 4;
     for (const l of labs) {
       l.x = Math.min(W - l.w / 2 - 4, Math.max(l.w / 2 + 4, l.x));
-      for (const r of obs)
-        if (r.height > 0 && l.x + l.w / 2 > r.left - 4 && l.x - l.w / 2 < r.right + 4 && l.y + l.h / 2 > r.top - 4 && l.y - l.h / 2 < r.bottom + 4) l.y = r.bottom + l.h / 2 + 6;
+      for (const r of top) if (hit(l, r)) l.y = r.bottom + l.h / 2 + 6;
+      for (const r of bottom) if (hit(l, r)) l.y = r.top - l.h / 2 - 6;
     }
     for (const l of labs) {
       l.e.style.left = `${l.x}px`;
