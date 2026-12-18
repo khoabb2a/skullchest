@@ -117,6 +117,8 @@ export interface Ship {
   /** Trạng thái AI. guard: id tàu đang hộ tống (thuyền vàng). */
   ai: { tx: number; tz: number; flee: number; side: number; guard?: number };
   hitFlash: number;
+  /** Gắn cứng trên tàu khác (khoang phóng của mẫu hạm): id tàu mẹ và vị trí theo thân tàu mẹ. */
+  attach: { to: number; x: number; z: number } | null;
   /** Khiên năng lượng (0 nếu không có): còn lại, tối đa, giây chờ trước khi hồi. */
   shield: number;
   shieldMax: number;
@@ -296,6 +298,7 @@ export type GameEvent =
   | { type: "skill"; skill: SkillId }
   | { type: "ult"; ult: UltId; x: number; z: number; pts: number[] }
   | { type: "ultReady" }
+  | { type: "launch"; x: number; z: number }
   | { type: "hazard"; hazard: HazardId; what: "warn" | "start" | "end" }
   | { type: "shield"; shipId: number; x: number; z: number; what: "hit" | "break" | "up" }
   | { type: "strike"; x: number; z: number; r: number; kind: Strike["kind"] }
@@ -427,6 +430,8 @@ export interface GameState {
   strikes: Strike[];
   hazard: HazardState;
   drones: Drone[];
+  /** Mẫu hạm đang có: nhịp thả tiêm kích, tàu tuần tra, khoang kế tiếp, tàu đã thả. */
+  carriers: { id: number; launch: number; patrol: number; k: number; fighters: number[]; patrols: number[] }[];
   focusId: number | null;
   xp: number;
   level: number;

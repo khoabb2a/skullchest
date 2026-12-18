@@ -7,6 +7,7 @@ import { TAU } from "./math";
 import type { GameState, Ship, StageState } from "./state";
 import { freeSeaPoint, islandRadiusAt } from "./world";
 import { chargeUlt } from "./ultimate";
+import { spawnCarrier } from "./carrier";
 import { ULT } from "../data/ultimates";
 
 // Màn chơi (GDD v2): mục tiêu theo loại màn, đợt địch, tháp pháo, thuyền vàng, thắng/thua, tính sao.
@@ -66,6 +67,7 @@ function spawnWave(state: GameState): void {
     const a = (k / Math.max(1, list.length)) * TAU;
     const s = spawnShip(state, SHIPS[id]!, [cx + Math.cos(a) * 3.5 * Math.min(1, k), cz + Math.sin(a) * 3.5 * Math.min(1, k)]);
     s.a = Math.atan2(p.x - s.x, p.z - s.z);
+    if (s.cls.carrier) spawnCarrier(state, s);
     return s.id;
   });
   if (S.def.kind === "boss" && S.wave === 0) S.targets = [S.waveIds[0]!];

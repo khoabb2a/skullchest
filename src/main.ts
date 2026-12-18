@@ -17,6 +17,7 @@ import { ULT, ULT_INFO } from "./data/ultimates";
 import { HAZARD_INFO } from "./data/hazards";
 import { useUltimate } from "./core/ultimate";
 import { setupHazard } from "./core/hazard";
+import { spawnCarrier } from "./core/carrier";
 import { PLAYER_SHIPS, SHIPS } from "./data/ships";
 import type { ShipClassDef } from "./data/types";
 import { CARD_RULES } from "./data/upgrades";
@@ -498,6 +499,10 @@ function handleEvents(events: GameEvent[]): void {
         } else hud.toast("Hết bão, khiên hồi lại", 1.4);
         break;
       }
+      case "launch":
+        view.pulse(e.x, e.z, 1.3, 0xff4a5a, 0.4);
+        sfx.swivel();
+        break;
       case "strike":
         view.ultImpact(e.x, e.z, e.r);
         sfx.boom(0.6);
@@ -870,6 +875,12 @@ Object.assign(window, {
       startStage(id ?? currentStage(profile));
     },
     map: () => toMap(),
+    /** Kiểm thử: thả một tàu (theo id dòng tàu) cạnh tàu ta; mẫu hạm kèm khoang phóng. */
+    spawnNear: (id: string, dx = 8, dz = 6) => {
+      const s = spawnShip(state, SHIPS[id]!, [state.player.x + dx, state.player.z + dz]);
+      if (s.cls.carrier) spawnCarrier(state, s);
+      return s.id;
+    },
     /** Kiểm thử: đổi hiểm họa của trận đang chơi. */
     hazard: (id: Parameters<typeof setupHazard>[1]) => setupHazard(state, id),
     world: () => toWorld(),

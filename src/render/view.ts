@@ -13,7 +13,7 @@ import { Sparks } from "./sparks";
 import { makeKrakenHead, makeTentacle, makeTower, makeTreasureMark, makeWhale, mineGeometry, projectileGeometry } from "./monsters";
 import { PAL } from "./palette";
 import { PixelRenderer } from "./pixel";
-import { engineColor, engineMounts, hullLength, makeLoot, makeShip, makeStack, type ShipModel } from "./ships";
+import { engineColor, engineMounts, fighterGeometry, hullLength, makeLoot, makeShip, makeStack, type ShipModel } from "./ships";
 import { TurretLayer } from "./turrets";
 import { UltFx } from "./ultfx";
 import { HazardFx } from "./hazardfx";
@@ -137,6 +137,9 @@ export class GameView {
   private readonly dq = new THREE.Quaternion();
   private readonly dv = new THREE.Vector3();
   private readonly dOne = new THREE.Vector3(1, 1, 1);
+  /** Tiêm kích của mẫu hạm: một InstancedMesh; vật rỗng giữ vị trí để đầu súng nhắm theo. */
+  private fighterMesh: THREE.InstancedMesh;
+  private readonly fighterObj = new Map<number, THREE.Object3D>();
   private projectiles = new Map<string, THREE.InstancedMesh>();
   private mineMesh: THREE.InstancedMesh;
   private lootMeshes = new Map<number, THREE.Mesh>();
@@ -230,6 +233,12 @@ export class GameView {
     this.droneMesh.visible = false;
     this.droneMesh.frustumCulled = false;
     this.world.add(this.droneMesh);
+    this.fighterMesh = new THREE.InstancedMesh(fighterGeometry(), litMaterial(), 16);
+    this.fighterMesh.count = 0;
+    this.fighterMesh.visible = false;
+    this.fighterMesh.frustumCulled = false;
+    this.fighterMesh.castShadow = true;
+    this.world.add(this.fighterMesh);
     this.mineMesh.frustumCulled = false;
     this.mineMesh.castShadow = true;
     this.mineMesh.count = 0;
@@ -427,8 +436,23 @@ export class GameView {
     // tàu và quái
     const seen = new Set<number>();
     const pl = state.player;
+    let fn = 0;
     for (const s of state.ships) {
       seen.add(s.id);
+      if (s.cls.model === "fighter") {
+        // tiêm kích: vẽ chung, không có mesh riêng
+        const f0 = prev.get(s.id);
+        const fx = f0 ? f0.x + (s.x - f0.x) * alpha : s.x, fz = f0 ? f0.z + (s.z - f0.z) * alpha : s.z, fa = f0 ? f0.a + angLerp(f0.a, s.a) * alpha : s.a;
+        let o = this.fighterObj.get(s.id);
+        if (!o) this.fighterObj.set(s.id, (o = new THREE.Object3D()));
+        o.position.set(fx, HOVER + 0.3 + Math.sin(t * 3 + s.id) * 0.06, fz);
+        o.rotation.set(0, fa, Math.sin(t * 2 + s.id) * 0.08);
+        if (s.sinking > 0 || fn >= this.fighterMesh.instanceMatrix.count) continue;
+        o.updateMatrix();
+        this.fighterMesh.setMatrixAt(fn++, o.matrix);
+        if (Math.random() < dt * 40) this.sparks.spawn(fx - Math.sin(fa) * 0.7, o.position.y, fz - Math.cos(fa) * 0.7, { vx: -Math.sin(fa) * 2, vy: 0, vz: -Math.cos(fa) * 2, life: 0.2, size: 0.16, grow: -0.5, color: PAL.engineFoe });
+        continue;
+      }
       let v = this.ships.get(s.id);
       if (!v) {
         const mk = s.cls.model;
@@ -438,6 +462,8 @@ export class GameView {
         const ec = engineColor(mk);
         v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z), fixed: mk === "tower", engines: monster || mk === "tower" ? [] : engineMounts(mk), engineCol: ec, engineHot: ec === PAL.plasma ? PAL.plasmaHot : 0xffe2b8 };
         model.group.rotation.order = "YXZ";
+        // khoang phóng dập dềnh cùng nhịp với mẫu hạm
+        if (s.attach) v.phase = this.ships.get(s.attach.to)?.phase ?? v.phase;
         this.world.add(model.group);
         this.ships.set(s.id, v);
       }
@@ -533,7 +559,11 @@ export class GameView {
         this.ships.delete(id);
       }
 
-    this.turrets.update(state, (id) => this.ships.get(id)?.model.group ?? null, dt);
+    this.fighterMesh.count = fn;
+    this.fighterMesh.visible = fn > 0;
+    if (fn) this.fighterMesh.instanceMatrix.needsUpdate = true;
+    for (const id of this.fighterObj.keys()) if (!seen.has(id)) this.fighterObj.delete(id);
+    this.turrets.update(state, (id) => this.ships.get(id)?.model.group ?? this.fighterObj.get(id) ?? null, dt);
     this.ultFx.update(state, this.ships.get(state.player.id)?.model.group ?? null, t, dt);
     this.hazardFx.update(state, t, dt);
     let dn = 0;

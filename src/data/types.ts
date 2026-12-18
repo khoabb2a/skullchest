@@ -14,7 +14,7 @@ export type CargoKind = "chest" | "crate" | "ironbox";
 export type LootKind = CargoKind | "map" | "pearl" | "shard";
 export type Rarity = "common" | "rare" | "epic";
 /** Hình dạng mô hình để phần vẽ dựng đúng con tàu / quái. */
-export type ModelKind = "sloop" | "brig" | "frigate" | "junk" | "merchant" | "navy" | "captain" | "admiral" | "goldship" | "trader" | "tower" | "kraken" | "tentacle";
+export type ModelKind = "sloop" | "brig" | "frigate" | "junk" | "merchant" | "navy" | "captain" | "admiral" | "goldship" | "trader" | "tower" | "kraken" | "tentacle" | "mothership" | "bay" | "fighter";
 /** Nội tại riêng của từng dòng tàu (GDD v2, mục "Tàu"). */
 export type ShipPassive = "lightLoad" | "crowdFire" | "longRange" | "steadyHold";
 /**
@@ -64,6 +64,22 @@ export interface WeaponDef {
   desc: string;
 }
 
+export interface CarrierDef {
+  /** Vị trí khoang phóng theo thân mẫu hạm: [x (dương = mạn phải), z (dương = mũi)]. */
+  bays: [number, number][];
+  bay: string;
+  fighter: string;
+  /** Mỗi bao lâu thả một tiêm kích, tối đa bao nhiêu chiếc cùng lúc. */
+  launchEvery: number;
+  maxFighters: number;
+  /** Mỗi bao lâu thả một tàu tuần tra, tối đa bao nhiêu chiếc cùng lúc. */
+  patrol: string;
+  patrolEvery: number;
+  maxPatrols: number;
+  /** Phần sát thương lọt qua khiên thân khi còn khoang phóng. */
+  shieldMult: number;
+}
+
 export interface ShipClassDef {
   id: string;
   name: string;
@@ -96,6 +112,8 @@ export interface ShipClassDef {
   skill?: SkillId;
   /** Khiên năng lượng tối đa (0 = không có): hấp thụ sát thương trước thân tàu, tự hồi khi ngớt giao tranh. */
   shield?: number;
+  /** Mẫu hạm: các khoang phóng gắn quanh thân, thả tiêm kích và tàu tuần tra; còn khoang thì thân có khiên. */
+  carrier?: CarrierDef;
   /** Tàu người chơi: tuyệt kỹ (nút lớn, nạp bằng giao tranh). */
   ultimate?: UltId;
 }

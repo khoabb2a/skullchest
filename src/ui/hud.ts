@@ -251,12 +251,13 @@ export class Hud {
     // thanh máu boss: Kraken đã trồi đầu, hoặc Đô đốc Sắt
     const tgt = state.stage && (state.stage.def.kind === "chase" || state.stage.def.kind === "boss") ? state.stage.targets[0] : undefined;
     const boss = state.ships.find((s) => s.sinking === 0 && ((s.cls.id === "kraken" && !s.hidden) || s.cls.id === "navy_admiral" || s.cls.id === "navy_captain" || s.id === tgt));
-    const bk = boss ? `${boss.id}|${Math.ceil((boss.hp / boss.cls.maxHp) * 100)}` : "";
+    const bays = boss?.cls.carrier ? state.ships.filter((b) => b.attach?.to === boss.id && b.alive && b.sinking === 0).length : 0;
+    const bk = boss ? `${boss.id}|${Math.ceil((boss.hp / boss.cls.maxHp) * 100)}|${bays}` : "";
     if (bk !== this.bossKey) {
       this.bossKey = bk;
       $("boss").hidden = !boss;
       if (boss) {
-        $("bossN").textContent = boss.cls.name;
+        $("bossN").textContent = bays ? `${boss.cls.name} · khiên: còn ${bays} khoang phóng` : boss.cls.name;
         $("bossB").style.width = `${Math.max(0, (boss.hp / boss.cls.maxHp) * 100)}%`;
       }
     }

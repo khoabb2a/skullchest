@@ -7,6 +7,7 @@ import type { GameState, Ship } from "./state";
 import { freeSeaPoint } from "./world";
 import { stagePlayerSunk } from "./stage";
 import { chargeKill } from "./ultimate";
+import { carrierShielded } from "./carrier";
 
 // Hành động dùng chung giữa vòng chơi chính và các sự kiện lớn: sinh tàu, gây sát thương, đánh chìm,
 // rơi đồ, Ngọc Biển, truy nã.
@@ -67,6 +68,11 @@ export function addWanted(state: GameState, n: number): void {
 
 export function damageShip(state: GameState, s: Ship, dmg: number): void {
   if (!s.alive || s.sinking > 0 || s.invuln > 0) return;
+  // mẫu hạm còn khoang phóng: khiên thân chặn phần lớn sát thương
+  if (s.cls.carrier && carrierShielded(state, s)) {
+    dmg *= s.cls.carrier.shieldMult;
+    state.events.push({ type: "shield", shipId: s.id, x: s.x, z: s.z, what: "hit" });
+  }
   if (s.shieldMax > 0 && state.hazard.storm <= 0) {
     const B = BALANCE.shield;
     if (s.shield > 0) {

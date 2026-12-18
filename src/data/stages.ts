@@ -161,13 +161,13 @@ export const STAGES: StageDef[] = [
     tip: "Bốn tháp và tuần tra đi kèm. Dùng kỹ năng riêng của tàu.",
   },
   {
-    id: "1-10", chapter: 1, n: 10, name: "Đô Đốc Sắt", kind: "boss", seed: 110, time: 240,
+    id: "1-10", chapter: 1, n: 10, name: "Mẫu Hạm Đô Đốc Sắt", kind: "boss", seed: 110, time: 240,
     map: { radius: R_TIGHT, islands: 2, chests: 2, dist: [30, 36], rocks: 10 },
     goal: 1, merchants: 2, patrols: [], wanted: false, waveDelay: 25,
-    waves: [["navy_admiral"], ["navy_patrol", "navy_patrol"]],
+    waves: [["mothership"], ["navy_patrol", "navy_patrol"]],
     star3: { kind: "hp", value: 50 }, power: 240,
     reward: { gold: 220, iron: 15 }, first: { gold: 450, wood: 20, iron: 30, pearls: 2, rubies: 20 },
-    tip: "Soái hạm bọc thép tới sau 25 giây: cướp vài tàu buôn để lên cấp trước.",
+    tip: "Mẫu hạm tới sau 25 giây, thân có khiên khi còn khoang phóng: phá 4 khoang phóng trước, rồi đánh thân. Cướp vài tàu buôn để lên cấp trước.",
   },
 ];
 

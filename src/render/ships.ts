@@ -413,6 +413,36 @@ function buildTrader(b: Builder, C: Scheme): void {
   decal(b, COIN, { y: PAL.gold, d: 0xb07a20 }, 0, 0.225, -0.3, 0.075);
 }
 
+// Mẫu hạm Đô đốc Sắt: thân thép đen dài, sàn bay giữa thân có đèn đường băng đỏ, bốn bệ khoang phóng (khoang là tàu riêng
+// gắn lên), tháp chỉ huy phía sau, huy hiệu cánh vàng ở mũi, bốn động cơ.
+function buildMothership(b: Builder, C: Scheme): void {
+  slab(b, [[0, 3.9], [0.9, 3.1], [1.55, 1.6], [1.95, -0.4], [1.9, -2.6], [1.5, -3.5], [-1.5, -3.5], [-1.9, -2.6], [-1.95, -0.4], [-1.55, 1.6], [-0.9, 3.1]], -0.3, 0.08, 0.42, C.top, { dt: 0.16, db: 0.2, side: C.hull, low: C.dark });
+  slab(b, rect(0, 0.2, 0.9, 6.0), 0.41, 0.42, 0.45, C.dark);
+  for (let z = -2.4; z <= 2.9; z += 0.5) for (const x of [-0.36, 0.36]) b.box(0.07, 0.03, 0.12, C.glow, { x, y: 0.46, z }, 1.8);
+  for (const [ox, oz] of [[1.3, 1.1], [-1.3, 1.1], [1.35, -1.5], [-1.35, -1.5]] as const) slab(b, rect(-ox, oz, 1.2, 1.4), 0.4, 0.42, 0.45, 0x15121c);
+  for (const s of [1, -1]) {
+    strip(b, [s * 1.5, 1.4], [s * 1.62, -2.5], 0.425, 0.06, C.accent, 1.5);
+    strip(b, [s * 0.75, 3.0], [s * 1.35, 1.7], 0.425, 0.06, C.trim);
+  }
+  decal(b, WINGS, { y: C.trim, r: C.accent }, 0, 0.455, 2.55, 0.12);
+  slab(b, rect(0, -2.75, 1.2, 0.8), 0.42, 0.66, 0.78, C.hull, { dt: 0.06, low: C.dark });
+  slab(b, rect(0, -2.78, 0.96, 0.56), 0.78, 0.78, 0.85, C.glass, { emit: 1.4 });
+  slab(b, rect(0, -2.78, 1.04, 0.64), 0.85, 0.87, 0.93, C.top, { dt: 0.03 });
+  for (const x of [-0.3, 0.32]) {
+    b.cyl(0.025, 0.03, 0.7, 4, C.dark, { x, y: 0.93, z: -2.9 });
+    b.box(0.06, 0.06, 0.06, C.glow, { x, y: 1.63, z: -2.9 }, 2);
+  }
+}
+
+// Khoang phóng: khối thép ngồi trên bệ của mẫu hạm, cửa hangar đỏ phát sáng trên nóc, đèn bốn góc.
+function buildBay(b: Builder, C: Scheme): void {
+  const y = 0.42;
+  slab(b, rect(0, 0, 1.0, 1.2), y, y + 0.12, y + 0.32, C.hull, { dt: 0.06, low: C.dark });
+  slab(b, rect(0, 0.05, 0.6, 0.72), y + 0.32, y + 0.32, y + 0.36, 0x3a0f16);
+  for (let i = 0; i < 3; i++) strip(b, [-0.24, -0.2 + i * 0.22], [0.24, -0.2 + i * 0.22], y + 0.365, 0.06, C.glow, 1.8);
+  for (const [x, z] of [[0.45, 0.55], [-0.45, 0.55], [0.45, -0.55], [-0.45, -0.55]] as const) b.box(0.08, 0.08, 0.08, C.glow, { x, y: y + 0.34, z }, 2.0);
+}
+
 // ---------------- bảng dòng tàu ----------------
 
 const ALLY = { glow: PAL.plasma, glass: 0x9ff6ff, trim: PAL.trimGold, accent: PAL.plasma };
@@ -465,6 +495,15 @@ const SPECS: Record<string, Spec> = {
     engines: [{ x: 0, y: 0.04, z: -2.62, r: 0.26 }, { x: 0.5, y: 0.04, z: -2.55, r: 0.2 }, { x: -0.5, y: 0.04, z: -2.55, r: 0.2 }],
     cargoZ: -1.0, cargoY: 0.3, mount: { bow: 0.3, deck: 0.42, side: 0.19 }, build: buildAdmiral,
   },
+  mothership: {
+    kind: "admiral", len: 7.4, scheme: { top: 0x3a3a48, hull: 0x2a2a34, dark: 0x18161e, ...FOE, trim: PAL.trimGold },
+    engines: [{ x: 0.6, y: 0.05, z: -3.78, r: 0.32 }, { x: -0.6, y: 0.05, z: -3.78, r: 0.32 }, { x: 1.25, y: 0.05, z: -3.62, r: 0.26 }, { x: -1.25, y: 0.05, z: -3.62, r: 0.26 }],
+    cargoZ: 0, cargoY: 0.45, mount: { bow: 0.42, deck: 0.46 }, build: buildMothership,
+  },
+  bay: {
+    kind: "admiral", len: 1.2, scheme: { top: 0x3a3a48, hull: 0x2a2a34, dark: 0x18161e, ...FOE, trim: PAL.trimGold },
+    engines: [], cargoZ: 0, cargoY: 0.8, mount: {}, build: buildBay,
+  },
   trader: {
     kind: "trader", len: 3.8, scheme: { top: 0x9a6aaa, hull: 0x7a4f8a, dark: 0x553665, ...AMBER, trim: PAL.gold },
     engines: [{ x: 0.36, y: 0.05, z: -2.15, r: 0.18 }, { x: -0.36, y: 0.05, z: -2.15, r: 0.18 }],
@@ -473,6 +512,18 @@ const SPECS: Record<string, Spec> = {
 };
 
 const specOf = (model: string): Spec => SPECS[model] ?? SPECS.merchant!;
+
+/** Tiêm kích (vẽ chung bằng InstancedMesh): phi tiêu trắng sọc đỏ, kính đỏ, một động cơ. */
+export function fighterGeometry(): THREE.BufferGeometry {
+  const b = new Builder(), C = SPECS.navy!.scheme;
+  slab(b, [[0, 0.75], [0.16, 0.2], [0.18, -0.5], [-0.18, -0.5], [-0.16, 0.2]], -0.06, 0.02, 0.12, C.top, { dt: 0.04, side: C.hull, low: C.dark });
+  const wing: P2[] = [[0.15, 0.1], [0.62, -0.35], [0.62, -0.55], [0.16, -0.45]];
+  for (const w of [wing, mx(wing)]) slab(b, w, -0.02, 0.01, 0.04, C.top, { dt: 0.02, side: C.hull, low: C.dark });
+  for (const s of [1, -1]) strip(b, [s * 0.3, -0.45], [s * 0.6, -0.5], 0.045, 0.05, C.accent);
+  slab(b, [[0, 0.45], [0.07, 0.25], [0.07, 0.05], [-0.07, 0.05], [-0.07, 0.25]], 0.1, 0.14, 0.18, C.glass, { dt: 0.02, emit: 1.4 });
+  engine(b, { x: 0, y: 0.02, z: -0.62, r: 0.09 }, PAL.engineFoe, C.dark, false);
+  return b.build()!;
+}
 
 /** Mô hình có trong bảng phi thuyền (quái, tháp pháo thì không). */
 export const hasSpec = (model: string): boolean => model in SPECS;

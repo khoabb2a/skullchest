@@ -14,6 +14,7 @@ import { generateIslands, islandDistance, OPEN_SEA } from "./world";
 import { hitter, stepStrikes, stepUltimate } from "./ultimate";
 import { setupHazard, stageHazard, stepHazard, stormOn } from "./hazard";
 import { setupDrones, stepDrones } from "./drones";
+import { stepCarriers } from "./carrier";
 import { ZERO_MODS } from "../data/upgrades";
 import type { StageDef } from "../data/stages";
 
@@ -68,6 +69,7 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     strikes: [],
     hazard: { id: null, next: 0, storm: 0, warned: false, zones: [] },
     drones: [],
+    carriers: [],
     focusId: null,
     xp: 0,
     level: 1,
@@ -123,6 +125,7 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   stepHappenings(state, dt);
   stepHazard(state, dt);
   stepDrones(state, dt);
+  stepCarriers(state, dt);
   const onHit = hitter(state);
   stepUltimate(state, dt, onHit);
   stepProjectiles(state, dt, onHit);
@@ -419,7 +422,7 @@ export function collectLoot(state: GameState, i: number): boolean {
 
 function stepAi(state: GameState, s: Ship, dt: number): void {
   // tàu buôn lưu động và Kraken do src/core/happen.ts điều khiển
-  if (s.sinking > 0 || s.faction === "trader" || s.faction === "monster") return;
+  if (s.sinking > 0 || s.faction === "trader" || s.faction === "monster" || s.attach) return;
   const p = state.player;
   const playerUp = p.alive && p.sinking === 0;
   const dP = Math.hypot(s.x - p.x, s.z - p.z);
