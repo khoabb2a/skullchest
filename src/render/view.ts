@@ -14,6 +14,7 @@ import { makeKrakenHead, makeTentacle, makeTower, makeTreasureMark, makeWhale, m
 import { PAL } from "./palette";
 import { PixelRenderer } from "./pixel";
 import { engineColor, engineMounts, hullLength, makeLoot, makeShip, makeStack, type ShipModel } from "./ships";
+import { TurretLayer } from "./turrets";
 import { Wake } from "./wake";
 import { makeWater, type WaterMesh } from "./water";
 
@@ -123,6 +124,7 @@ export class GameView {
   private islandModels = new Map<number, IslandModel>();
   private homeModel: IslandModel | null = null;
   private ships = new Map<number, ShipView>();
+  private turrets: TurretLayer;
   private projectiles = new Map<string, THREE.InstancedMesh>();
   private mineMesh: THREE.InstancedMesh;
   private lootMeshes = new Map<number, THREE.Mesh>();
@@ -203,6 +205,7 @@ export class GameView {
         this.scene.add(m);
       }
     this.mineMesh = new THREE.InstancedMesh(mineGeometry(), litMaterial(), 60);
+    this.turrets = new TurretLayer(this.world);
     this.mineMesh.frustumCulled = false;
     this.mineMesh.castShadow = true;
     this.mineMesh.count = 0;
@@ -483,6 +486,8 @@ export class GameView {
         v.stack?.geometry.dispose();
         this.ships.delete(id);
       }
+
+    this.turrets.update(state, (id) => this.ships.get(id)?.model.group ?? null, dt);
 
     // đảo: rương còn lại, vàng đã cất ở Hang ổ, cờ và chuông
     for (const I of state.islands) {

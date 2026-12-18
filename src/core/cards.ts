@@ -129,7 +129,7 @@ export function applyOffer(state: GameState, o: CardOffer): void {
         w.weaponId = o.weaponId;
         w.level = state.loadout.weaponLevel;
         w.cooldown = 0;
-      } else p.weapons.push({ hardpointId: hp, weaponId: o.weaponId, cooldown: 0, hasTarget: false, level: state.loadout.weaponLevel });
+      } else p.weapons.push({ hardpointId: hp, weaponId: o.weaponId, cooldown: 0, hasTarget: false, targetId: -1, level: state.loadout.weaponLevel });
     }
   }
   refreshPlayer(state);

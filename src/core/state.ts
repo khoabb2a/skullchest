@@ -31,6 +31,8 @@ export interface Weapon {
   cooldown: number;
   /** Có mục tiêu trong góc và tầm ở bước vừa rồi (để vẽ góc bắn sáng lên). */
   hasTarget: boolean;
+  /** Id tàu đang nhắm (-1 = không có), để phần vẽ xoay đầu súng. */
+  targetId: number;
   /** Cấp vũ khí trong chuyến (1..5). */
   level: number;
 }

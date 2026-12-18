@@ -10,7 +10,7 @@ export function createShip(id: number, cls: ShipClassDef, x: number, z: number, 
     hp: cls.maxHp,
     weapons: cls.hardpoints
       .filter((h) => loadout[h.id])
-      .map((h) => ({ hardpointId: h.id, weaponId: loadout[h.id] as string, cooldown: 0, hasTarget: false, level })),
+      .map((h) => ({ hardpointId: h.id, weaponId: loadout[h.id] as string, cooldown: 0, hasTarget: false, targetId: -1, level })),
     statuses: [],
     alive: true,
     sinking: 0,

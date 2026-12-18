@@ -182,6 +182,7 @@ export function autoFire(state: GameState, s: Ship, dt: number, force = false, d
     wpn.cooldown -= dt * (shocked ? 0 : fp.rate);
     const t = pickTarget(state, s, h, fp.range);
     wpn.hasTarget = !!t;
+    wpn.targetId = t ? t.id : -1;
     if (t && (wpn.cooldown <= 0 || force)) {
       fireAt(state, s, h, wpn, t, fp, dmgMult);
       wpn.cooldown = w.cooldown * (burning ? 1.2 : 1);
