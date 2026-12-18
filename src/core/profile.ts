@@ -78,6 +78,8 @@ export interface Profile {
   best: number;
   runs: number;
   sound: boolean;
+  /** Nhạc nền (riêng với tiếng động). */
+  music: boolean;
 }
 
 export const RES_KEYS: readonly (keyof Resources)[] = ["gold", "wood", "iron", "pearls", "shards", "rubies"];
@@ -108,6 +110,7 @@ export function newProfile(): Profile {
     best: 0,
     runs: 0,
     sound: true,
+    music: true,
   };
 }
 
@@ -169,6 +172,7 @@ export function parseProfile(json: string | null): Profile {
     p.best = num(o.best, 0);
     p.runs = num(o.runs, 0);
     p.sound = o.sound !== false;
+    p.music = o.music !== false;
     return p;
   } catch {
     return base;
@@ -359,6 +363,7 @@ export type Command =
   | { t: "toggleCrew"; officer: string }
   | { t: "upgradeBuilding"; building: BuildingId }
   | { t: "setSound"; on: boolean }
+  | { t: "setMusic"; on: boolean }
   | { t: "finishRun"; result: RunResult }
   | { t: "finishStage"; result: StageResult }
   | { t: "claimChest"; chapter: number; index: number }
@@ -503,6 +508,9 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       p.buildings[cmd.building] = lv + 1;
       return { ok: true, profile: p };
     }
+    case "setMusic":
+      p.music = cmd.on;
+      return { ok: true, profile: p };
     case "setSound":
       p.sound = cmd.on;
       return { ok: true, profile: p };

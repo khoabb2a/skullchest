@@ -3,6 +3,7 @@ import "@fontsource/vt323/latin-ext-400.css";
 import "@fontsource/vt323/vietnamese-400.css";
 import "./style.css";
 import { audioOn, setAudio, sfx, unlockAudio } from "./audio/sfx";
+import { musicEnabled, playMusic, setMusic, type Mood } from "./audio/music";
 import { chooseCard, openChoice } from "./core/cards";
 import { createGame, endRun, spawnShip, step, useSkill } from "./core/game";
 import { buyOffer, robTrader } from "./core/happen";
@@ -15,6 +16,7 @@ import { quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/re
 import { BALANCE } from "./data/balance";
 import { ULT, ULT_INFO } from "./data/ultimates";
 import { HAZARD_INFO } from "./data/hazards";
+import { regionOfChapter } from "./data/regions";
 import { useUltimate } from "./core/ultimate";
 import { setupHazard } from "./core/hazard";
 import { spawnCarrier } from "./core/carrier";
@@ -50,6 +52,7 @@ type Mode = "title" | "starter" | "hub" | "world" | "map" | "play" | "pause" | "
 let profile = parseProfile(loadText("profile"));
 profile.best = Math.max(profile.best, loadNumber("best"));
 setAudio(profile.sound);
+setMusic(profile.music);
 function saveProfile(): void {
   saveText("profile", JSON.stringify(profile));
 }
@@ -743,6 +746,14 @@ $("setSndB").onclick = () => {
   $("setSndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
   $("sndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
 };
+const musText = (): string => `Nhạc: ${musicEnabled() ? "bật" : "tắt"}`;
+$("setMusB").textContent = $("musB").textContent = musText();
+$("setMusB").onclick = $("musB").onclick = () => {
+  unlockAudio();
+  setMusic(!musicEnabled());
+  runCommand({ t: "setMusic", on: musicEnabled() });
+  $("setMusB").textContent = $("musB").textContent = musText();
+};
 $("setFsB").onclick = () => {
   $("setP").hidden = true;
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -800,9 +811,19 @@ let acc = 0;
 let last = performance.now();
 const DT = BALANCE.fixedDt;
 
+/** Bài nhạc theo màn hình đang mở: màn đầu, trạm nhà, vùng của màn đang chơi, boss khi boss đã ra. */
+function moodNow(): Mood | null {
+  if (mode === "title" || mode === "starter") return "title";
+  if (mode === "hub" || mode === "world" || mode === "map") return "hub";
+  const S = state.stage;
+  if ((S?.def.kind === "boss" && S.wave >= 0) || (state.happen.kraken && state.happen.kraken.phase >= 2 && state.happen.kraken.phase < 4)) return "boss";
+  return `r${S ? (regionOfChapter(S.def.chapter)?.id ?? 1) : 1}` as Mood;
+}
+
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  playMusic(moodNow());
   if (mode !== "play") sfx.engineOff();
   if (mode === "play") {
     // đang chọn thẻ: thời gian chậm lại nhưng vẫn lái được

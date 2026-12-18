@@ -4,6 +4,11 @@ let ctx: AudioContext | null = null;
 let enabled = true;
 let recentBooms: number[] = [];
 
+/** AudioContext dùng chung (null khi chưa mở khoá âm thanh). */
+export function audioCtx(): AudioContext | null {
+  return ctx;
+}
+
 export function audioOn(): boolean {
   return enabled;
 }
