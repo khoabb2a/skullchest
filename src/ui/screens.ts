@@ -31,7 +31,7 @@ const ic = (name: string): string => `<i class="ic">${icon(name)}</i>`;
 
 export const RARITY: Record<Rarity, string> = { common: "Thường", rare: "Hiếm", epic: "Sử thi" };
 const RES_ICON: Record<keyof Resources, string> = { gold: "coin", wood: "wood", iron: "iron", pearls: "pearl", shards: "shard", rubies: "ruby" };
-const RES_NAME: Record<keyof Resources, string> = { gold: "vàng", wood: "gỗ", iron: "thép", pearls: "Ngọc Biển", shards: "mảnh bản vẽ", rubies: "Hồng Ngọc" };
+const RES_NAME: Record<keyof Resources, string> = { gold: "vàng", wood: "gỗ", iron: "thép", pearls: "Ngọc Sao", shards: "mảnh bản vẽ", rubies: "Hồng Ngọc" };
 
 /** Giá: từng loại tài nguyên một biểu tượng; thiếu thì tô đỏ. */
 export function costHtml(c: Cost, have?: Resources): string {
@@ -163,11 +163,11 @@ export type HubTab = "ships" | "gear" | "forge" | "build";
 /** Trang mở từ đảo: Xưởng tàu (4 thẻ), Quán rượu, Thử thách, Chợ. Hải đồ là màn riêng. */
 export type HubNav = "yard" | "crew" | "trial" | "market";
 
-const SHEET_TITLE: Record<HubNav, string> = { yard: "Xưởng tàu", crew: "Quán rượu", trial: "Thử thách", market: "Chợ đảo" };
+const SHEET_TITLE: Record<HubNav, string> = { yard: "Xưởng tàu", crew: "Quán rượu", trial: "Thử thách", market: "Chợ trạm" };
 const TAB_TITLE: Record<HubTab, string> = { ships: "Xưởng tàu", gear: "Kho báu", forge: "Lò rèn", build: "Công trình" };
 
 /** Nhãn nút "Đi" của nhiệm vụ theo nơi làm. */
-const QUEST_GO: Record<QuestDef["where"], string> = { sea: "Ra khơi", map: "Hải trình", shipyard: "Xưởng tàu", gear: "Trang bị", forge: "Vũ khí" };
+const QUEST_GO: Record<QuestDef["where"], string> = { sea: "Xuất kích", map: "Hành trình", shipyard: "Xưởng tàu", gear: "Trang bị", forge: "Vũ khí" };
 
 /** Trang khóa: tính năng mở ở cấp nào, có gì. */
 function lockHtml(p: Profile, title: string, ids: FeatureId[]): string {
@@ -178,7 +178,7 @@ function lockHtml(p: Profile, title: string, ids: FeatureId[]): string {
       return `<li class="${ok ? "ok" : ""}">${ic(ok ? "check" : "lock")}<span>Cấp ${f.level}: ${esc(f.name)}${f.ready ? "" : ` <span class="note">(bản sau)</span>`}</span></li>`;
     })
     .join("");
-  return `<div class="lockP">${ic("lock")}<h3>${esc(title)}</h3><ul>${rows}</ul><p class="note">Thuyền trưởng đang cấp ${p.captain.level}. Thắng màn ở Hải trình để lên cấp.</p></div>`;
+  return `<div class="lockP">${ic("lock")}<h3>${esc(title)}</h3><ul>${rows}</ul><p class="note">Thuyền trưởng đang cấp ${p.captain.level}. Thắng màn ở Hành trình để lên cấp.</p></div>`;
 }
 
 /** Chấm đỏ: chỗ nào trên đảo đang có việc làm được ngay. */
@@ -350,7 +350,7 @@ export class HubScreen {
       const body = $("hubBody");
       if (this.nav === "crew") body.innerHTML = featureOpen(p, "tavern") ? this.tavern(p) : lockHtml(p, "Quán rượu", ["tavern"]);
       else if (this.nav === "trial") body.innerHTML = lockHtml(p, "Thử thách", ["dungeon", "tower", "bosshunt", "arena"]);
-      else if (this.nav === "market") body.innerHTML = lockHtml(p, "Chợ đảo", ["market"]);
+      else if (this.nav === "market") body.innerHTML = lockHtml(p, "Chợ trạm", ["market"]);
       else if (this.tab === "forge" && !featureOpen(p, "forge")) body.innerHTML = lockHtml(p, "Lò rèn", ["forge"]);
       else body.innerHTML = this.tab === "ships" ? this.ships(p) : this.tab === "gear" ? this.gear(p) : this.tab === "forge" ? this.forge(p) : this.build(p);
       bindActs(body, (a, id, v) => this.act(a, id, v));
@@ -376,7 +376,7 @@ export class HubScreen {
   private act(act: string, id: string, value: string): void {
     const p = this.getProfile();
     if (act === "buyShip") this.run({ t: "buildShip", ship: id }, `Đã đóng ${SHIPS[id]!.name}!`);
-    else if (act === "select") this.run({ t: "selectShip", ship: id }, `Ra khơi bằng ${SHIPS[id]!.name}`);
+    else if (act === "select") this.run({ t: "selectShip", ship: id }, `Xuất kích bằng ${SHIPS[id]!.name}`);
     else if (act === "level") this.run({ t: "upgradeShip", ship: id }, `${SHIPS[id]!.name} lên cấp ${shipLevel(p, id) + 1}`);
     else if (act === "learn") this.run({ t: "learnBlueprint", weapon: id }, `Đã học bản vẽ ${WEAPONS[id]!.name}`);
     else if (act === "slot") {
@@ -436,7 +436,7 @@ export class HubScreen {
       void shipMods;
       return `<div class="item${cur ? " cur" : ""}${!own ? " dim" : ""}">${shipCardHtml(id, Math.max(1, lv)).replace("</h3>", own ? ` <span class="badge">Cấp ${lv}</span></h3>` : "</h3>")}${act}</div>`;
     });
-    return `${p.ships[p.ship] ? this.slots(p) : ""}<div class="items">${items.join("")}</div><p class="note">Xưởng đóng tàu cấp ${p.buildings.shipyard}. Vũ khí tháo ra lắp sang tàu khác được, miễn phí.</p>`;
+    return `${p.ships[p.ship] ? this.slots(p) : ""}<div class="items">${items.join("")}</div><p class="note">Xưởng phi thuyền cấp ${p.buildings.shipyard}. Vũ khí tháo ra lắp sang tàu khác được, miễn phí.</p>`;
   }
 
   /** Sơ đồ ổ vũ khí của tàu đang dùng (nhìn từ trên, mũi lên trên): bấm một ổ rồi chọn vũ khí khởi đầu hợp với ổ đó. */
@@ -465,7 +465,7 @@ export class HubScreen {
     return `<div class="sect">Lắp vũ khí theo ổ: ${esc(S.name)} cấp ${Math.max(1, shipLevel(p, p.ship))}</div>
       <div class="slotEd"><div class="slotMap"><svg viewBox="-1.8 -2.8 3.6 5.6" aria-hidden="true">${paths}</svg>${pins}</div>
       <div class="slotPick"><p><b>${esc(hpName(sel))}</b> · ổ ${slotSize(sel) === "L" ? "lớn" : "nhỏ"} (${slotSize(sel)}) · bắn ${sel.arcDeg >= 360 ? "mọi hướng" : `góc ${sel.arcDeg}°`}</p>${pick || `<p class="note">Chưa biết vũ khí nào hợp với ổ này. Học thêm bản vẽ ở Lò rèn.</p>`}
-      <p class="note">Vũ khí khởi đầu cho mỗi ổ khi ra khơi; trong màn, thẻ lên cấp vẫn lắp thêm hoặc nâng cấp.</p></div></div>`;
+      <p class="note">Vũ khí khởi đầu cho mỗi ổ khi xuất kích; trong màn, thẻ lên cấp vẫn lắp thêm hoặc nâng cấp.</p></div></div>`;
   }
 
   private gear(p: Profile): string {
@@ -522,7 +522,7 @@ export class HubScreen {
     const lv = p.buildings.forge ?? 1;
     return `<div class="sect">Bản vẽ vũ khí</div><div class="items">${bps.join("")}</div>
       <div class="sect">Lắp sẵn trên ${esc(S.name)}</div><div class="equip">${rows}</div>
-      <p class="note">Lò rèn cấp ${lv}${lv >= 2 ? ": vũ khí lắp sẵn ra khơi ở cấp 2" : ""}. Ghép 3 mảnh bản vẽ (rơi từ tàu địch, Đô đốc Sắt, Kraken, kho báu) để học một bản vẽ.</p>`;
+      <p class="note">Lò rèn cấp ${lv}${lv >= 2 ? ": vũ khí lắp sẵn xuất kích ở cấp 2" : ""}. Ghép 3 mảnh bản vẽ (rơi từ tàu địch, Đô đốc Sắt, Quái Xúc Tu, kho báu) để học một bản vẽ.</p>`;
   }
 
   private tavern(p: Profile): string {
@@ -548,14 +548,14 @@ export class HubScreen {
       const next = lv < max ? `<p>Cấp ${lv + 1}: ${esc(B.levels[lv]!.desc)}</p><div class="row2">${costHtml(B.levels[lv]!.cost, p.res)}<button data-act="build" data-id="${B.id}" ${why ? "disabled" : ""}>${lv ? "Nâng cấp" : "Xây"}</button></div>` : `<span class="badge">Cấp cao nhất</span>`;
       return `<div class="item${lv || !why ? "" : " dim"}"><h3>${ic(ICON[B.id])}${esc(B.name)} <span class="badge">Cấp ${lv}/${max}</span></h3><p class="stats">${esc(cur)}</p>${next}</div>`;
     });
-    return `<div class="items">${items.join("")}</div><p class="note">Công trình mới hiện ngay trên đảo Hang ổ.</p>`;
+    return `<div class="items">${items.join("")}</div><p class="note">Công trình mới hiện ngay trên trạm Hang ổ.</p>`;
   }
 }
 
 // ---------------- báo cáo cuối chuyến ----------------
 
 export function endReport(state: GameState, r: RunReport | null): string {
-  if (!r) return `<h3>Biển êm</h3><p>Chế độ luyện tập: không mang tài nguyên về.</p>`;
+  if (!r) return `<h3>Vùng lặng</h3><p>Chế độ luyện tập: không mang tài nguyên về.</p>`;
   const got = costHtml({ gold: r.gold, wood: r.wood, iron: r.iron, pearls: r.pearls, shards: r.shards });
   const bps = r.blueprints.length ? `<h3>Bản vẽ mới</h3><p>${r.blueprints.map((w) => esc(WEAPONS[w]?.name ?? w)).join(", ")}</p>` : "";
   const dup = r.duplicateShards ? `<p class="note">Bản vẽ trùng đổi thành ${r.duplicateShards} mảnh.</p>` : "";
@@ -572,14 +572,14 @@ export function fmtTime(sec: number): string {
 }
 
 export function star3Text(s: Star3): string {
-  return s.kind === "hp" ? `Còn từ ${s.value}% máu khi thắng` : s.kind === "time" ? `Xong trong ${fmtTime(s.value)}` : `Một lần cập bến cất từ ${s.value} món`;
+  return s.kind === "hp" ? `Còn từ ${s.value}% máu khi thắng` : s.kind === "time" ? `Xong trong ${fmtTime(s.value)}` : `Một lần cập cảng cất từ ${s.value} món`;
 }
 
 /** Mục tiêu của màn, viết cho người chơi. */
 export function goalText(d: StageDef): string {
   switch (d.kind) {
     case "raid":
-      return `Chở ${d.goal} món hàng về bến`;
+      return `Chở ${d.goal} món hàng về cảng`;
     case "fleet":
       return `Sống sót qua ${d.goal} đợt tàu địch`;
     case "chase":
@@ -842,7 +842,7 @@ export function stageEndHtml(d: StageDef, stars: [boolean, boolean, boolean], wo
   if (!r) return list;
   const S = r.stage;
   const got = r.gold + r.wood + r.iron + r.pearls + r.shards > 0 ? costHtml({ gold: r.gold, wood: r.wood, iron: r.iron, pearls: r.pearls, shards: r.shards }) : "Không có hàng nào";
-  const keep = S && !S.won ? `<p class="note">Thua màn: giữ lại ${Math.round(S.kept * 100)}% số đã cất về bến.</p>` : "";
+  const keep = S && !S.won ? `<p class="note">Thua màn: giữ lại ${Math.round(S.kept * 100)}% số đã cất về cảng.</p>` : "";
   const rw = S && S.won ? `<h3>Thưởng màn</h3><p>${costHtml(S.reward)}${Object.keys(S.first).length ? ` · <b class="gold">Lần đầu:</b> ${costHtml(S.first)}` : ""}</p>` : "";
   const cap = `<p>Thuyền trưởng +${r.captainXp} kinh nghiệm${r.captainLevels ? ` · <b class="gold">lên cấp!</b>` : ""}</p>`;
   const gear = r.gear.length ? `<h3>Trang bị</h3><p class="gearDrop">${r.gear.map((it) => `<span class="drop" style="--rc:${RARITIES[it.rarity]!.color}">${artImg(gearArt(it.slot, it.rarity))}<span>${esc(itemName(it))}</span></span>`).join("")}</p>` : "";

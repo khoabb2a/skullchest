@@ -25,9 +25,9 @@ export const GEAR_SLOTS: SlotDef[] = [
   { id: "ordnance", name: "Hỏa lực", icon: "powder", main: "damage", base: 0.05, subs: ["crit", "aoe", "range", "reload"], unlock: 1 },
   { id: "hull", name: "Giáp vỏ tàu", icon: "planks", main: "maxHp", base: 0.06, subs: ["armor", "regen", "damage"], unlock: 1 },
   { id: "loader", name: "Cơ cấu nạp đạn", icon: "reload", main: "reload", base: 0.05, subs: ["crit", "damage", "statusDur"], unlock: 3 },
-  { id: "sails", name: "Bộ buồm", icon: "sail", main: "speed", base: 0.035, subs: ["cargoSlow", "pickup", "maxHp"], unlock: 3 },
-  { id: "figurehead", name: "Tượng mũi tàu", icon: "hull", main: "skillCd", base: 0.04, subs: ["regen", "pickup", "bankGold"], unlock: 5 },
-  { id: "compass", name: "La bàn cổ", icon: "spyglass", main: "crit", base: 0.025, subs: ["statusDur", "aoe", "range"], unlock: 5 },
+  { id: "sails", name: "Buồm năng lượng", icon: "sail", main: "speed", base: 0.035, subs: ["cargoSlow", "pickup", "maxHp"], unlock: 3 },
+  { id: "figurehead", name: "Mũi húc", icon: "hull", main: "skillCd", base: 0.04, subs: ["regen", "pickup", "bankGold"], unlock: 5 },
+  { id: "compass", name: "Bản đồ sao", icon: "spyglass", main: "crit", base: 0.025, subs: ["statusDur", "aoe", "range"], unlock: 5 },
 ];
 
 /** Giá trị một dòng phụ ở phẩm chất Trắng (phẩm chất cao hơn nhân thêm). armor là số cộng thẳng. */
@@ -72,9 +72,9 @@ export interface GearPassive {
 
 export const GEAR_PASSIVES: GearPassive[] = [
   { id: "fire", name: "Đạn Lửa", desc: "Mọi phát bắn có 8% gây Cháy", element: { type: "burn", chance: 0.08 } },
-  { id: "storm", name: "Sét La Bàn", desc: "Mọi phát bắn có 7% gây Tê liệt", element: { type: "shock", chance: 0.07 } },
+  { id: "storm", name: "Sét Tinh Đồ", desc: "Mọi phát bắn có 7% gây Tê liệt", element: { type: "shock", chance: 0.07 } },
   { id: "breach", name: "Thép Xé Vỏ", desc: "Mọi phát bắn có 10% gây Thủng vỏ", element: { type: "breach", chance: 0.1 } },
-  { id: "wind", name: "Gió Thuận", desc: "+6% tốc độ, kỹ năng hồi nhanh hơn 6%", mods: { speed: 0.06, skillCd: 0.06 } },
+  { id: "wind", name: "Gió Mặt Trời", desc: "+6% tốc độ, kỹ năng hồi nhanh hơn 6%", mods: { speed: 0.06, skillCd: 0.06 } },
   { id: "ward", name: "Thần Hộ Mệnh", desc: "+8% máu, hồi 0,5% máu mỗi giây khi yên", mods: { maxHp: 0.08, regen: 0.005 } },
 ];
 

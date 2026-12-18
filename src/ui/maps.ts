@@ -54,12 +54,12 @@ export interface HomeBuilding {
 }
 
 export const HOME_BUILDINGS: HomeBuilding[] = [
-  { id: "lighthouse", art: "b-lighthouse", name: "Hải đăng", sub: "Hải đồ", x: 35.3, y: 37.6, go: { to: "map" }, building: "lighthouse" },
+  { id: "lighthouse", art: "b-lighthouse", name: "Đài thiên văn", sub: "Tinh đồ", x: 35.3, y: 37.6, go: { to: "map" }, building: "lighthouse" },
   { id: "forge", art: "b-forge", name: "Lò rèn", sub: "Vũ khí", x: 50.4, y: 37.6, go: { to: "yard", tab: "forge" }, feature: "forge", building: "forge" },
   { id: "vault", art: "b-vault", name: "Kho báu", sub: "Trang bị", x: 65.4, y: 37.6, go: { to: "yard", tab: "gear" } },
   { id: "shipyard", art: "b-shipyard", name: "Xưởng tàu", sub: "Tàu", x: 34.3, y: 61.2, go: { to: "yard", tab: "ships" }, building: "shipyard" },
   { id: "market", art: "b-market", name: "Chợ", sub: "Cửa hàng", x: 50.3, y: 61.2, go: { to: "market" }, feature: "market" },
-  { id: "tavern", art: "b-tavern", name: "Quán rượu", sub: "Thủy thủ", x: 66.5, y: 61.2, go: { to: "crew" }, feature: "tavern", building: "tavern" },
+  { id: "tavern", art: "b-tavern", name: "Quán rượu", sub: "Phi hành đoàn", x: 66.5, y: 61.2, go: { to: "crew" }, feature: "tavern", building: "tavern" },
 ];
 
 // ---------------- hải đồ thế giới ----------------

@@ -22,6 +22,7 @@ export function unlockAudio(): void {
 }
 
 let lastShield = 0;
+let hum: { o: OscillatorNode; o2: OscillatorNode; f: BiquadFilterNode; g: GainNode } | null = null;
 const jitter = (): number => 1 + (Math.random() * 2 - 1) * 0.1;
 
 function noise(dur: number, freq: number, vol: number, type: BiquadFilterType = "lowpass"): void {
@@ -63,15 +64,20 @@ export const sfx = {
     noise(0.55, 380, 0.4 * vol);
     tone(95, 38, 0.32, 0.26 * vol, "sine");
   },
+  /** Súng nhỏ: tiếng laser "píu". */
   swivel(): void {
-    noise(0.12, 1400, 0.08, "bandpass");
+    tone(1500, 420, 0.08, 0.04, "square");
+    noise(0.06, 2600, 0.04, "bandpass");
   },
+  /** Đạn tan, thả mìn: xèo điện. */
   splash(): void {
-    noise(0.3, 1600, 0.1, "bandpass");
+    noise(0.25, 2200, 0.08, "highpass");
+    tone(620, 200, 0.15, 0.03, "sine");
   },
+  /** Trúng thân tàu: tiếng kim loại va. */
   wood(): void {
-    noise(0.25, 600, 0.3, "bandpass");
-    tone(220, 90, 0.18, 0.08, "triangle");
+    noise(0.2, 1800, 0.2, "bandpass");
+    tone(240, 170, 0.14, 0.08, "square");
   },
   coin(): void {
     tone(880, 880, 0.06, 0.06);
@@ -84,9 +90,43 @@ export const sfx = {
     noise(0.45, 240, 0.55);
     tone(160, 60, 0.3, 0.18, "sawtooth");
   },
+  /** Chuông cập cảng: hợp âm điện tử ngân. */
   bell(): void {
-    tone(660, 650, 0.6, 0.08, "triangle");
-    setTimeout(() => tone(990, 980, 0.5, 0.06, "triangle"), 180);
+    tone(880, 870, 0.7, 0.06, "sine");
+    setTimeout(() => tone(1320, 1310, 0.6, 0.05, "sine"), 120);
+    setTimeout(() => tone(1760, 1750, 0.5, 0.035, "triangle"), 240);
+  },
+  /** Tiếng ù động cơ người chơi: mạnh dần theo tốc độ (0..1); gọi mỗi khung. */
+  engine(level: number): void {
+    if (!ctx || !enabled) {
+      if (hum) hum.g.gain.value = 0;
+      return;
+    }
+    if (!hum) {
+      const o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = "sawtooth";
+      o2.type = "square";
+      o.frequency.value = 55;
+      o2.frequency.value = 82.5;
+      f.type = "lowpass";
+      f.frequency.value = 320;
+      g.gain.value = 0;
+      o.connect(f);
+      o2.connect(f);
+      f.connect(g).connect(ctx.destination);
+      o.start();
+      o2.start();
+      hum = { o, o2, f, g };
+    }
+    const t = ctx.currentTime, k = Math.max(0, Math.min(1, level));
+    hum.g.gain.setTargetAtTime(0.012 + k * 0.022, t, 0.15);
+    hum.o.frequency.setTargetAtTime(50 + k * 28, t, 0.2);
+    hum.o2.frequency.setTargetAtTime(75 + k * 42, t, 0.2);
+    hum.f.frequency.setTargetAtTime(260 + k * 380, t, 0.2);
+  },
+  /** Tắt tiếng động cơ (ngoài trận). */
+  engineOff(): void {
+    if (hum && ctx) hum.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
   },
   /** Tù và trầm: cá voi, Kraken, Đô đốc. */
   horn(low = 1): void {

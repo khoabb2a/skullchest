@@ -29,7 +29,7 @@ export interface OfficerDef {
 
 export const OFFICERS: OfficerDef[] = [
   {
-    id: "navigator", name: "Bà Ba Hải Đồ", role: "Hoa tiêu", desc: "+10% tốc độ tàu", cost: { gold: 300 }, stats: { speed: 0.1 },
+    id: "navigator", name: "Bà Ba Tinh Đồ", role: "Hoa tiêu", desc: "+10% tốc độ tàu", cost: { gold: 300 }, stats: { speed: 0.1 },
     portrait: ["...rrrr...", "..rrrrrr..", "..ssssss..", ".sseesees.", ".ssssssss.", "..ssmmss..", "...ssss...", "..bbbbbb..", ".bbbwwbbb.", ".bbbbbbbb."],
   },
   {
@@ -45,7 +45,7 @@ export const OFFICERS: OfficerDef[] = [
     portrait: ["..kkkkkk..", ".kkkkkkkk.", ".kssssssk.", ".kseesesk.", ".kssssssk.", "..ssmmss..", "...ssss...", "..gggggg..", ".ggyyyygg.", ".gggggggg."],
   },
   {
-    id: "bosun", name: "Chú Rùa", role: "Thủy thủ trưởng", desc: "+1 sức chở", cost: { gold: 500 }, stats: { cargo: 1 },
+    id: "bosun", name: "Chú Rùa", role: "Phi hành đoàn trưởng", desc: "+1 sức chở", cost: { gold: 500 }, stats: { cargo: 1 },
     portrait: ["..bbbbbb..", ".bbbbbbbb.", "..ssssss..", ".sseesees.", ".ssssssss.", ".sggggggs.", "..gggggg..", "..wwbbww..", ".wwbbbbww.", ".wbbbbbbw."],
   },
   {
@@ -76,12 +76,12 @@ export const BUILDINGS: BuildingDef[] = [
     id: "forge", name: "Lò rèn", start: 1,
     levels: [
       { cost: {}, desc: "Học bản vẽ vũ khí hiếm bằng mảnh bản vẽ" },
-      { cost: { gold: 600, iron: 15 }, desc: "Vũ khí lắp sẵn ra khơi ở cấp 2" },
+      { cost: { gold: 600, iron: 15 }, desc: "Vũ khí lắp sẵn xuất kích ở cấp 2" },
       { cost: { gold: 1400, iron: 30, pearls: 2 }, desc: "Học được bản vẽ sử thi" },
     ],
   },
   {
-    id: "shipyard", name: "Xưởng đóng tàu", start: 1,
+    id: "shipyard", name: "Xưởng phi thuyền", start: 1,
     levels: [
       { cost: {}, desc: "Đóng tàu thứ 2, nâng tàu tới cấp 3" },
       { cost: { gold: 900, wood: 30 }, desc: "Đóng tàu thứ 3 và 4, nâng tàu tới cấp 4" },
@@ -96,14 +96,14 @@ export const BUILDINGS: BuildingDef[] = [
     ],
   },
   {
-    id: "harbor", name: "Bến cảng mở rộng", start: 0,
+    id: "harbor", name: "Cảng sao mở rộng", start: 0,
     levels: [
       { cost: { gold: 350, wood: 15 }, desc: "Cất hàng nhanh hơn 30%" },
       { cost: { gold: 800, wood: 25, iron: 10 }, desc: "Thêm 1 ô khoang an toàn: món dưới cùng không rơi khi trúng đạn" },
     ],
   },
   {
-    id: "lighthouse", name: "Hải đăng", start: 0,
+    id: "lighthouse", name: "Đài thiên văn", start: 0,
     levels: [
       { cost: { gold: 400, wood: 10, iron: 10 }, desc: "Nhận 4 hợp đồng thay vì 3" },
       { cost: { gold: 900, iron: 20 }, desc: "Chỉ cần 1 mảnh bản đồ để tìm kho báu bí mật" },
@@ -184,13 +184,13 @@ export interface ContractDef {
 }
 
 export const CONTRACTS: ContractDef[] = [
-  { kind: "sinkNavy", title: "Đánh chìm {n} tàu hải quân", tiers: [{ n: 2, reward: { gold: 150, shards: 1 } }, { n: 3, reward: { gold: 230, shards: 1 } }, { n: 5, reward: { gold: 380, shards: 2 } }] },
+  { kind: "sinkNavy", title: "Đánh chìm {n} tàu tuần tra", tiers: [{ n: 2, reward: { gold: 150, shards: 1 } }, { n: 3, reward: { gold: 230, shards: 1 } }, { n: 5, reward: { gold: 380, shards: 2 } }] },
   { kind: "sinkMerchant", title: "Cướp {n} tàu buôn", tiers: [{ n: 3, reward: { gold: 100 } }, { n: 5, reward: { gold: 180, shards: 1 } }, { n: 8, reward: { gold: 300, shards: 1 } }] },
-  { kind: "bigHaul", title: "Cất {n} món trong một lần cập bến", tiers: [{ n: 4, reward: { gold: 150 } }, { n: 5, reward: { gold: 220, shards: 1 } }, { n: 6, reward: { gold: 320, shards: 1 } }] },
+  { kind: "bigHaul", title: "Cất {n} món trong một lần cập cảng", tiers: [{ n: 4, reward: { gold: 150 } }, { n: 5, reward: { gold: 220, shards: 1 } }, { n: 6, reward: { gold: 320, shards: 1 } }] },
   { kind: "bankGold", title: "Cất {n} vàng trong một chuyến", tiers: [{ n: 400, reward: { gold: 120 } }, { n: 700, reward: { gold: 200, shards: 1 } }, { n: 1100, reward: { gold: 320, shards: 2 } }] },
   { kind: "noSink", title: "Không để tàu chìm cả chuyến", tiers: [{ n: 1, reward: { gold: 160, shards: 1 } }] },
   { kind: "treasure", title: "Đào kho báu bí mật", tiers: [{ n: 1, reward: { gold: 200, pearls: 1 } }] },
-  { kind: "kraken", title: "Hạ Kraken Vực Thẳm", tiers: [{ n: 1, reward: { gold: 450, pearls: 2 } }], minCaptain: 2 },
+  { kind: "kraken", title: "Hạ Quái Xúc Tu Vực Thẳm", tiers: [{ n: 1, reward: { gold: 450, pearls: 2 } }], minCaptain: 2 },
   { kind: "wanted", title: "Bị truy nã {n} sao mà vẫn sống", tiers: [{ n: 2, reward: { gold: 150 } }, { n: 3, reward: { gold: 260, shards: 1 } }] },
   { kind: "trade", title: "Mua hàng của tàu buôn lưu động", tiers: [{ n: 1, reward: { gold: 90, shards: 1 } }] },
   { kind: "admiral", title: "Đánh chìm Đô đốc Sắt", tiers: [{ n: 1, reward: { gold: 320, pearls: 1 } }] },

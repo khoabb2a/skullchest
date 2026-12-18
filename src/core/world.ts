@@ -3,7 +3,7 @@ import { makeRng, TAU, type Rng } from "./math";
 import type { Island } from "./state";
 
 /** Tên đảo kho báu; vị trí trong danh sách là chủ đề cột mốc mà phần vẽ dựng cho đảo đó. */
-export const TREASURE_NAMES = ["Đảo Dừa", "Đảo Sọ Khỉ", "Vịnh Rùa", "Đảo Bão", "Đảo Chuông", "Mũi Hải Âu"];
+export const TREASURE_NAMES = ["Hành Tinh Pha Lê", "Hành Tinh Sọ Khỉ", "Trạm Vòm Rùa", "Trạm Bão Điện", "Trạm Ra-đa", "Hành Tinh Drone"];
 
 /** Bán kính bờ đảo theo góc θ (đo bằng atan2(z, x) quanh tâm đảo). Shader nước dùng đúng hàm này. */
 export function islandRadiusAt(I: Island, theta: number): number {
@@ -61,7 +61,7 @@ export function generateIslands(seed: number, L: MapLayout = OPEN_SEA): Island[]
     const a = base + (i / n) * TAU + rng.range(-0.3, 0.3);
     const fort = !!L.fort && i === n - 1;
     const d = fort ? L.dist[1] : rng.range(L.dist[0], L.dist[1]);
-    const name = names.splice(rng.int(0, names.length - 1), 1)[0] ?? `Đảo ${i + 1}`;
+    const name = names.splice(rng.int(0, names.length - 1), 1)[0] ?? `Trạm ${i + 1}`;
     const I = makeIsland(rng, id++, "treasure", name, Math.cos(a) * d, Math.sin(a) * d, fort ? rng.range(5.6, 6.2) : rng.range(4.8, 5.8), fort ? 0 : L.chests);
     if (fort) I.fort = true;
     out.push(I);

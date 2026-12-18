@@ -15,7 +15,7 @@ export const FEATURES: FeatureDef[] = [
   { id: "forge", level: 3, name: "Lò rèn: học bản vẽ, đổi vũ khí lắp sẵn", ready: true },
   { id: "merge", level: 5, name: "Ghép đồ", ready: true },
   { id: "tavern", level: 7, name: "Quán rượu: sĩ quan đi cùng", ready: true },
-  { id: "market", level: 7, name: "Chợ đảo", ready: false },
+  { id: "market", level: 7, name: "Chợ trạm", ready: false },
   { id: "dungeon", level: 10, name: "Phó bản ngày", ready: false },
   { id: "evolve", level: 12, name: "Tiến hóa tàu", ready: false },
   { id: "tower", level: 15, name: "Tháp Vực Thẳm", ready: false },

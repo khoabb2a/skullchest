@@ -48,7 +48,7 @@ async function run(name, width, height, touch) {
   await page.click('.item.pick[data-id="sloop"] button');
   await wait(600);
   check(await ev(() => window.__rdl.mode === "hub" && window.__rdl.profile.ship === "sloop"), "chọn Xuồng Tia Chớp, vào Hang ổ");
-  check(await page.locator("#hubQuest").isVisible() && (await page.locator("#hubQuest").innerText()).includes("Ra khơi màn 1-1"), "nhật ký thuyền trưởng: nhiệm vụ đầu tiên");
+  check(await page.locator("#hubQuest").isVisible() && (await page.locator("#hubQuest").innerText()).includes("Xuất kích màn 1-1"), "nhật ký thuyền trưởng: nhiệm vụ đầu tiên");
   check((await page.locator("#homeBlds .bld").count()) === 6, "đảo nhà có 6 công trình");
   await shot("home");
   const bld = async (id) => {

@@ -5,7 +5,7 @@ import type { WeaponDef } from "./types";
 export const WEAPONS: Record<string, WeaponDef> = {
   bronze_cannon: {
     id: "bronze_cannon",
-    name: "Đại bác đồng",
+    name: "Pháo plasma",
     rarity: "common",
     tags: ["blackpowder"],
     allowed: ["port", "starboard", "bow"],
@@ -21,7 +21,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   },
   swivel_gun: {
     id: "swivel_gun",
-    name: "Súng xoay",
+    name: "Súng laser xoay",
     rarity: "common",
     tags: ["rapid"],
     allowed: ["deck", "bow"],
@@ -37,7 +37,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   },
   grapeshot: {
     id: "grapeshot",
-    name: "Pháo chùm",
+    name: "Đại bác chùm",
     rarity: "common",
     tags: ["blackpowder", "rapid"],
     allowed: ["port", "starboard"],
@@ -53,7 +53,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   },
   chainshot: {
     id: "chainshot",
-    name: "Đạn xích",
+    name: "Lưới điện",
     rarity: "common",
     tags: ["control"],
     allowed: ["bow", "stern"],
@@ -66,11 +66,11 @@ export const WEAPONS: Record<string, WeaponDef> = {
     projectileSpeed: 13,
     status: { type: "torn_sails", chance: 0.65, duration: 4 },
     look: "chain",
-    desc: "65% gây Rách buồm: địch chậm 40%",
+    desc: "65% gây Hỏng động cơ: địch chậm 40%",
   },
   heavy_cannon: {
     id: "heavy_cannon",
-    name: "Đại bác nặng",
+    name: "Pháo nặng",
     rarity: "rare",
     tags: ["blackpowder"],
     allowed: ["port", "starboard"],
@@ -88,7 +88,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   },
   mortar: {
     id: "mortar",
-    name: "Súng cối",
+    name: "Pháo vòng cung",
     rarity: "rare",
     tags: ["blackpowder"],
     allowed: ["deck"],
@@ -107,7 +107,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   },
   sea_mine: {
     id: "sea_mine",
-    name: "Mìn nước",
+    name: "Mìn từ trường",
     rarity: "rare",
     tags: ["control", "blackpowder"],
     allowed: ["stern"],
@@ -126,7 +126,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   },
   spirit_flame: {
     id: "spirit_flame",
-    name: "Pháo lửa Hải Linh",
+    name: "Pháo lửa Tinh Linh",
     rarity: "epic",
     tags: ["seaspirit", "rapid"],
     allowed: ["bow", "deck"],
@@ -153,7 +153,7 @@ export const ENEMY_WEAPONS: Record<string, WeaponDef> = {
     desc: "Pháo nhỏ trên tháp canh",
   },
   fort_mortar: {
-    id: "fort_mortar", name: "Cối tháp", rarity: "common", tags: ["blackpowder"], allowed: ["deck"],
+    id: "fort_mortar", name: "Pháo vòng cung tháp", rarity: "common", tags: ["blackpowder"], allowed: ["deck"],
     damage: 55, count: 1, spreadDeg: 0, armorPen: 10, range: 13, cooldown: 5.5, projectileSpeed: 8, aoe: 2.2, lob: true, look: "mortar",
     desc: "Đạn cối có vòng đỏ báo trước điểm rơi",
   },

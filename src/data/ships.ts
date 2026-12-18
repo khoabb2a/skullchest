@@ -3,10 +3,10 @@ import type { HardpointDef, ShipClassDef, SkillId } from "./types";
 
 /** Tên, mô tả, biểu tượng của kỹ năng (nút kỹ năng, màn chọn tàu, Xưởng). */
 export const SKILL_INFO: Record<SkillId, { name: string; short: string; desc: string; icon: string }> = {
-  windSurge: { name: "Căng buồm", short: "Căng buồm", desc: "Tăng tốc, quay gắt hơn, gỡ Rách buồm", icon: "sail" },
+  windSurge: { name: "Tăng tốc", short: "Tăng tốc", desc: "Tăng tốc, quay gắt hơn, gỡ Hỏng động cơ", icon: "sail" },
   patch: { name: "Vá tàu", short: "Vá tàu", desc: `Đổi 1 món hàng lấy ${BALANCE.skills.patch.healFrac * 100}% máu`, icon: "patch" },
   focusVolley: { name: "Loạt đạn tập trung", short: "Loạt pháo", desc: `Mọi khẩu có mục tiêu bắn ngay, +${Math.round((BALANCE.skills.focusVolley.damageMult - 1) * 100)}% sát thương`, icon: "volley" },
-  dash: { name: "Lướt sóng", short: "Lướt sóng", desc: `Phóng vụt về trước, miễn thương ${String(BALANCE.skills.dash.invuln).replace(".", ",")} giây`, icon: "dash" },
+  dash: { name: "Phóng vút", short: "Phóng vút", desc: `Phóng vụt về trước, miễn thương ${String(BALANCE.skills.dash.invuln).replace(".", ",")} giây`, icon: "dash" },
   barrage: { name: "Pháo kích", short: "Pháo kích", desc: `${BALANCE.skills.barrage.shells} quả đạn cối rơi quanh mục tiêu gần nhất`, icon: "barrage" },
   lockHold: { name: "Khóa kho", short: "Khóa kho", desc: `${BALANCE.skills.lockHold.duration} giây trúng đạn không rơi hàng`, icon: "lockHold" },
 };
@@ -189,7 +189,7 @@ export const SHIPS: Record<string, ShipClassDef> = {
   },
   navy_patrol: {
     id: "navy_patrol",
-    name: "Tàu tuần tra hải quân",
+    name: "Tàu tuần tra",
     faction: "navy",
     model: "navy",
     maxHp: 380,
@@ -321,7 +321,7 @@ export const SHIPS: Record<string, ShipClassDef> = {
   },
   kraken: {
     id: "kraken",
-    name: "Kraken Vực Thẳm",
+    name: "Quái Xúc Tu Vực Thẳm",
     faction: "monster",
     model: "kraken",
     maxHp: 2800,

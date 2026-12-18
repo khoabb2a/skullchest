@@ -209,7 +209,7 @@ export function shipBlock(p: Profile, id: string): string | null {
   if (!p.ship) return "Chọn tàu đầu trước";
   const b = nextBuild(p);
   if (!b) return "Đã đủ tàu";
-  if ((p.buildings.shipyard ?? 0) < b.yard) return `Cần Xưởng đóng tàu cấp ${b.yard}`;
+  if ((p.buildings.shipyard ?? 0) < b.yard) return `Cần Xưởng phi thuyền cấp ${b.yard}`;
   if (!canAfford(p, b.cost)) return "Chưa đủ tài nguyên";
   return null;
 }
@@ -220,7 +220,7 @@ export function levelBlock(p: Profile, id: string): string | null {
   if (lv <= 0) return "Chưa có tàu";
   if (lv >= SHIP_MAX_LEVEL) return "Đã cấp cao nhất";
   const L = SHIP_LEVELS[lv - 1]!;
-  if ((p.buildings.shipyard ?? 0) < L.yard) return `Cần Xưởng đóng tàu cấp ${L.yard}`;
+  if ((p.buildings.shipyard ?? 0) < L.yard) return `Cần Xưởng phi thuyền cấp ${L.yard}`;
   if (!canAfford(p, L.cost)) return "Chưa đủ tài nguyên";
   return null;
 }

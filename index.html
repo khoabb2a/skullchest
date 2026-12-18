@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1c2140">
-<meta name="description" content="Hải chiến pixel: tự lái tàu, cướp hàng, chất rương lên boong và chở về bến.">
+<meta name="description" content="Hải chiến pixel: tự lái tàu, cướp hàng, chất rương lên lưng tàu và chở về cảng.">
 <!-- cài vào màn hình chính: mở toàn màn hình như app (iOS dùng các thẻ apple-*, Android dùng manifest) -->
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" href="./icons/favicon-32.png">
@@ -28,19 +28,19 @@
   <div id="boss" hidden><div id="bossN"></div><div class="meter boss"><b id="bossB"></b></div></div>
   <div id="hurt" aria-hidden="true"></div>
   <div id="tags"></div>
-  <div id="sunkO" hidden><div class="sunkC"><div class="sunkH">TÀU CHÌM</div><div class="sunkS">Tàu mới ra khơi sau</div><div id="sunkN">10</div><div id="sunkL"></div><div id="sunkTip"></div></div></div>
+  <div id="sunkO" hidden><div class="sunkC"><div class="sunkH">TÀU CHÌM</div><div class="sunkS">Tàu mới xuất kích sau</div><div id="sunkN">10</div><div id="sunkL"></div><div id="sunkTip"></div></div></div>
   <div id="toast" class="pnl"></div>
   <div id="cargoP" class="pnl">
     <div id="cargoI" aria-hidden="true"></div>
     <div id="cargoT">Khoang trống</div>
     <div class="meter shield" aria-label="Khiên năng lượng"><b id="shieldB"></b></div>
     <div class="meter" aria-label="Thân tàu"><b id="hullB"></b></div>
-    <div class="lvrow"><span id="lvN">Cấp 1</span><div class="meter xp" aria-label="Ngọc Biển"><b id="xpB"></b></div></div>
+    <div class="lvrow"><span id="lvN">Cấp 1</span><div class="meter xp" aria-label="Ngọc Sao"><b id="xpB"></b></div></div>
   </div>
-  <div id="help" class="pnl">WASD / mũi tên: lái theo hướng · giữ chuột trên biển: lái tới đó<br>Pháo tự bắn khi địch vào góc mạn · Bấm vào tàu địch để đánh dấu</div>
+  <div id="help" class="pnl">WASD / mũi tên: lái theo hướng · giữ chuột trong không gian: lái tới đó<br>Pháo tự bắn khi địch vào góc mạn · Bấm vào tàu địch để đánh dấu</div>
   <div id="skills">
     <button class="ult" id="ultB" aria-label="Tuyệt kỹ"><i></i><b class="ic"></b><span>Tuyệt kỹ</span></button>
-    <button class="skill" data-skill="windSurge" aria-label="Căng buồm"><b class="ic" data-icon="sail"></b><span>Căng buồm</span><i></i></button>
+    <button class="skill" data-skill="windSurge" aria-label="Tăng tốc"><b class="ic" data-icon="sail"></b><span>Tăng tốc</span><i></i></button>
     <button class="skill" data-skill="patch" aria-label="Vá tàu"><b class="ic" data-icon="patch"></b><span>Vá tàu</span><i></i></button>
     <button class="skill big" data-skill="focusVolley" aria-label="Loạt pháo tập trung"><b class="ic" data-icon="volley"></b><span>Loạt pháo</span><i></i></button>
   </div>
@@ -51,8 +51,8 @@
   <div class="scene" data-art="splash" aria-hidden="true"></div>
   <div class="titleBox">
     <h1 class="logo">RƯƠNG<span>ĐẦU LÂU</span></h1>
-    <p class="tagline">Cướp tàu buôn, chất rương lên boong, chở về bến trước khi hết giờ.</p>
-    <div class="row"><button class="pri" id="hubB">Vào đảo</button><button id="startB">Hải trình</button><button id="easyB">Biển êm</button><button id="sndB">Âm thanh: bật</button></div>
+    <p class="tagline">Cướp tàu buôn, chất rương lên lưng tàu, chở về cảng trước khi hết giờ.</p>
+    <div class="row"><button class="pri" id="hubB">Vào trạm</button><button id="startB">Hành trình</button><button id="easyB">Vùng lặng</button><button id="sndB">Âm thanh: bật</button></div>
     <p class="note" id="bestT"></p>
     <p class="note">Bản thử nghiệm v2 · giai đoạn A</p>
   </div>
@@ -67,8 +67,8 @@
 <div class="ov world" id="worldO" hidden>
   <div class="scene" id="worldScene" data-art="world"><canvas id="worldFog" aria-hidden="true"></canvas><div id="worldMarks"></div></div>
   <div class="topBar">
-    <button id="worldBackB" class="back" aria-label="Về đảo">Đảo</button>
-    <h2>Hải đồ</h2>
+    <button id="worldBackB" class="back" aria-label="Về trạm">Trạm</button>
+    <h2>Tinh đồ</h2>
     <div id="worldStars" class="pill"></div>
   </div>
   <div id="worldCard" class="sheetCard" hidden></div>
@@ -76,8 +76,8 @@
 <div class="ov world" id="mapO" hidden>
   <div class="scene" id="mapScene" data-art="region-1-1"><svg class="route" id="mapRoute" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><div id="mapPath"></div></div>
   <div class="topBar">
-    <button id="mapBackB" class="back" aria-label="Về hải đồ">Hải đồ</button>
-    <h2 id="mapH">Vịnh Ngọc Bích</h2>
+    <button id="mapBackB" class="back" aria-label="Về tinh đồ">Tinh đồ</button>
+    <h2 id="mapH">Tinh Vân Ngọc Bích</h2>
     <div id="mapStars" class="pill"></div>
     <div id="mapChests" class="chests"></div>
   </div>
@@ -91,7 +91,7 @@
     <div id="seStars" class="bigStars"></div>
     <p class="note" id="seWhy"></p>
     <div id="seBody"></div>
-    <div class="row"><button class="pri" id="seNextB">Màn tiếp</button><button id="seAgainB">Đánh lại</button><button id="seHomeB">Về đảo</button></div>
+    <div class="row"><button class="pri" id="seNextB">Màn tiếp</button><button id="seAgainB">Đánh lại</button><button id="seHomeB">Về trạm</button></div>
   </div>
 </div>
 <div class="ov home" id="homeO" hidden>
@@ -107,7 +107,7 @@
     <button data-nav="trial" class="side"><i class="ic lk" data-icon="lock"></i><b class="ic" data-icon="swords"></b><span>Thử thách</span></button>
   </div>
   <div class="homeFoot">
-    <button id="mapB" class="side" aria-label="Hải đồ"><b class="ic" data-icon="map"></b><span>Hải đồ</span></button>
+    <button id="mapB" class="side" aria-label="Tinh đồ"><b class="ic" data-icon="map"></b><span>Tinh đồ</span></button>
     <button class="pri sail" id="sailB"><span>RA KHƠI</span><small id="sailNext"></small></button>
   </div>
   <div id="setP" class="setP pnl" hidden>
@@ -120,7 +120,7 @@
 <div class="ov sheet" id="hubO" hidden>
   <div class="card hub">
     <div class="hubTop">
-      <button id="hubHomeB" class="back" aria-label="Về đảo">Đảo</button>
+      <button id="hubHomeB" class="back" aria-label="Về trạm">Trạm</button>
       <h2 id="hubH">Xưởng tàu</h2>
       <div id="sheetRes" class="res"></div>
     </div>
@@ -136,11 +136,11 @@
     <h2>Tàu buôn lưu động</h2>
     <p class="note" id="tradeGold"></p>
     <div id="tradeRow" class="offers"></div>
-    <div class="row"><button class="pri" id="leaveB">Giương buồm rời đi</button><button class="danger" id="robB">Cướp tàu (+1 sao truy nã)</button></div>
+    <div class="row"><button class="pri" id="leaveB">Giương buồm năng lượng rời đi</button><button class="danger" id="robB">Cướp tàu (+1 sao truy nã)</button></div>
   </div>
 </div>
 <div class="ov" id="pauseO" hidden><div class="card"><h2>Tạm dừng</h2><div id="pauseC" class="contracts"></div><div class="row"><button class="pri" id="resB">Tiếp tục</button><button id="quitB">Kết thúc chuyến</button></div></div></div>
-<div class="ov" id="endO" hidden><div class="card wide"><h2 id="endH"></h2><div class="big" id="endG"></div><div class="endCols"><table id="endTb"></table><div id="endR"></div></div><p class="note" id="endN"></p><div class="row"><button class="pri" id="toHubB">Về Hang ổ</button><button id="againB">Ra khơi lần nữa</button></div></div></div>
+<div class="ov" id="endO" hidden><div class="card wide"><h2 id="endH"></h2><div class="big" id="endG"></div><div class="endCols"><table id="endTb"></table><div id="endR"></div></div><p class="note" id="endN"></p><div class="row"><button class="pri" id="toHubB">Về Hang ổ</button><button id="againB">Xuất kích lần nữa</button></div></div></div>
 <div class="ov" id="installO" hidden>
   <div class="card install" role="dialog" aria-labelledby="instH">
     <div class="instTop"><img id="instIcon" src="./icons/icon-192.png" alt="" width="64" height="64"><div><h2 id="instH">Chơi toàn màn hình</h2><p id="instP">Thêm Rương Đầu Lâu vào màn hình chính để mở như một app: không thanh địa chỉ, không bị che nút.</p></div></div>

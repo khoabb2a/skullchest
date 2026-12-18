@@ -79,7 +79,7 @@ const input = new InputManager({
 });
 const hud = new Hud((s) => {
   unlockAudio();
-  if (mode === "play" && !useSkillNow(s)) hud.toast(s === "patch" ? "Vá tàu cần 1 món hàng trên boong" : "Chưa sẵn sàng", 1.2, true);
+  if (mode === "play" && !useSkillNow(s)) hud.toast(s === "patch" ? "Vá tàu cần 1 món hàng trên lưng tàu" : "Chưa sẵn sàng", 1.2, true);
 }, () => {
   unlockAudio();
   useUltNow();
@@ -135,7 +135,7 @@ function updateQuestHud(dt: number): void {
   }
   const prog = Math.min(q.n, questProgress(profile, q, stageCounts(state)));
   const done = prog >= q.n;
-  hud.setQuest(done ? `${q.text}: xong! Về đảo nhận thưởng` : q.n > 1 ? `${q.text} ${prog}/${q.n}` : q.text, done, done ? null : questTarget(state, q));
+  hud.setQuest(done ? `${q.text}: xong! Về trạm nhận thưởng` : q.n > 1 ? `${q.text} ${prog}/${q.n}` : q.text, done, done ? null : questTarget(state, q));
   if (done && questDoneId !== q.id) {
     questDoneId = q.id;
     hud.toast(`Xong nhiệm vụ: ${q.text}`, 2.4, true);
@@ -176,7 +176,7 @@ function useSkillNow(s: Parameters<typeof useSkill>[1]): boolean {
 function useUltNow(): void {
   if (mode !== "play" || state.choice) return;
   if (state.ult.charge < ULT.max) {
-    hud.toast("Tuyệt kỹ chưa đầy: đánh địch, hạ tàu, chở hàng về bến để nạp", 1.4, true);
+    hud.toast("Tuyệt kỹ chưa đầy: đánh địch, hạ tàu, chở hàng về cảng để nạp", 1.4, true);
     return;
   }
   if (act(() => useUltimate(state))) recorder?.action("ult");
@@ -286,7 +286,7 @@ function startStage(id: string): void {
 
 function goalLine(id: string): string {
   const d = stageById(id)!;
-  return d.kind === "raid" ? `chở ${d.goal} món về bến` : d.kind === "fleet" ? `sống sót qua ${d.goal} đợt` : d.kind === "chase" ? "hạ thuyền vàng" : d.kind === "fort" ? `phá ${d.goal} tháp pháo` : "hạ soái hạm";
+  return d.kind === "raid" ? `chở ${d.goal} món về cảng` : d.kind === "fleet" ? `sống sót qua ${d.goal} đợt` : d.kind === "chase" ? "hạ thuyền vàng" : d.kind === "fort" ? `phá ${d.goal} tháp pháo` : "hạ soái hạm";
 }
 
 /** Kết thúc màn: cộng thưởng qua lệnh finishStage, hiện sao và phần thưởng. */
@@ -337,7 +337,7 @@ function newRun(endless: boolean): void {
   hud.setSignature(state.loadout.signature);
   hud.setUltimate(state.baseCls.ultimate ?? null);
   input.signature = state.loadout.signature;
-  hud.toast(endless ? "Biển êm: không đồng hồ, không hải quân (luyện tập)" : "Ra khơi! Kiếm rương ở các đảo", 2.6);
+  hud.toast(endless ? "Vùng lặng: không đồng hồ, không đội tuần tra (luyện tập)" : "Xuất kích! Kiếm rương ở các trạm", 2.6);
   sfx.bell();
 }
 
@@ -378,17 +378,17 @@ function showEnd(): void {
   const before = profile.best;
   if (!state.endless) report = runCommand({ t: "finishRun", result: runResult(state) }).report ?? null;
   const g = state.stats.gold;
-  const rank = g >= 1500 ? ["Huyền thoại biển khơi", "Cờ vàng"] : g >= 700 ? ["Thuyền trưởng gan dạ", "Cờ bạc"] : ["Thủy thủ tập sự", "Cờ đồng"];
+  const rank = g >= 1500 ? ["Huyền thoại không gian khơi", "Cờ vàng"] : g >= 700 ? ["Thuyền trưởng gan dạ", "Cờ bạc"] : ["Phi hành đoàn tập sự", "Cờ đồng"];
   $("endH").textContent = rank[0]!;
   const S = state.stats;
   const rows: [string, string | number][] = [
     ["Tàu buôn bị cướp", S.sunkMerchants],
-    ["Tàu hải quân bị chìm", S.sunkNavy],
+    ["Tàu đội tuần tra bị chìm", S.sunkNavy],
     ...(S.sunkAdmiral ? ([["Đô đốc Sắt", "đã chìm"]] as [string, string][]) : []),
-    ...(S.krakenKilled ? ([["Kraken Vực Thẳm", "đã hạ"]] as [string, string][]) : []),
+    ...(S.krakenKilled ? ([["Quái Xúc Tu Vực Thẳm", "đã hạ"]] as [string, string][]) : []),
     ...(S.treasures ? ([["Kho báu bí mật", S.treasures]] as [string, number][]) : []),
     ["Chuyến hàng lớn nhất", `${S.biggestHaul} món`],
-    ["Hàng mất trên biển", `${S.lostCargo} món`],
+    ["Hàng mất trong không gian", `${S.lostCargo} món`],
     ["Số lần chìm tàu", S.timesSunk],
     ["Truy nã cao nhất", `${S.wantedPeak} sao`],
     ["Cấp trong chuyến", state.level],
@@ -456,7 +456,7 @@ function closeTrade(): void {
 
 // ---------------- sự kiện lõi → hình, tiếng, chữ ----------------
 
-const LOOT_TEXT: Record<string, string> = { chest: "+1 rương", crate: "+1 thùng", ironbox: "+1 hòm thép", map: "+1 mảnh bản đồ", pearl: "+1 Ngọc Hải Linh", shard: "+1 mảnh bản vẽ" };
+const LOOT_TEXT: Record<string, string> = { chest: "+1 rương", crate: "+1 thùng", ironbox: "+1 hòm thép", map: "+1 mảnh bản đồ", pearl: "+1 Ngọc Tinh Linh", shard: "+1 mảnh bản vẽ" };
 
 function handleEvents(events: GameEvent[]): void {
   const p = state.player;
@@ -532,7 +532,7 @@ function handleEvents(events: GameEvent[]): void {
         const s = state.ships.find((o) => o.id === e.shipId);
         if (e.faction === "merchant") hud.toast("Cướp được tàu buôn!");
         else if (s?.cls.id === "navy_admiral") hud.toast("Đô đốc Sắt đã chìm! Chiến lợi phẩm lớn", 3, true);
-        else if (e.faction === "navy") hud.toast("Đánh chìm tàu hải quân!");
+        else if (e.faction === "navy") hud.toast("Đánh chìm tàu tuần tra!");
         else if (e.faction === "trader") hud.toast("Tàu buôn lưu động chìm, hàng trôi khắp nơi!");
         else if (s?.cls.id === "tentacle") hud.toast("Chặt đứt một xúc tu!", 1.4);
         break;
@@ -557,18 +557,18 @@ function handleEvents(events: GameEvent[]): void {
         hud.toast("Trúng đạn! Rơi mất một món", 1.6);
         break;
       case "full":
-        hud.toast("Boong đầy! Về Hang ổ cất vàng", 1.6);
+        hud.toast("Lưng tàu đầy! Về Hang ổ cất vàng", 1.6);
         break;
       case "levelup":
         sfx.level();
         break;
       case "navy":
         sfx.bell();
-        hud.toast("Hải quân xuất hiện!", 2);
+        hud.toast("Đội tuần tra xuất hiện!", 2);
         break;
       case "wanted":
         if (e.stars > lastStars) {
-          hud.toast(e.stars >= 3 ? "Truy nã 3 sao! Hải quân săn lùng gắt" : `Truy nã ${e.stars} sao: thêm tàu tuần tra`, 2.4, true);
+          hud.toast(e.stars >= 3 ? "Truy nã 3 sao! Đội tuần tra săn lùng gắt" : `Truy nã ${e.stars} sao: thêm tàu tuần tra`, 2.4, true);
           sfx.bell();
         } else hud.toast(e.stars ? `Truy nã giảm còn ${e.stars} sao` : "Hết bị truy nã", 2);
         lastStars = e.stars;
@@ -576,7 +576,7 @@ function handleEvents(events: GameEvent[]): void {
       case "admiral":
         sfx.horn(0.8);
         view.addShake(0.2);
-        hud.toast("Đô đốc Sắt ra khơi săn bạn!", 3, true);
+        hud.toast("Đô đốc Sắt xuất kích săn bạn!", 3, true);
         break;
       case "playerSunk":
         hud.clearToasts();
@@ -585,14 +585,14 @@ function handleEvents(events: GameEvent[]): void {
         break;
       case "respawn":
         sfx.bell();
-        hud.toast(`Tàu mới ra khơi! Miễn thương ${BALANCE.respawn.invuln} giây`, 1.8, true);
+        hud.toast(`Tàu mới xuất kích! Miễn thương ${BALANCE.respawn.invuln} giây`, 1.8, true);
         break;
       case "rock":
         hud.toast("Đâm vào đá!", 1.2);
         break;
       case "whaleWarn":
         sfx.horn(1.2);
-        hud.toast("Cá voi trồi lên! Sóng lớn sắp tới: giảm buồm giữ hàng", 3, true);
+        hud.toast("Cá voi sao trồi lên! Sóng lớn sắp tới: giảm buồm năng lượng giữ hàng", 3, true);
         break;
       case "whaleWave":
         view.addShake(0.15);
@@ -616,7 +616,7 @@ function handleEvents(events: GameEvent[]): void {
         break;
       case "robbed":
         sfx.bell();
-        hud.toast("Cướp tàu buôn! +1 sao truy nã, hải quân tới hộ tống", 3, true);
+        hud.toast("Cướp tàu buôn! +1 sao truy nã, đội tuần tra tới hộ tống", 3, true);
         break;
       case "trade":
         hud.toast(`Đã mua: ${e.name}`, 1.6);
@@ -633,11 +633,11 @@ function handleEvents(events: GameEvent[]): void {
         setTimeout(() => sfx.coin(), 120);
         view.pulse(e.x, e.z, 3.2, 0xffd166, 0.8);
         view.spawnFx("explosion", e.x, 0.6, e.z);
-        hud.toast("Đào được kho báu! Rương vàng lên boong", 2.6, true);
+        hud.toast("Đào được kho báu! Rương vàng lên lưng tàu", 2.6, true);
         break;
       case "krakenLair":
         sfx.horn(0.7);
-        hud.toast("Vực Thẳm mở ra... có thứ gì đó dưới đáy biển", 3, true);
+        hud.toast("Vực Thẳm mở ra... có thứ gì đó dưới đáy không gian", 3, true);
         break;
       case "krakenWake":
         sfx.horn(0.6);
@@ -647,7 +647,7 @@ function handleEvents(events: GameEvent[]): void {
       case "krakenPhase":
         sfx.horn(0.55);
         view.addShake(0.45);
-        hud.toast("Kraken nổi đầu! Xoáy nước đang kéo tàu vào", 3, true);
+        hud.toast("Quái Xúc Tu nổi đầu! Xoáy nước đang kéo tàu vào", 3, true);
         break;
       case "slam": {
         view.stardust(e.x, 0.6, e.z, 24, 0xa070ff);
@@ -662,7 +662,7 @@ function handleEvents(events: GameEvent[]): void {
         view.pulse(e.x, e.z, 7, 0xffd166, 1.2);
         view.addShake(0.6);
         sfx.level();
-        hud.toast("Hạ được Kraken Vực Thẳm!", 3.5, true);
+        hud.toast("Hạ được Quái Xúc Tu Vực Thẳm!", 3.5, true);
         break;
       case "blueprint":
         sfx.level();
@@ -783,6 +783,7 @@ const DT = BALANCE.fixedDt;
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (mode !== "play") sfx.engineOff();
   if (mode === "play") {
     // đang chọn thẻ: thời gian chậm lại nhưng vẫn lái được
     acc += dt * (state.choice ? CARD_RULES.slowMo : 1);
@@ -795,6 +796,7 @@ function frame(now: number): void {
       handleEvents(state.events);
       if (mode !== "play") break;
     }
+    sfx.engine(state.player.sinking > 0 || !state.player.alive ? 0 : state.player.v / Math.max(1, state.player.cls.maxSpeed));
     if (mode === "play" && state.choice !== shownChoice) {
       shownChoice = state.choice;
       showChoice(state.choice, pickCard);
