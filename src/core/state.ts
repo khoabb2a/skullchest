@@ -2,6 +2,8 @@ import type { CargoKind, Faction, LootKind, Rarity, ShipClassDef, SkillId, Statu
 export type { SkillId } from "../data/types";
 import type { StageDef } from "../data/stages";
 import type { UltId } from "../data/ultimates";
+import type { HazardId } from "../data/hazards";
+import type { Drone } from "./drones";
 import type { Mods } from "../data/upgrades";
 import type { Rng } from "./math";
 
@@ -56,6 +58,25 @@ export interface UltState {
   used: number;
 }
 
+/** Vùng hiểm họa cố định trên bản đồ: đám tinh vân, giếng hấp dẫn. */
+export interface HazardZone {
+  kind: "nebula" | "gravity";
+  x: number;
+  z: number;
+  r: number;
+}
+
+export interface HazardState {
+  id: HazardId | null;
+  /** Đếm ngược tới đợt kế (mưa thiên thạch, bão). */
+  next: number;
+  /** Bão điện từ: còn bao lâu (0 = không bão). */
+  storm: number;
+  /** Đã báo trước đợt sắp tới chưa. */
+  warned: boolean;
+  zones: HazardZone[];
+}
+
 /** Đòn rơi từ trên trời (thiên thạch của tuyệt kỹ hoặc hiểm họa vùng): nổ lan khi t ≥ delay. */
 export interface Strike {
   id: number;
@@ -68,6 +89,8 @@ export interface Strike {
   armorPen: number;
   faction: Faction;
   kind: "meteor";
+  /** Thiên thạch của hiểm họa vùng: trúng mọi tàu. */
+  hazard?: boolean;
 }
 
 export interface Status {
@@ -239,6 +262,8 @@ export interface Loadout {
   pool: string[];
   unloadMult: number;
   safeSlot: boolean;
+  /** Cấp drone hộ tống (0 = không có). */
+  drones: number;
   mapPieces: number;
   krakenEnabled: boolean;
   captainLevel: number;
@@ -271,6 +296,7 @@ export type GameEvent =
   | { type: "skill"; skill: SkillId }
   | { type: "ult"; ult: UltId; x: number; z: number; pts: number[] }
   | { type: "ultReady" }
+  | { type: "hazard"; hazard: HazardId; what: "warn" | "start" | "end" }
   | { type: "shield"; shipId: number; x: number; z: number; what: "hit" | "break" | "up" }
   | { type: "strike"; x: number; z: number; r: number; kind: Strike["kind"] }
   | { type: "rock" }
@@ -399,6 +425,8 @@ export interface GameState {
   windSurge: number;
   ult: UltState;
   strikes: Strike[];
+  hazard: HazardState;
+  drones: Drone[];
   focusId: number | null;
   xp: number;
   level: number;

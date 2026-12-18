@@ -147,6 +147,10 @@ export const WEAPONS: Record<string, WeaponDef> = {
 /** Vũ khí có sẵn trong kho thẻ khi chưa học bản vẽ nào. */
 /** Vũ khí chỉ địch dùng (tháp pháo): không có bản vẽ, không vào kho thẻ. */
 export const ENEMY_WEAPONS: Record<string, WeaponDef> = {
+  drone_laser: {
+    id: "drone_laser", name: "Tia drone", rarity: "common", tags: [], allowed: [],
+    damage: 6, count: 1, spreadDeg: 0, armorPen: 2, range: 7, cooldown: 0.9, projectileSpeed: 18, look: "ball", desc: "Tia nhỏ của drone hộ tống",
+  },
   fort_gun: {
     id: "fort_gun", name: "Pháo tháp", rarity: "common", tags: ["blackpowder"], allowed: ["deck"],
     damage: 14, count: 1, spreadDeg: 4, armorPen: 4, range: 9, cooldown: 1.6, projectileSpeed: 15, look: "ball",

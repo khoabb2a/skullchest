@@ -1,3 +1,4 @@
+import { DRONES } from "../data/drones";
 import { BALANCE } from "../data/balance";
 import {
   BLUEPRINT_COST,
@@ -60,6 +61,8 @@ export interface Profile {
   ship: string;
   /** Vũ khí lắp sẵn khi ra khơi, theo tàu và vị trí. */
   equip: Record<string, Record<string, string>>;
+  /** Cấp drone hộ tống (0 = chưa có). */
+  drones: number;
   /** Bản vẽ đã học (ngoài 4 khẩu thường). */
   blueprints: string[];
   buildings: Record<BuildingId, number>;
@@ -93,6 +96,7 @@ export function newProfile(): Profile {
     ships: {},
     ship: "",
     equip: {},
+    drones: 0,
     blueprints: [],
     buildings,
     officers: [],
@@ -136,6 +140,7 @@ export function parseProfile(json: string | null): Profile {
     }
     p.ship = typeof o.ship === "string" && p.ships[o.ship] ? o.ship : (Object.keys(p.ships)[0] ?? "");
     if (o.equip && typeof o.equip === "object") p.equip = o.equip;
+    if (typeof o.drones === "number") p.drones = Math.max(0, Math.min(DRONES.levels.length, Math.floor(o.drones)));
     if (Array.isArray(o.blueprints)) p.blueprints = o.blueprints.filter((w) => typeof w === "string" && WEAPONS[w]?.blueprint);
     const bld = (o.buildings ?? {}) as Partial<Record<BuildingId, number>>;
     for (const b of BUILDINGS) p.buildings[b.id] = Math.max(b.start, Math.min(b.levels.length, num(bld[b.id], b.start)));
@@ -350,6 +355,7 @@ export type Command =
   | { t: "learnBlueprint"; weapon: string }
   | { t: "equipWeapon"; ship: string; hardpoint: string; weapon: string }
   | { t: "hire"; officer: string }
+  | { t: "upgradeDrones" }
   | { t: "toggleCrew"; officer: string }
   | { t: "upgradeBuilding"; building: BuildingId }
   | { t: "setSound"; on: boolean }
@@ -439,6 +445,14 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
     case "selectShip": {
       if (!p.ships[cmd.ship]) return fail("Chưa có tàu này");
       p.ship = cmd.ship;
+      return { ok: true, profile: p };
+    }
+    case "upgradeDrones": {
+      if (!featureOpen(p, "drones")) return fail(`Drone hộ tống mở ở cấp thuyền trưởng ${featureLevel("drones")}`);
+      const L = DRONES.levels[p.drones];
+      if (!L) return fail("Drone đã cấp cao nhất");
+      if (!pay(p, L.cost)) return fail("Chưa đủ tài nguyên");
+      p.drones++;
       return { ok: true, profile: p };
     }
     case "upgradeShip": {
@@ -650,6 +664,7 @@ export function defaultLoadout(shipId = "sloop"): Loadout {
     mapPieces: BALANCE.events.mapPieces,
     krakenEnabled: false,
     captainLevel: 1,
+    drones: 0,
     signature: signatureSkill(shipId),
     unlearned: Object.values(WEAPONS).filter((w) => w.blueprint).map((w) => w.id),
   };
@@ -682,6 +697,7 @@ export function loadoutFromProfile(p: Profile): Loadout {
     krakenEnabled: p.captain.level >= CAPTAIN.krakenLevel,
     captainLevel: p.captain.level,
     signature: signatureSkill(id),
+    drones: p.drones,
     unlearned: Object.values(WEAPONS).filter((w) => w.blueprint && !p.blueprints.includes(w.id)).map((w) => w.id),
   };
 }

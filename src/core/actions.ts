@@ -67,7 +67,7 @@ export function addWanted(state: GameState, n: number): void {
 
 export function damageShip(state: GameState, s: Ship, dmg: number): void {
   if (!s.alive || s.sinking > 0 || s.invuln > 0) return;
-  if (s.shieldMax > 0) {
+  if (s.shieldMax > 0 && state.hazard.storm <= 0) {
     const B = BALANCE.shield;
     if (s.shield > 0) {
       const took = Math.min(s.shield, dmg);

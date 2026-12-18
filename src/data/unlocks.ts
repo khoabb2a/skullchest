@@ -1,7 +1,7 @@
 // Mở tính năng theo cấp thuyền trưởng (GDD v2, mục "Mở tính năng và nhiệm vụ dẫn dắt"): 5 phút đầu chỉ có lái tàu
 // và bắn; mỗi tính năng mới mở kèm 1–2 nhiệm vụ giới thiệu. Ô trang bị mở theo src/data/gear.ts.
 
-export type FeatureId = "forge" | "merge" | "tavern" | "market" | "dungeon" | "evolve" | "tower" | "bosshunt" | "arena";
+export type FeatureId = "drones" | "forge" | "merge" | "tavern" | "market" | "dungeon" | "evolve" | "tower" | "bosshunt" | "arena";
 
 export interface FeatureDef {
   id: FeatureId;
@@ -12,6 +12,7 @@ export interface FeatureDef {
 }
 
 export const FEATURES: FeatureDef[] = [
+  { id: "drones", level: 4, name: "Drone hộ tống", ready: true },
   { id: "forge", level: 3, name: "Lò rèn: học bản vẽ, đổi vũ khí lắp sẵn", ready: true },
   { id: "merge", level: 5, name: "Ghép đồ", ready: true },
   { id: "tavern", level: 7, name: "Quán rượu: sĩ quan đi cùng", ready: true },

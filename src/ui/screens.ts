@@ -15,6 +15,7 @@ import { mainValue, mergeGroups, slotDef, subValue, type GearItem } from "../cor
 import { combatPower } from "../core/power";
 import type { HardpointDef, Rarity } from "../data/types";
 import { WEAPONS } from "../data/weapons";
+import { DRONES } from "../data/drones";
 import { icon, portrait } from "./icons";
 import { ART } from "./art";
 import { artImg, CHEST_ART, gearArt } from "./itemArt";
@@ -379,6 +380,7 @@ export class HubScreen {
     else if (act === "select") this.run({ t: "selectShip", ship: id }, `Xuất kích bằng ${SHIPS[id]!.name}`);
     else if (act === "level") this.run({ t: "upgradeShip", ship: id }, `${SHIPS[id]!.name} lên cấp ${shipLevel(p, id) + 1}`);
     else if (act === "learn") this.run({ t: "learnBlueprint", weapon: id }, `Đã học bản vẽ ${WEAPONS[id]!.name}`);
+    else if (act === "drones") this.run({ t: "upgradeDrones" }, p.drones ? `Drone lên cấp ${p.drones + 1}` : "Đã có drone hộ tống!");
     else if (act === "slot") {
       this.slotSel = id;
       this.render();
@@ -436,7 +438,18 @@ export class HubScreen {
       void shipMods;
       return `<div class="item${cur ? " cur" : ""}${!own ? " dim" : ""}">${shipCardHtml(id, Math.max(1, lv)).replace("</h3>", own ? ` <span class="badge">Cấp ${lv}</span></h3>` : "</h3>")}${act}</div>`;
     });
-    return `${p.ships[p.ship] ? this.slots(p) : ""}<div class="items">${items.join("")}</div><p class="note">Xưởng phi thuyền cấp ${p.buildings.shipyard}. Vũ khí tháo ra lắp sang tàu khác được, miễn phí.</p>`;
+    return `${p.ships[p.ship] ? this.slots(p) : ""}${this.dronesHtml(p)}<div class="items">${items.join("")}</div><p class="note">Xưởng phi thuyền cấp ${p.buildings.shipyard}. Vũ khí tháo ra lắp sang tàu khác được, miễn phí.</p>`;
+  }
+
+  /** Drone hộ tống: cấp hiện tại và nút nâng cấp (mở theo cấp thuyền trưởng). */
+  private dronesHtml(p: Profile): string {
+    if (!featureOpen(p, "drones")) return "";
+    const cur = DRONES.levels[p.drones - 1], next = DRONES.levels[p.drones];
+    const now = cur ? `${cur.count} drone · ${cur.damage} sát thương mỗi phát` : "Chưa có drone";
+    const btn = next
+      ? `<div class="row2">${costHtml(next.cost, p.res)}<button data-act="drones" ${canAfford(p, next.cost) ? "" : "disabled"}>${p.drones ? `Nâng lên cấp ${p.drones + 1}` : "Mua drone"}</button></div>`
+      : `<span class="badge">Cấp cao nhất</span>`;
+    return `<div class="item drones"><h3>${ic("drone")}Drone hộ tống <span class="badge">Cấp ${p.drones}/${DRONES.levels.length}</span></h3><p>${now}. Drone bay theo tàu, bắn phụ và tự gắp hàng trôi về khoang.</p>${btn}</div>`;
   }
 
   /** Sơ đồ ổ vũ khí của tàu đang dùng (nhìn từ trên, mũi lên trên): bấm một ổ rồi chọn vũ khí khởi đầu hợp với ổ đó. */

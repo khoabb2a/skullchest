@@ -1,3 +1,4 @@
+import type { HazardId } from "./hazards";
 import type { Cost } from "./progression";
 
 // Chương và màn chơi (GDD v2, mục "Màn chơi và chương"). Mỗi màn là một vùng biển kín, bản đồ cố định theo
@@ -26,6 +27,8 @@ export interface StageDef {
   n: number;
   name: string;
   kind: StageKind;
+  /** Hiểm họa riêng của màn (null = không có); bỏ trống thì theo vùng của chương. */
+  hazard?: HazardId | null;
   /** Seed bản đồ (đảo cố định mỗi lần chơi lại). */
   seed: number;
   /** Giới hạn thời gian (giây). */

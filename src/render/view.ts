@@ -16,6 +16,7 @@ import { PixelRenderer } from "./pixel";
 import { engineColor, engineMounts, hullLength, makeLoot, makeShip, makeStack, type ShipModel } from "./ships";
 import { TurretLayer } from "./turrets";
 import { UltFx } from "./ultfx";
+import { HazardFx } from "./hazardfx";
 import type { UltId } from "../data/ultimates";
 import { Wake } from "./wake";
 import { makeWater, type WaterMesh } from "./water";
@@ -128,6 +129,14 @@ export class GameView {
   private ships = new Map<number, ShipView>();
   private turrets: TurretLayer;
   private ultFx: UltFx;
+  private hazardFx: HazardFx;
+  /** Drone hộ tống: một InstancedMesh, vị trí vẽ đuổi theo vị trí lõi cho mượt. */
+  private droneMesh: THREE.InstancedMesh;
+  private readonly dronePos = new Map<number, THREE.Vector3>();
+  private readonly dm = new THREE.Matrix4();
+  private readonly dq = new THREE.Quaternion();
+  private readonly dv = new THREE.Vector3();
+  private readonly dOne = new THREE.Vector3(1, 1, 1);
   private projectiles = new Map<string, THREE.InstancedMesh>();
   private mineMesh: THREE.InstancedMesh;
   private lootMeshes = new Map<number, THREE.Mesh>();
@@ -210,6 +219,17 @@ export class GameView {
     this.mineMesh = new THREE.InstancedMesh(mineGeometry(), litMaterial(), 60);
     this.turrets = new TurretLayer(this.world);
     this.ultFx = new UltFx(this.world, this.overlay, this.sparks, this);
+    this.hazardFx = new HazardFx(this.world, this.overlay, this.sparks, this);
+    const db = new Builder();
+    db.cyl(0.26, 0.2, 0.1, 8, 0x5c6a8e);
+    db.cyl(0.12, 0.16, 0.12, 8, PAL.plasma, { y: 0.1 }, 2.0);
+    db.box(0.64, 0.03, 0.08, 0x262c40, { y: 0.06 });
+    db.box(0.08, 0.03, 0.64, 0x262c40, { y: 0.06 });
+    this.droneMesh = new THREE.InstancedMesh(db.build()!.scale(1.4, 1.4, 1.4), litMaterial(), 8);
+    this.droneMesh.count = 0;
+    this.droneMesh.visible = false;
+    this.droneMesh.frustumCulled = false;
+    this.world.add(this.droneMesh);
     this.mineMesh.frustumCulled = false;
     this.mineMesh.castShadow = true;
     this.mineMesh.count = 0;
@@ -515,6 +535,22 @@ export class GameView {
 
     this.turrets.update(state, (id) => this.ships.get(id)?.model.group ?? null, dt);
     this.ultFx.update(state, this.ships.get(state.player.id)?.model.group ?? null, t, dt);
+    this.hazardFx.update(state, t, dt);
+    let dn = 0;
+    for (const d of state.drones) {
+      let v = this.dronePos.get(d.id);
+      if (!v) this.dronePos.set(d.id, (v = new THREE.Vector3(d.x, 0, d.z)));
+      v.x += (d.x - v.x) * Math.min(1, dt * 14);
+      v.z += (d.z - v.z) * Math.min(1, dt * 14);
+      if (dn >= this.droneMesh.instanceMatrix.count) continue;
+      this.dv.set(v.x, HOVER + 0.95 + Math.sin(t * 5 + d.id) * 0.08, v.z);
+      this.dq.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, t * 7 + d.id);
+      this.droneMesh.setMatrixAt(dn++, this.dm.compose(this.dv, this.dq, this.dOne));
+      if (d.carry && Math.random() < dt * 20) this.sparks.spawn(v.x, HOVER + 0.6, v.z, { vx: 0, vy: -0.4, vz: 0, life: 0.3, size: 0.18, grow: -0.3, color: 0xffd36a });
+    }
+    this.droneMesh.count = dn;
+    this.droneMesh.visible = dn > 0;
+    if (dn) this.droneMesh.instanceMatrix.needsUpdate = true;
 
     // đảo: rương còn lại, vàng đã cất ở Hang ổ, cờ và chuông
     for (const I of state.islands) {

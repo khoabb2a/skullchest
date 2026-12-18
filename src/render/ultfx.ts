@@ -182,6 +182,7 @@ export class UltFx {
       w.position.set(s.x, 0.06, s.z);
       w.scale.setScalar(s.r * (0.6 + 0.4 * Math.min(1, s.t / s.delay)));
       w.material.opacity = 0.5 + 0.3 * Math.sin(t * 20);
+      w.material.color.setHex(s.hazard ? 0xff3b3b : 0xffa040);
     });
   }
 }

@@ -3,6 +3,7 @@ import { ULT, type UltId } from "../data/ultimates";
 import { damageShip } from "./actions";
 import { explode, hitShip, hostile, hostileTo, targetable, type HitFn } from "./combat";
 import { collectLoot } from "./game";
+import { hazardBlast } from "./hazard";
 import type { GameState, Ship } from "./state";
 
 // Tuyệt kỹ: thanh năng lượng nạp bằng giao tranh (sát thương gây ra, tàu địch bị hạ, hàng chở về), đầy thì dùng một lần.
@@ -190,7 +191,8 @@ export function stepStrikes(state: GameState, dt: number, onHit: HitFn): void {
       continue;
     }
     state.events.push({ type: "strike", x: s.x, z: s.z, r: s.r, kind: s.kind });
-    explode(state, s.x, s.z, s.r, s.damage, s.armorPen, crit(state), [], s.faction, -1, onHit);
+    if (s.hazard) hazardBlast(state, s.x, s.z, s.r, s.damage, s.armorPen, onHit);
+    else explode(state, s.x, s.z, s.r, s.damage, s.armorPen, crit(state), [], s.faction, -1, onHit);
   }
   state.strikes = keep;
 }

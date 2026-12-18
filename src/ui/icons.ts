@@ -559,6 +559,20 @@ export const ICONS = {
     ".....bb.....",
     "............",
   ]),
+  drone: svg([
+    "............",
+    "..gg....gg..",
+    ".gGGg..gGGg.",
+    "..gg.bb.gg..",
+    ".....bb.....",
+    "...gTTTTg...",
+    "..gTWWWWTg..",
+    "...gTTTTg...",
+    "..gg....gg..",
+    ".gGGg..gGGg.",
+    "..gg....gg..",
+    "............",
+  ]),
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -14,7 +14,9 @@ import { emptyInput, type GameEvent, type GameState } from "./core/state";
 import { quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/replay";
 import { BALANCE } from "./data/balance";
 import { ULT, ULT_INFO } from "./data/ultimates";
+import { HAZARD_INFO } from "./data/hazards";
 import { useUltimate } from "./core/ultimate";
+import { setupHazard } from "./core/hazard";
 import { PLAYER_SHIPS, SHIPS } from "./data/ships";
 import type { ShipClassDef } from "./data/types";
 import { CARD_RULES } from "./data/upgrades";
@@ -277,7 +279,8 @@ function startStage(id: string): void {
   hud.setSignature(state.loadout.signature);
   hud.setUltimate(state.baseCls.ultimate ?? null);
   input.signature = state.loadout.signature;
-  hud.toast(`${def.id} ${def.name}: ${goalLine(id)}`, 3, true);
+  const hz = state.hazard.id ? HAZARD_INFO[state.hazard.id] : null;
+  hud.toast(`${def.id} ${def.name}: ${goalLine(id)}${hz ? ` · Hiểm họa: ${hz.name.toLowerCase()}` : ""}`, 3.4, true);
   sfx.bell();
   const q = currentQuest(profile);
   questDoneId = q && questDone(profile, q) ? q.id : "";
@@ -481,6 +484,18 @@ function handleEvents(events: GameEvent[]): void {
           } else if (e.what === "up") sfx.shieldUp();
           else sfx.shieldHit();
         }
+        break;
+      }
+      case "hazard": {
+        const nm = HAZARD_INFO[e.hazard].name;
+        if (e.hazard === "meteors") hud.toast(`${nm}! Tránh các vòng đỏ`, 1.8, true);
+        else if (e.what === "warn") {
+          hud.toast(`${nm} sắp tới: khiên sẽ tắt`, 2, true);
+          sfx.horn(0.8);
+        } else if (e.what === "start") {
+          hud.toast(`${nm}! Khiên tắt`, 1.8, true);
+          sfx.thunder();
+        } else hud.toast("Hết bão, khiên hồi lại", 1.4);
         break;
       }
       case "strike":
@@ -855,6 +870,8 @@ Object.assign(window, {
       startStage(id ?? currentStage(profile));
     },
     map: () => toMap(),
+    /** Kiểm thử: đổi hiểm họa của trận đang chơi. */
+    hazard: (id: Parameters<typeof setupHazard>[1]) => setupHazard(state, id),
     world: () => toWorld(),
     /** Kiểm thử: chạy lại nhật ký đầu vào của màn vừa xong, so dấu vân tay trận. */
     verifyReplay: () => {

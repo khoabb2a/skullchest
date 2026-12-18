@@ -162,6 +162,12 @@ export const sfx = {
   shieldUp(): void {
     tone(520, 1040, 0.25, 0.05, "triangle");
   },
+  /** Sấm của bão điện từ. */
+  thunder(): void {
+    noise(1.4, 320, 0.3, "lowpass");
+    setTimeout(() => noise(0.5, 2800, 0.12, "highpass"), 60);
+    tone(80, 35, 1.1, 0.12, "sawtooth");
+  },
   /** Tuyệt kỹ đầy năng lượng. */
   ultReady(): void {
     [784, 1175, 1568].forEach((f, i) => setTimeout(() => tone(f, f * 1.02, 0.18, 0.06, "triangle"), i * 60));

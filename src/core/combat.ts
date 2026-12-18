@@ -1,4 +1,6 @@
 import { BALANCE } from "../data/balance";
+import { HAZARD } from "../data/hazards";
+import { inNebula } from "./hazard";
 import type { Faction, HardpointDef, StatusEffectType } from "../data/types";
 import { CARD_RULES, ELEMENT_DURATION, SYNERGY } from "../data/upgrades";
 import { WEAPON_LEVEL, WEAPONS } from "../data/weapons";
@@ -83,10 +85,11 @@ const BASE_POWER: Record<StatusEffectType, number> = { burn: 0.03, breach: 1, to
 
 export function fireParams(state: GameState, s: Ship, wpn: Weapon, crowd = false): FireParams {
   const W = WEAPONS[wpn.weaponId]!;
+  const fog = state.hazard.zones.length && inNebula(state, s.x, s.z) ? HAZARD.nebula.rangeMult : 1;
   const base: FireParams = {
     damage: W.damage,
     rate: 1,
-    range: W.range,
+    range: W.range * fog,
     crit: BALANCE.combat.critChance,
     aoe: W.aoe ?? 0,
     statuses: W.status ? [{ ...W.status, power: BASE_POWER[W.status.type] }] : [],
@@ -99,7 +102,7 @@ export function fireParams(state: GameState, s: Ship, wpn: Weapon, crowd = false
   let rate = (1 + m.reload) * (1 + WEAPON_LEVEL.reload * lv);
   if (T.rapid >= 2) rate *= 1 + SYNERGY.rapid.two.reload;
   if (crowd) rate *= 1.15;
-  const range = W.range * (1 + m.range + (s.cls.passive === "longRange" ? 0.15 : 0));
+  const range = W.range * (1 + m.range + (s.cls.passive === "longRange" ? 0.15 : 0)) * fog;
   const crit = BALANCE.combat.critChance + m.crit + (T.rapid >= 4 ? SYNERGY.rapid.four.crit : 0);
   const dur = 1 + m.statusDur + (T.seaspirit >= 2 ? SYNERGY.seaspirit.two.statusDur : 0);
   const power = (t: StatusEffectType): number =>

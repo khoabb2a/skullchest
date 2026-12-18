@@ -33,6 +33,18 @@ function orbit(st: GameState, tx: number, tz: number, radius = 6): PlayerInput {
 
 function dodge(st: GameState): PlayerInput | null {
   const p = st.player;
+  const away = (x: number, z: number, d: number): PlayerInput => {
+    const k = 6 / (d || 1);
+    return { ...emptyInput(), target: { x: p.x + (p.x - x) * k, z: p.z + (p.z - z) * k } };
+  };
+  for (const s of st.strikes) {
+    const d = Math.hypot(p.x - s.x, p.z - s.z);
+    if (s.hazard && d < s.r + p.cls.radius + 0.8) return away(s.x, s.z, d);
+  }
+  for (const Z of st.hazard.zones) {
+    const d = Math.hypot(p.x - Z.x, p.z - Z.z);
+    if (Z.kind === "gravity" && d < Z.r * 0.55) return away(Z.x, Z.z, d);
+  }
   for (const g of st.telegraphs) {
     const d = Math.hypot(p.x - g.x, p.z - g.z);
     if (d < g.r + p.cls.radius + 1) {

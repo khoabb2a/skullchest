@@ -12,6 +12,8 @@ import type { GameState, Loadout, PlayerInput, Ship, SkillId } from "./state";
 import { newStageState, setupStage, stageDelivered, stepStage } from "./stage";
 import { generateIslands, islandDistance, OPEN_SEA } from "./world";
 import { hitter, stepStrikes, stepUltimate } from "./ultimate";
+import { setupHazard, stageHazard, stepHazard, stormOn } from "./hazard";
+import { setupDrones, stepDrones } from "./drones";
 import { ZERO_MODS } from "../data/upgrades";
 import type { StageDef } from "../data/stages";
 
@@ -64,6 +66,8 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     windSurge: 0,
     ult: { charge: 0, time: 0, tick: 0, x: 0, z: 0, target: -1, left: 0, used: 0 },
     strikes: [],
+    hazard: { id: null, next: 0, storm: 0, warned: false, zones: [] },
+    drones: [],
     focusId: null,
     xp: 0,
     level: 1,
@@ -97,6 +101,8 @@ export function createGame(opts: NewGameOptions = {}): GameState {
   state.happen = planHappenings(state);
   if (state.stage) setupStage(state);
   else for (let i = 0; i < BALANCE.spawn.merchants; i++) spawnShip(state, SHIPS.merchant!);
+  setupHazard(state, state.stage ? stageHazard(state.stage.def) : null);
+  setupDrones(state);
   return state;
 }
 
@@ -115,6 +121,8 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   stepPlayer(state, input, dt);
   for (const s of state.ships) if (s !== state.player) stepAi(state, s, dt);
   stepHappenings(state, dt);
+  stepHazard(state, dt);
+  stepDrones(state, dt);
   const onHit = hitter(state);
   stepUltimate(state, dt, onHit);
   stepProjectiles(state, dt, onHit);
@@ -383,7 +391,7 @@ function stepLoot(state: GameState, dt: number): void {
 
 /** Khiên tự hồi khi đã ngớt trúng đạn một lúc (bão điện từ của hiểm họa vùng làm khiên tắt hẳn). */
 function stepShield(state: GameState, s: Ship, dt: number): void {
-  if (s.shieldMax <= 0 || !s.alive || s.sinking > 0) return;
+  if (s.shieldMax <= 0 || !s.alive || s.sinking > 0 || stormOn(state)) return;
   if (s.shieldWait > 0) {
     s.shieldWait -= dt;
     return;
