@@ -365,6 +365,18 @@ export class GameView {
     return best;
   }
 
+  /** Khiên năng lượng: trúng (chấm sáng trên vòm), vỡ (mảnh bắn ra + vòng), hồi đầy (vòng sáng). */
+  shieldFx(x: number, z: number, r: number, what: "hit" | "break" | "up"): void {
+    const n = what === "hit" ? 14 : 28;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.2, out = what === "break" ? 3 : 0.3;
+      this.sparks.spawn(x + Math.cos(a) * r, HOVER + 0.35 + Math.random() * 0.4, z + Math.sin(a) * r, {
+        vx: Math.cos(a) * out, vy: what === "break" ? 1.5 : 0.2, vz: Math.sin(a) * out, life: what === "break" ? 0.5 : 0.25, size: 0.2, grow: -0.3, color: i % 3 ? 0x5ff0ff : 0xe8ffff,
+      });
+    }
+    if (what !== "hit") this.pulse(x, z, r * 1.3, 0x5ff0ff, 0.5);
+  }
+
   /** Tuyệt kỹ vừa kích hoạt. */
   ultStart(ult: UltId, x: number, z: number, pts: number[]): void {
     this.ultFx.start(ult, x, z, pts);

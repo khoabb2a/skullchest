@@ -211,10 +211,34 @@ function solarMast(b: Builder, z: number, h: number, w: number, bmp: string[], s
 
 // ---------------- từng dòng tàu ----------------
 
+// Mặt bằng thân và cánh của bốn tàu người chơi (dùng chung cho mô hình 3D và sơ đồ ổ vũ khí ở Xưởng).
+const HULL: Record<string, P2[]> = {
+  sloop: [[0, 1.95], [0.2, 1.4], [0.36, 0.6], [0.46, -0.6], [0.42, -1.5], [0.3, -1.72], [-0.3, -1.72], [-0.42, -1.5], [-0.46, -0.6], [-0.36, 0.6], [-0.2, 1.4]],
+  brig: [[0, 2.2], [0.26, 1.7], [0.48, 0.95], [0.56, -0.3], [0.56, -1.6], [0.44, -2.0], [-0.44, -2.0], [-0.56, -1.6], [-0.56, -0.3], [-0.48, 0.95], [-0.26, 1.7]],
+  frigate: [[0.3, 2.45], [0.62, 1.9], [0.78, 1.0], [0.8, -1.7], [0.66, -2.3], [-0.66, -2.3], [-0.8, -1.7], [-0.78, 1.0], [-0.62, 1.9], [-0.3, 2.45]],
+  junk: [[0.42, 2.05], [0.74, 1.7], [0.86, 1.0], [0.86, -1.55], [0.7, -1.95], [-0.7, -1.95], [-0.86, -1.55], [-0.86, 1.0], [-0.74, 1.7], [-0.42, 2.05]],
+};
+const WING: Record<string, P2[]> = {
+  sloop: [[0.34, 0.8], [1.42, -0.85], [1.48, -1.22], [0.42, -1.25]],
+  brig: [[0.5, 0.95], [1.5, 0.3], [1.56, -0.95], [0.52, -1.25]],
+  frigate: [[0.7, 1.2], [1.06, 1.08], [1.2, 0.75], [1.2, -1.2], [1.05, -1.42], [0.7, -1.48]],
+};
+
+/** Đường viền mặt bằng (thân + hai cánh) của tàu người chơi, toạ độ mô hình (x, z); rỗng nếu không có. */
+export function shipOutline(model: string): P2[][] {
+  const h = HULL[model], w = WING[model];
+  return h ? [h, ...(w ? [w, mx(w)] : [])] : [];
+}
+
+/** Màu mặt trên thân tàu (sơ đồ ở Xưởng). */
+export function shipTopColor(model: string): number {
+  return (SPECS[model] ?? SPECS.merchant!).scheme.top;
+}
+
 // Xuồng Tia Chớp: phi tiêu nhẹ, cánh tam giác vuốt ngược, một động cơ lớn giữa và hai động cơ phụ trên cánh.
 function buildSloop(b: Builder, C: Scheme, tier: number): void {
-  slab(b, [[0, 1.95], [0.2, 1.4], [0.36, 0.6], [0.46, -0.6], [0.42, -1.5], [0.3, -1.72], [-0.3, -1.72], [-0.42, -1.5], [-0.46, -0.6], [-0.36, 0.6], [-0.2, 1.4]], -0.16, 0.04, 0.2, C.top, { dt: 0.1, db: 0.12, side: C.hull, low: C.dark });
-  const wing: P2[] = [[0.34, 0.8], [1.42, -0.85], [1.48, -1.22], [0.42, -1.25]];
+  slab(b, HULL.sloop!, -0.16, 0.04, 0.2, C.top, { dt: 0.1, db: 0.12, side: C.hull, low: C.dark });
+  const wing = WING.sloop!;
   for (const w of [wing, mx(wing)]) slab(b, w, -0.03, 0.02, 0.07, C.top, { dt: 0.03, side: C.hull, low: C.dark });
   for (const s of [1, -1]) {
     strip(b, [s * 0.5, -1.19], [s * 1.44, -1.17], 0.075, 0.05, C.glow, 2.0);
@@ -230,8 +254,8 @@ function buildSloop(b: Builder, C: Scheme, tier: number): void {
 
 // Tàu Lướt: thân dài cân đối, cánh thẳng có ray súng hai ổ mỗi bên, ống ở mút cánh, hai động cơ.
 function buildBrig(b: Builder, C: Scheme, tier: number): void {
-  slab(b, [[0, 2.2], [0.26, 1.7], [0.48, 0.95], [0.56, -0.3], [0.56, -1.6], [0.44, -2.0], [-0.44, -2.0], [-0.56, -1.6], [-0.56, -0.3], [-0.48, 0.95], [-0.26, 1.7]], -0.16, 0.04, 0.22, C.top, { dt: 0.1, db: 0.12, side: C.hull, low: C.dark });
-  const wing: P2[] = [[0.5, 0.95], [1.5, 0.3], [1.56, -0.95], [0.52, -1.25]];
+  slab(b, HULL.brig!, -0.16, 0.04, 0.22, C.top, { dt: 0.1, db: 0.12, side: C.hull, low: C.dark });
+  const wing = WING.brig!;
   for (const w of [wing, mx(wing)]) slab(b, w, -0.02, 0.03, 0.08, C.top, { dt: 0.03, side: C.hull, low: C.dark });
   for (const s of [1, -1]) {
     slab(b, rect(s * 0.85, -0.05, 0.38, 1.46), 0.02, 0.1, 0.17, C.hull, { dt: 0.03, low: C.dark });
@@ -249,8 +273,8 @@ function buildBrig(b: Builder, C: Scheme, tier: number): void {
 
 // Tàu Pháo: thân dày mũi tù, hai sườn pháo ba ổ mỗi bên, giáp mũi, đài chỉ huy, bốn động cơ.
 function buildFrigate(b: Builder, C: Scheme, tier: number): void {
-  slab(b, [[0.3, 2.45], [0.62, 1.9], [0.78, 1.0], [0.8, -1.7], [0.66, -2.3], [-0.66, -2.3], [-0.8, -1.7], [-0.78, 1.0], [-0.62, 1.9], [-0.3, 2.45]], -0.2, 0.06, 0.28, C.top, { dt: 0.12, db: 0.14, side: C.hull, low: C.dark });
-  const spon: P2[] = [[0.7, 1.2], [1.06, 1.08], [1.2, 0.75], [1.2, -1.2], [1.05, -1.42], [0.7, -1.48]];
+  slab(b, HULL.frigate!, -0.2, 0.06, 0.28, C.top, { dt: 0.12, db: 0.14, side: C.hull, low: C.dark });
+  const spon = WING.frigate!;
   for (const w of [spon, mx(spon)]) slab(b, w, -0.12, 0.04, 0.18, C.top, { dt: 0.04, side: C.hull, low: C.dark });
   slab(b, [[0.28, 1.92], [0.5, 1.6], [0.52, 1.15], [-0.52, 1.15], [-0.5, 1.6], [-0.28, 1.92]], 0.27, 0.33, 0.38, C.hull, { dt: 0.04, low: C.dark });
   decal(b, SKULL, SKULL_PAL, 0, 0.385, 1.52, 0.085);
@@ -270,7 +294,7 @@ function buildFrigate(b: Builder, C: Scheme, tier: number): void {
 
 // Thuyền Mành: xà lan chở hàng mũi vuông, sàn hàng phẳng có lan can, lâu đuôi buồng lái, hai buồm mặt trời.
 function buildJunk(b: Builder, C: Scheme, tier: number): void {
-  slab(b, [[0.42, 2.05], [0.74, 1.7], [0.86, 1.0], [0.86, -1.55], [0.7, -1.95], [-0.7, -1.95], [-0.86, -1.55], [-0.86, 1.0], [-0.74, 1.7], [-0.42, 2.05]], -0.18, 0.05, 0.24, C.top, { dt: 0.08, db: 0.14, side: C.hull, low: C.dark });
+  slab(b, HULL.junk!, -0.18, 0.05, 0.24, C.top, { dt: 0.08, db: 0.14, side: C.hull, low: C.dark });
   slab(b, rect(0, 0.1, 1.2, 2.5), 0.23, 0.25, 0.26, C.dark);
   for (const s of [1, -1]) {
     slab(b, rect(s * 0.66, 0.1, 0.06, 2.5), 0.24, 0.24, 0.34, C.trim);

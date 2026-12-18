@@ -471,6 +471,18 @@ function handleEvents(events: GameEvent[]): void {
         sfx.ultReady();
         hud.toast("Tuyệt kỹ đã đầy năng lượng", 1.4);
         break;
+      case "shield": {
+        const sh = state.ships.find((o) => o.id === e.shipId);
+        view.shieldFx(e.x, e.z, (sh?.cls.radius ?? 1) * 1.45, e.what);
+        if (e.shipId === p.id) {
+          if (e.what === "break") {
+            sfx.shieldBreak();
+            hud.toast("Khiên vỡ! Trúng đạn giờ sẽ rơi hàng", 1.4, true);
+          } else if (e.what === "up") sfx.shieldUp();
+          else sfx.shieldHit();
+        }
+        break;
+      }
       case "strike":
         view.ultImpact(e.x, e.z, e.r);
         sfx.boom(0.6);

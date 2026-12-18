@@ -21,6 +21,7 @@ export function unlockAudio(): void {
   }
 }
 
+let lastShield = 0;
 const jitter = (): number => 1 + (Math.random() * 2 - 1) * 0.1;
 
 function noise(dur: number, freq: number, vol: number, type: BiquadFilterType = "lowpass"): void {
@@ -106,6 +107,20 @@ export const sfx = {
   /** Tiếng tích tắc 3 giây cuối trước khi tàu mới ra khơi. */
   tick(last = false): void {
     tone(last ? 1320 : 880, last ? 1320 : 880, last ? 0.22 : 0.08, 0.07, "square");
+  },
+  /** Khiên đỡ đạn (giới hạn số tiếng mỗi khoảng ngắn). */
+  shieldHit(): void {
+    const now = performance.now();
+    if (now - lastShield < 70) return;
+    lastShield = now;
+    tone(1700, 1100, 0.09, 0.05, "triangle");
+  },
+  shieldBreak(): void {
+    noise(0.4, 2400, 0.16, "highpass");
+    tone(900, 180, 0.35, 0.07, "square");
+  },
+  shieldUp(): void {
+    tone(520, 1040, 0.25, 0.05, "triangle");
   },
   /** Tuyệt kỹ đầy năng lượng. */
   ultReady(): void {

@@ -94,6 +94,8 @@ export interface ShipClassDef {
   mods?: Partial<Mods>;
   /** Tàu người chơi: kỹ năng riêng ở ô thứ ba. */
   skill?: SkillId;
+  /** Khiên năng lượng tối đa (0 = không có): hấp thụ sát thương trước thân tàu, tự hồi khi ngớt giao tranh. */
+  shield?: number;
   /** Tàu người chơi: tuyệt kỹ (nút lớn, nạp bằng giao tranh). */
   ultimate?: UltId;
 }

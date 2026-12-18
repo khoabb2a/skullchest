@@ -145,7 +145,7 @@ export function playStage(def: StageDef, seed: number, loadout: Loadout, rec?: R
   return { st, won: S.result === "won", stars: starCount(S), time: S.doneAt, levels };
 }
 
-function loadoutFor(ship: string, level: number): Loadout {
+export function loadoutFor(ship: string, level: number): Loadout {
   const p = newProfile();
   p.ships[ship] = { level, branch: "" };
   p.ship = ship;

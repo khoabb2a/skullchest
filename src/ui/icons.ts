@@ -545,6 +545,20 @@ export const ICONS = {
     "..dddddddd..",
     "............",
   ]),
+  shield: svg([
+    "....bbbb....",
+    "..bbTTTTbb..",
+    ".bTTTTTTTTb.",
+    ".bTTWWWWTTb.",
+    ".bTTWTTWTTb.",
+    ".bTTWWWWTTb.",
+    ".bTTTWWTTTb.",
+    "..bTTTTTTb..",
+    "..bbTTTTbb..",
+    "...bbTTbb...",
+    ".....bb.....",
+    "............",
+  ]),
 } as const;
 
 export type IconName = keyof typeof ICONS;

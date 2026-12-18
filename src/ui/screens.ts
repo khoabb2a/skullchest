@@ -20,6 +20,7 @@ import { ART } from "./art";
 import { artImg, CHEST_ART, gearArt } from "./itemArt";
 import { CHAPTER_MAPS, HOME_BUILDINGS, mountScene, widthPct, WORLD_LAYOUT } from "./maps";
 import { mountShips, shipArtHtml } from "./shipArt";
+import { shipOutline, shipTopColor } from "../render/ships";
 import { CHAPTER_NAMES, REGIONS, regionOfChapter } from "../data/regions";
 
 // Các màn DOM ngoài HUD: chọn tàu đầu, thẻ lên cấp, tàu buôn lưu động, Hang ổ, báo cáo cuối chuyến.
@@ -43,6 +44,10 @@ export function costHtml(c: Cost, have?: Resources): string {
 function resHtml(r: Resources): string {
   return RES_KEYS.filter((k) => k !== "rubies" || r.rubies > 0).map((k) => `<span title="${RES_NAME[k]}">${ic(RES_ICON[k])}${Math.floor(r[k])}</span>`).join("");
 }
+
+const POS_NAME: Record<HardpointDef["position"], string> = { bow: "mũi", deck: "giữa", port: "mạn trái", starboard: "mạn phải", stern: "đuôi" };
+/** Cỡ ổ: ổ giữa thân là ổ lớn (L), mũi, đuôi và hai mạn là ổ nhỏ (S). */
+const slotSize = (h: HardpointDef): "S" | "L" => (h.position === "deck" ? "L" : "S");
 
 function hpName(h: HardpointDef): string {
   const n = Number(h.id.replace(/\D/g, "")) + 1;
@@ -246,6 +251,8 @@ export class HubScreen {
   sheet: HubNav | null = null;
   /** Món đang xem trong túi đồ. */
   private sel = "";
+  /** Ổ vũ khí đang chọn trên sơ đồ ở Xưởng. */
+  private slotSel = "";
   constructor(
     private getProfile: () => Profile,
     /** Chạy một lệnh hồ sơ (main lưu, dựng lại đảo); trả về kết quả để báo người chơi. */
@@ -372,7 +379,10 @@ export class HubScreen {
     else if (act === "select") this.run({ t: "selectShip", ship: id }, `Ra khơi bằng ${SHIPS[id]!.name}`);
     else if (act === "level") this.run({ t: "upgradeShip", ship: id }, `${SHIPS[id]!.name} lên cấp ${shipLevel(p, id) + 1}`);
     else if (act === "learn") this.run({ t: "learnBlueprint", weapon: id }, `Đã học bản vẽ ${WEAPONS[id]!.name}`);
-    else if (act === "equip") this.run({ t: "equipWeapon", ship: p.ship, hardpoint: id, weapon: value }, `Đã lắp ${WEAPONS[value]?.name ?? ""}`);
+    else if (act === "slot") {
+      this.slotSel = id;
+      this.render();
+    } else if (act === "equip") this.run({ t: "equipWeapon", ship: p.ship, hardpoint: id, weapon: value }, `Đã lắp ${WEAPONS[value]?.name ?? ""}`);
     else if (act === "hire") this.run({ t: "hire", officer: id }, `${OFFICERS.find((o) => o.id === id)!.name} gia nhập!`);
     else if (act === "crew") this.run({ t: "toggleCrew", officer: id }, p.crew.includes(id) ? "Ở lại quán" : "Lên tàu");
     else if (act === "build") this.run({ t: "upgradeBuilding", building: id as BuildingId }, `${BUILDINGS.find((b) => b.id === id)!.name} cấp ${(p.buildings[id as BuildingId] ?? 0) + 1}`);
@@ -426,7 +436,36 @@ export class HubScreen {
       void shipMods;
       return `<div class="item${cur ? " cur" : ""}${!own ? " dim" : ""}">${shipCardHtml(id, Math.max(1, lv)).replace("</h3>", own ? ` <span class="badge">Cấp ${lv}</span></h3>` : "</h3>")}${act}</div>`;
     });
-    return `<div class="items">${items.join("")}</div><p class="note">Xưởng đóng tàu cấp ${p.buildings.shipyard}. Vũ khí tháo ra lắp sang tàu khác được, miễn phí.</p>`;
+    return `${p.ships[p.ship] ? this.slots(p) : ""}<div class="items">${items.join("")}</div><p class="note">Xưởng đóng tàu cấp ${p.buildings.shipyard}. Vũ khí tháo ra lắp sang tàu khác được, miễn phí.</p>`;
+  }
+
+  /** Sơ đồ ổ vũ khí của tàu đang dùng (nhìn từ trên, mũi lên trên): bấm một ổ rồi chọn vũ khí khởi đầu hợp với ổ đó. */
+  private slots(p: Profile): string {
+    const S = shipAt(p.ship, Math.max(1, shipLevel(p, p.ship)));
+    const eq = equipOf(p, p.ship), known = knownWeapons(p);
+    const sel = S.hardpoints.find((h) => h.id === this.slotSel) ?? S.hardpoints[0]!;
+    const X = (x: number): number => ((x + 1.8) / 3.6) * 100, Y = (z: number): number => ((2.8 - z) / 5.6) * 100;
+    const col = `#${shipTopColor(S.model).toString(16).padStart(6, "0")}`;
+    const paths = shipOutline(S.model)
+      .map((poly) => `<path d="M${poly.map(([x, z]) => `${(-x).toFixed(2)},${(-z).toFixed(2)}`).join("L")}Z" fill="${col}" stroke="#0b0e22" stroke-width="0.06"/>`)
+      .join("");
+    const pins = S.hardpoints
+      .map((h) => {
+        const w = eq[h.id];
+        return `<button class="slotPin${h.id === sel.id ? " on" : ""}${w ? "" : " empty"}" data-act="slot" data-id="${h.id}" style="left:${X(h.offset[0]).toFixed(1)}%;top:${Y(h.offset[1]).toFixed(1)}%" aria-label="${esc(hpName(h))}${w ? `: ${esc(WEAPONS[w]!.name)}` : ""}">${w ? ic(`w_${w}`) : ""}<i>${slotSize(h)}</i></button>`;
+      })
+      .join("");
+    const opts = known.filter((w) => WEAPONS[w]!.allowed.includes(sel.position));
+    const pick = opts
+      .map((w) => {
+        const W = WEAPONS[w]!, cur = eq[sel.id] === w;
+        return `<button class="wPick${cur ? " cur" : ""}" data-act="equip" data-id="${sel.id}" value="${w}" ${cur ? "disabled" : ""}>${ic(`w_${w}`)}<b>${esc(W.name)}</b><small>${weaponStats(w)}</small><small>Lắp được: ${W.allowed.map((a) => POS_NAME[a]).join(", ")}</small></button>`;
+      })
+      .join("");
+    return `<div class="sect">Lắp vũ khí theo ổ: ${esc(S.name)} cấp ${Math.max(1, shipLevel(p, p.ship))}</div>
+      <div class="slotEd"><div class="slotMap"><svg viewBox="-1.8 -2.8 3.6 5.6" aria-hidden="true">${paths}</svg>${pins}</div>
+      <div class="slotPick"><p><b>${esc(hpName(sel))}</b> · ổ ${slotSize(sel) === "L" ? "lớn" : "nhỏ"} (${slotSize(sel)}) · bắn ${sel.arcDeg >= 360 ? "mọi hướng" : `góc ${sel.arcDeg}°`}</p>${pick || `<p class="note">Chưa biết vũ khí nào hợp với ổ này. Học thêm bản vẽ ở Lò rèn.</p>`}
+      <p class="note">Vũ khí khởi đầu cho mỗi ổ khi ra khơi; trong màn, thẻ lên cấp vẫn lắp thêm hoặc nâng cấp.</p></div></div>`;
   }
 
   private gear(p: Profile): string {

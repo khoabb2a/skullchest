@@ -60,6 +60,9 @@ export const BALANCE = {
     arcHeight: 1.6,
   },
 
+  /** Khiên năng lượng: chờ bao lâu sau lần trúng cuối mới hồi, chờ lâu hơn khi khiên vỡ, hồi bao nhiêu phần khiên mỗi giây. */
+  shield: { delay: 3, breakDelay: 5, regenFrac: 0.16 },
+
   skills: {
     windSurge: { cooldown: 10, duration: 3, speedMult: 1.6, turnMult: 1.5 },
     focusVolley: { cooldown: 14, damageMult: 1.25 },

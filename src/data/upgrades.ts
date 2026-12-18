@@ -38,6 +38,8 @@ export interface Mods {
   bankGold: number;
   /** Thêm số lựa chọn thẻ mỗi lần lên cấp. */
   extraChoice: number;
+  /** +% khiên năng lượng tối đa. */
+  shield: number;
   /** +% tốc độ nạp tuyệt kỹ. */
   ultCharge: number;
   /** +% sát thương tuyệt kỹ. */
@@ -48,7 +50,7 @@ export interface Mods {
 
 export const ZERO_MODS: Mods = {
   damage: 0, reload: 0, range: 0, speed: 0, armor: 0, maxHp: 0, cargo: 0, pickup: 0, crit: 0,
-  skillCd: 0, cargoSlow: 0, aoe: 0, statusDur: 0, regen: 0, bankGold: 0, extraChoice: 0, ultCharge: 0, ultPower: 0, ultTime: 0,
+  skillCd: 0, cargoSlow: 0, aoe: 0, statusDur: 0, regen: 0, bankGold: 0, extraChoice: 0, ultCharge: 0, ultPower: 0, ultTime: 0, shield: 0,
 };
 
 export type CardEffect =
@@ -81,6 +83,7 @@ export const CARDS: CardDef[] = [
   { id: "hold", name: "Khoang mở rộng", desc: "+1 sức chở", rarity: "rare", weight: 5, max: 3, icon: "chest", effect: { type: "stat", stat: "cargo", value: 1 } },
   { id: "net", name: "Lưới vớt hàng", desc: "+60% tầm nhặt hàng trôi", rarity: "common", weight: 5, max: 2, icon: "net", effect: { type: "stat", stat: "pickup", value: 0.6 } },
   { id: "hawkeye", name: "Mắt diều hâu", desc: "+6% tỉ lệ chí mạng", rarity: "rare", weight: 5, max: 3, icon: "eye", effect: { type: "stat", stat: "crit", value: 0.06 } },
+  { id: "shieldGen", name: "Máy phát khiên", desc: "+30% khiên năng lượng", rarity: "common", weight: 7, max: 3, icon: "shield", effect: { type: "stat", stat: "shield", value: 0.3 } },
   { id: "ultCharge", name: "Tụ điện lượng tử", desc: "Tuyệt kỹ nạp nhanh hơn 25%", rarity: "common", weight: 6, max: 3, icon: "ultCharge", effect: { type: "stat", stat: "ultCharge", value: 0.25 } },
   { id: "ultPower", name: "Lõi siêu tân tinh", desc: "+30% sát thương tuyệt kỹ", rarity: "rare", weight: 5, max: 3, icon: "ultPower", effect: { type: "stat", stat: "ultPower", value: 0.3 } },
   { id: "ultTime", name: "Ổn định trường", desc: "Tuyệt kỹ kéo dài thêm 25% (Xích Lôi: thêm 2 mục tiêu)", rarity: "rare", weight: 4, max: 2, icon: "ultTime", effect: { type: "stat", stat: "ultTime", value: 0.25 } },

@@ -458,7 +458,6 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       return { ok: true, profile: p };
     }
     case "equipWeapon": {
-      if (!featureOpen(p, "forge")) return fail(`Lò rèn mở ở cấp thuyền trưởng ${featureLevel("forge")}`);
       const h = shipAt(cmd.ship, Math.max(1, shipLevel(p, cmd.ship))).hardpoints.find((x) => x.id === cmd.hardpoint);
       const W = WEAPONS[cmd.weapon];
       if (!p.ships[cmd.ship] || !h || !W || !W.allowed.includes(h.position) || !knownWeapons(p).includes(cmd.weapon)) return fail("Không lắp được");

@@ -121,6 +121,7 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   stepMines(state, dt, onHit);
   stepStrikes(state, dt, onHit);
   for (const s of state.ships) {
+    stepShield(state, s, dt);
     stepStatuses(s, dt);
     if (s.alive && s.sinking === 0 && s.hp <= 0) sinkShip(state, s);
   }
@@ -378,6 +379,18 @@ function stepLoot(state: GameState, dt: number): void {
     if (Math.hypot(L.x - p.x, L.z - p.z) >= R) continue;
     collectLoot(state, i);
   }
+}
+
+/** Khiên tự hồi khi đã ngớt trúng đạn một lúc (bão điện từ của hiểm họa vùng làm khiên tắt hẳn). */
+function stepShield(state: GameState, s: Ship, dt: number): void {
+  if (s.shieldMax <= 0 || !s.alive || s.sinking > 0) return;
+  if (s.shieldWait > 0) {
+    s.shieldWait -= dt;
+    return;
+  }
+  if (s.shield >= s.shieldMax) return;
+  s.shield = Math.min(s.shieldMax, s.shield + s.shieldMax * BALANCE.shield.regenFrac * dt);
+  if (s.shield >= s.shieldMax && s === state.player) state.events.push({ type: "shield", shipId: s.id, x: s.x, z: s.z, what: "up" });
 }
 
 /** Nhặt món hàng trôi thứ i vào khoang hoặc túi (false nếu khoang đầy). */

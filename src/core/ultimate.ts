@@ -36,12 +36,12 @@ export function chargeKill(state: GameState, s: Ship): void {
 const power = (state: GameState): number => (1 + state.mods.damage) * (1 + state.mods.ultPower);
 const crit = (state: GameState): number => BALANCE.combat.critChance + state.mods.crit;
 
-/** Mục tiêu: tàu đánh dấu nếu trong tầm, không thì tàu thù gần nhất. */
-function nearestFoe(state: GameState, x: number, z: number, range: number, skip?: Set<number>): Ship | null {
+/** Mục tiêu: tàu đánh dấu nếu trong tầm, không thì tàu thù gần nhất (bỏ qua tàu bị loại bởi skip). */
+function nearestFoe(state: GameState, x: number, z: number, range: number, skip?: (o: Ship) => boolean): Ship | null {
   const p = state.player;
   let best: Ship | null = null, bd = range;
   for (const o of state.ships) {
-    if (!targetable(o) || !hostile(state, p, o) || skip?.has(o.id)) continue;
+    if (!targetable(o) || !hostile(state, p, o) || skip?.(o)) continue;
     const d = Math.hypot(o.x - x, o.z - z);
     if (!skip && state.focusId === o.id && d <= range) return o;
     if (d < bd) {
@@ -59,20 +59,22 @@ export function useUltimate(state: GameState): boolean {
   let ex = p.x, ez = p.z;
   const pts: number[] = [];
   if (id === "chain") {
-    const C = ULT.chain, onHit = hitter(state), hit = new Set<number>();
+    const C = ULT.chain, onHit = hitter(state), hits = new Map<number, number>();
     let cur = nearestFoe(state, p.x, p.z, C.range);
     if (!cur) return false;
     pts.push(p.x, p.z);
     let dmg = C.damage * power(state);
     const n = C.targets + Math.floor(state.mods.ultTime * ULT.chainPerTime);
     for (let i = 0; i < n && cur; i++) {
-      hit.add(cur.id);
+      hits.set(cur.id, (hits.get(cur.id) ?? 0) + 1);
       pts.push(cur.x, cur.z);
       hitShip(state, cur, dmg, C.armorPen, crit(state), 0, [], "player", cur.x, cur.z, onHit);
       cur.statuses = cur.statuses.filter((st) => st.type !== "shock");
       cur.statuses.push({ type: "shock", time: C.stun * (1 + state.mods.statusDur), power: 1 });
       dmg *= C.falloff;
-      cur = nearestFoe(state, cur.x, cur.z, C.jump, hit);
+      // nhảy sang tàu chưa trúng gần nhất; hết tàu mới thì dội lại tàu cũ (không trúng một tàu quá maxHits lần, không dội tại chỗ)
+      const from: Ship = cur;
+      cur = nearestFoe(state, from.x, from.z, C.jump, (o) => hits.has(o.id)) ?? nearestFoe(state, from.x, from.z, C.jump, (o) => o === from || (hits.get(o.id) ?? 0) >= C.maxHits) ?? ((hits.get(from.id) ?? 0) < C.maxHits ? from : null);
     }
     U.time = 0.35;
   } else if (id === "beam") {

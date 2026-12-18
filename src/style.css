@@ -37,6 +37,9 @@ button.icon { width: 44px; padding: 0; font-size: 22px; }
 .meter { height: 10px; margin-top: 3px; border: 2px solid var(--shadow); background: #3a2030; }
 .meter b { display: block; height: 100%; width: 100%; background: #5fd38a; }
 .meter.xp { height: 6px; background: #20264a; }
+.meter.shield { height: 6px; background: #142046; }
+.meter.shield b { background: #5ff0ff; }
+.meter.shield.down b { background: #2f6a80; }
 .meter.xp b { background: #8fd3f4; }
 
 #skills { position: absolute; right: var(--r); bottom: var(--b); display: flex; gap: 12px; align-items: flex-end; }
@@ -672,3 +675,18 @@ button.chest:disabled { cursor: default; transform: none; }
 #stageEndO.won .stageEnd h2 { display: inline-block; position: relative; margin: 0 auto 4px; padding: 2px 28px 4px; color: #fff; background: var(--red);
   text-shadow: 0 3px 0 var(--shadow); box-shadow: 0 3px 0 var(--shadow); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%, 14px 50%); }
 .stageEnd .gearDrop { gap: 6px 14px; }
+
+/* Xưởng tàu: sơ đồ ổ vũ khí (nhìn từ trên, mũi lên trên) và bảng chọn vũ khí cho ổ đang chọn */
+.slotEd { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 10px; }
+.slotMap { position: relative; width: 190px; height: 296px; flex: none; background: radial-gradient(circle at 50% 45%, #1d2a5a, #0c1230 70%); border: 2px solid var(--shadow); }
+.slotMap svg { width: 100%; height: 100%; display: block; }
+.slotPin { position: absolute; transform: translate(-50%, -50%); width: 38px; height: 38px; border-radius: 50%; padding: 3px; background: #142046; border: 2px solid #5ff0ff; display: grid; place-items: center; }
+.slotPin .ic { width: 26px; height: 26px; }
+.slotPin i { position: absolute; right: -6px; bottom: -6px; font-style: normal; font-size: 12px; line-height: 1; padding: 1px 3px; background: #0b0e22; color: #5ff0ff; border: 1px solid #5ff0ff; }
+.slotPin.empty { border-style: dashed; opacity: 0.8; }
+.slotPin.on { background: #5ff0ff; box-shadow: 0 0 0 3px #e8ffff; }
+.slotPick { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 6px; }
+.wPick { display: grid; grid-template-columns: 30px 1fr; column-gap: 8px; text-align: left; padding: 6px 8px; }
+.wPick .ic { grid-row: span 3; width: 28px; height: 28px; }
+.wPick small { opacity: 0.8; }
+.wPick.cur { outline: 3px solid #5ff0ff; }

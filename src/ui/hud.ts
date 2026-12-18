@@ -215,6 +215,10 @@ export class Hud {
     $("mark").style.left = `${(state.endless ? 0.3 : Math.min(1, state.t / runLength(state))) * 120}px`;
     this.updateObjective(state);
     $("hullB").style.width = `${Math.max(0, (p.hp / p.cls.maxHp) * 100)}%`;
+    const sh = $("shieldB");
+    sh.parentElement!.hidden = p.shieldMax <= 0;
+    sh.style.width = `${p.shieldMax > 0 ? Math.max(0, (p.shield / p.shieldMax) * 100) : 0}%`;
+    sh.parentElement!.classList.toggle("down", p.shieldWait > 0);
     $("xpB").style.width = `${(state.xp / state.nextLevelXp) * 100}%`;
     $("lvN").textContent = `Cấp ${state.level}`;
     // sao truy nã (chế độ biển êm không có)

@@ -94,6 +94,10 @@ export interface Ship {
   /** Trạng thái AI. guard: id tàu đang hộ tống (thuyền vàng). */
   ai: { tx: number; tz: number; flee: number; side: number; guard?: number };
   hitFlash: number;
+  /** Khiên năng lượng (0 nếu không có): còn lại, tối đa, giây chờ trước khi hồi. */
+  shield: number;
+  shieldMax: number;
+  shieldWait: number;
   /** Đang lặn dưới nước (xúc tu, Kraken giai đoạn 1): không bị nhắm, đạn bay qua. */
   hidden: boolean;
   /** 0..1: độ nhô khỏi mặt nước (để vẽ xúc tu, đầu Kraken). */
@@ -267,6 +271,7 @@ export type GameEvent =
   | { type: "skill"; skill: SkillId }
   | { type: "ult"; ult: UltId; x: number; z: number; pts: number[] }
   | { type: "ultReady" }
+  | { type: "shield"; shipId: number; x: number; z: number; what: "hit" | "break" | "up" }
   | { type: "strike"; x: number; z: number; r: number; kind: Strike["kind"] }
   | { type: "rock" }
   | { type: "whaleWarn"; x: number; z: number }

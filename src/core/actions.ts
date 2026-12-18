@@ -67,6 +67,21 @@ export function addWanted(state: GameState, n: number): void {
 
 export function damageShip(state: GameState, s: Ship, dmg: number): void {
   if (!s.alive || s.sinking > 0 || s.invuln > 0) return;
+  if (s.shieldMax > 0) {
+    const B = BALANCE.shield;
+    if (s.shield > 0) {
+      const took = Math.min(s.shield, dmg);
+      s.shield -= took;
+      dmg -= took;
+      const broke = s.shield <= 0;
+      s.shieldWait = broke ? B.breakDelay : B.delay;
+      state.events.push({ type: "shield", shipId: s.id, x: s.x, z: s.z, what: broke ? "break" : "hit" });
+    } else s.shieldWait = B.breakDelay;
+    if (dmg <= 0) {
+      if (s === state.player) state.calm = 0;
+      return;
+    }
+  }
   s.hp -= dmg;
   s.hitFlash = 0.12;
   if (s === state.player) {
@@ -151,6 +166,8 @@ export function respawnPlayer(state: GameState): void {
   p.sinking = 0;
   p.alive = true;
   p.hp = p.cls.maxHp;
+  p.shield = p.shieldMax;
+  p.shieldWait = 0;
   p.statuses = [];
   p.x = state.home.dockX;
   p.z = state.home.dockZ + 1;

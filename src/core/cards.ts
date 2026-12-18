@@ -147,6 +147,9 @@ export function refreshPlayer(state: GameState): void {
     maxSpeed: b.maxSpeed * (1 + m.speed),
     cargoCapacity: b.cargoCapacity + Math.round(m.cargo),
   };
+  const sMax = Math.round((b.shield ?? 0) * (1 + m.shield));
+  p.shield = p.shieldMax > 0 ? Math.min(sMax, p.shield + Math.max(0, sMax - p.shieldMax)) : sMax;
+  p.shieldMax = sMax;
   // thêm máu tối đa thì phần thêm được hồi luôn
   p.hp = p.cls.maxHp > oldMax ? p.hp + (p.cls.maxHp - oldMax) : Math.min(p.cls.maxHp, frac * p.cls.maxHp);
   const tags: Record<WeaponTag, number> = { blackpowder: 0, rapid: 0, seaspirit: 0, control: 0 };
