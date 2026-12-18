@@ -3,6 +3,7 @@ import type { ShipClassDef } from "../data/types";
 import { angDiff, clamp, DEG, fwdX, fwdZ, heading, type Rng } from "./math";
 import type { GameState, Island, Ship } from "./state";
 import { islandDistance, islandRadiusAt } from "./world";
+import { ULT } from "../data/ultimates";
 
 export function createShip(id: number, cls: ShipClassDef, x: number, z: number, a: number, loadout: Record<string, string> = cls.loadout, level = 1): Ship {
   return {
@@ -46,7 +47,9 @@ export function maxSpeed(state: GameState, s: Ship): number {
     // Căng buồm miễn làm chậm (GDD)
     if (state.windSurge > 0) return v * BALANCE.skills.windSurge.speedMult;
   }
-  return v * (1 - tornSails(s));
+  // Pháo Đầu Lâu: tàu chậm lại trong lúc bắn tia
+  const beam = s === state.player && state.ult.time > 0 && state.baseCls.ultimate === "beam" ? ULT.beam.slow : 1;
+  return v * (1 - tornSails(s)) * beam;
 }
 
 function turnRate(state: GameState, s: Ship): number {

@@ -1,6 +1,7 @@
 import type { CargoKind, Faction, LootKind, Rarity, ShipClassDef, SkillId, StatusEffectType, WeaponTag } from "../data/types";
 export type { SkillId } from "../data/types";
 import type { StageDef } from "../data/stages";
+import type { UltId } from "../data/ultimates";
 import type { Mods } from "../data/upgrades";
 import type { Rng } from "./math";
 
@@ -35,6 +36,38 @@ export interface Weapon {
   targetId: number;
   /** Cấp vũ khí trong chuyến (1..5). */
   level: number;
+}
+
+/** Tuyệt kỹ của người chơi. */
+export interface UltState {
+  /** Năng lượng 0..ULT.max. */
+  charge: number;
+  /** Đang chạy: thời gian còn lại (0 = không). */
+  time: number;
+  /** Nhịp kế tiếp (sát thương theo nhịp, viên thiên thạch kế). */
+  tick: number;
+  /** Tâm hố đen / vùng mưa sao băng. */
+  x: number;
+  z: number;
+  /** Mưa sao băng: tàu mục tiêu, số viên còn thả. */
+  target: number;
+  left: number;
+  /** Số lần đã dùng trong trận. */
+  used: number;
+}
+
+/** Đòn rơi từ trên trời (thiên thạch của tuyệt kỹ hoặc hiểm họa vùng): nổ lan khi t ≥ delay. */
+export interface Strike {
+  id: number;
+  x: number;
+  z: number;
+  t: number;
+  delay: number;
+  r: number;
+  damage: number;
+  armorPen: number;
+  faction: Faction;
+  kind: "meteor";
 }
 
 export interface Status {
@@ -232,6 +265,9 @@ export type GameEvent =
   | { type: "playerSunk"; seconds: number; lost: number }
   | { type: "respawn" }
   | { type: "skill"; skill: SkillId }
+  | { type: "ult"; ult: UltId; x: number; z: number; pts: number[] }
+  | { type: "ultReady" }
+  | { type: "strike"; x: number; z: number; r: number; kind: Strike["kind"] }
   | { type: "rock" }
   | { type: "whaleWarn"; x: number; z: number }
   | { type: "whaleWave"; x: number; z: number }
@@ -356,6 +392,8 @@ export interface GameState {
   respawnTotal: number;
   skillCooldown: Record<SkillId, number>;
   windSurge: number;
+  ult: UltState;
+  strikes: Strike[];
   focusId: number | null;
   xp: number;
   level: number;

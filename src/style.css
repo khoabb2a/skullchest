@@ -48,6 +48,17 @@ button.icon { width: 44px; padding: 0; font-size: 22px; }
 .skill span { position: relative; z-index: 1; white-space: nowrap; }
 .skill i { position: absolute; inset: 0; z-index: 2; background: conic-gradient(rgba(11, 14, 34, 0.62) var(--cd, 0%), transparent 0); }
 .skill.off { filter: grayscale(0.85) brightness(0.8); }
+/* tuyệt kỹ: nút tròn trên nút kỹ năng riêng, vòng năng lượng nạp dần, nhấp nháy khi đầy */
+.ult { position: absolute; right: 2px; bottom: calc(100% + 12px); width: 80px; height: 80px; border-radius: 50%; padding: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1px; font-size: 14px; line-height: 0.9; color: #e8ffff; background: #142046; border: 3px solid var(--shadow); overflow: hidden; }
+.ult i { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#5ff0ff var(--charge, 0%), rgba(95, 240, 255, 0.14) 0);
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 63%); mask: radial-gradient(circle, transparent 62%, #000 63%); }
+.ult .ic { width: 36px; height: 36px; position: relative; z-index: 1; }
+.ult span { position: relative; z-index: 1; white-space: nowrap; text-shadow: 0 1px 0 #000; }
+.ult.off .ic, .ult.off span { opacity: 0.55; }
+.ult.ready { background: #1d3a7a; animation: ultPulse 0.7s steps(2) infinite; }
+.ult.on { background: #5ff0ff; color: #0b1030; }
+@keyframes ultPulse { 50% { box-shadow: 0 0 0 4px #5ff0ff; } }
 
 /* cần lái ảo: nổi ở chỗ ngón tay chạm (nửa trái màn hình); lúc nghỉ hiện mờ ở góc trái dưới trên máy cảm ứng */
 #joy { position: absolute; left: calc(var(--l) + 14px); bottom: calc(var(--b) + 14px); width: 120px; height: 120px; pointer-events: none; opacity: 0; }
@@ -121,6 +132,8 @@ button.icon { width: 44px; padding: 0; font-size: 22px; }
   .skill .ic { width: 28px; height: 28px; }
   .skill.big { width: 74px; height: 74px; font-size: 15px; }
   .skill.big .ic { width: 38px; height: 38px; }
+  .ult { width: 66px; height: 66px; font-size: 12px; bottom: calc(100% + 8px); }
+  .ult .ic { width: 28px; height: 28px; }
   #cargoI .ic { width: 18px; height: 18px; }
 }
 

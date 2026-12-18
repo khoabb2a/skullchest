@@ -6,6 +6,7 @@ import { createShip, randomTarget } from "./ship";
 import type { GameState, Ship } from "./state";
 import { freeSeaPoint } from "./world";
 import { stagePlayerSunk } from "./stage";
+import { chargeKill } from "./ultimate";
 
 // Hành động dùng chung giữa vòng chơi chính và các sự kiện lớn: sinh tàu, gây sát thương, đánh chìm,
 // rơi đồ, Ngọc Biển, truy nã.
@@ -104,6 +105,7 @@ export function sinkShip(state: GameState, s: Ship): void {
     state.events.push({ type: "playerSunk", seconds: state.respawnTotal, lost });
     return;
   }
+  chargeKill(state, s);
   const drops: LootKind[] = [...s.cls.drops];
   const E = BALANCE.events;
   // mảnh bản đồ kho báu: chỉ rơi khi chưa đủ mảnh và chưa có kho báu đang chờ đào

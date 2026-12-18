@@ -6,6 +6,8 @@ import { isCargo, spawnShip } from "./actions";
 import { TAU } from "./math";
 import type { GameState, Ship, StageState } from "./state";
 import { freeSeaPoint, islandRadiusAt } from "./world";
+import { chargeUlt } from "./ultimate";
+import { ULT } from "../data/ultimates";
 
 // Màn chơi (GDD v2): mục tiêu theo loại màn, đợt địch, tháp pháo, thuyền vàng, thắng/thua, tính sao.
 // Lõi thuần: không DOM, không three. main.ts đọc state.stage để vẽ HUD và bảng kết quả.
@@ -72,6 +74,7 @@ function spawnWave(state: GameState): void {
 
 /** Một món vừa chở về bến (gọi từ stepDocks). */
 export function stageDelivered(state: GameState): void {
+  chargeUlt(state, ULT.perDelivery);
   const S = state.stage;
   if (!S || S.result) return;
   S.delivered++;

@@ -107,6 +107,32 @@ export const sfx = {
   tick(last = false): void {
     tone(last ? 1320 : 880, last ? 1320 : 880, last ? 0.22 : 0.08, 0.07, "square");
   },
+  /** Tuyệt kỹ đầy năng lượng. */
+  ultReady(): void {
+    [784, 1175, 1568].forEach((f, i) => setTimeout(() => tone(f, f * 1.02, 0.18, 0.06, "triangle"), i * 60));
+  },
+  /** Xích Lôi Điện: tiếng sét lách tách. */
+  zap(): void {
+    noise(0.35, 3200, 0.18, "highpass");
+    tone(1800, 220, 0.3, 0.07, "sawtooth");
+    setTimeout(() => noise(0.2, 2600, 0.12, "highpass"), 90);
+  },
+  /** Pháo Đầu Lâu: nạp rồi phóng tia. */
+  beam(): void {
+    tone(160, 620, 0.5, 0.1, "sawtooth");
+    noise(1.2, 900, 0.1, "bandpass");
+  },
+  /** Thiên thạch rít xuống. */
+  meteor(): void {
+    noise(0.7, 600, 0.1, "lowpass");
+    tone(900, 120, 0.6, 0.04, "sine");
+  },
+  /** Hố Đen: tiếng trầm rơi sâu. */
+  hole(): void {
+    tone(220, 40, 1.4, 0.16, "sine");
+    tone(330, 55, 1.2, 0.06, "triangle");
+    noise(1.2, 220, 0.12, "lowpass");
+  },
   level(): void {
     [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, f, 0.12, 0.06, "square"), i * 70));
   },

@@ -18,7 +18,7 @@ export function hostile(state: GameState, a: Ship, b: Ship): boolean {
   return hostileFaction(a.faction, b.faction);
 }
 
-function hostileTo(state: GameState, f: Faction, b: Ship): boolean {
+export function hostileTo(state: GameState, f: Faction, b: Ship): boolean {
   if (f === "player" && b.faction === "trader") return !!state.happen.trader?.robbed;
   return hostileFaction(f, b.faction);
 }
@@ -224,18 +224,18 @@ export function applyStatuses(state: GameState, target: Ship, rolls: StatusRoll[
   }
 }
 
-type HitFn = (target: Ship, dmg: number) => void;
+export type HitFn = (target: Ship, dmg: number, faction: Faction) => void;
 
-function hitShip(state: GameState, s: Ship, base: number, pen: number, crit: number, vsSlowed: number, rolls: StatusRoll[], faction: Faction, x: number, z: number, onHit: HitFn): void {
+export function hitShip(state: GameState, s: Ship, base: number, pen: number, crit: number, vsSlowed: number, rolls: StatusRoll[], faction: Faction, x: number, z: number, onHit: HitFn): void {
   const slowed = s.statuses.some((st) => st.type === "torn_sails");
   const r = computeDamage(state, base * (slowed ? 1 + vsSlowed : 1), pen, s, crit);
   applyStatuses(state, s, rolls, faction);
   state.events.push({ type: "hit", x, z, shipId: s.id, damage: Math.round(r.dmg), crit: r.crit, faction });
-  onHit(s, r.dmg);
+  onHit(s, r.dmg, faction);
 }
 
 /** Nổ lan: trúng mọi tàu thù địch trong bán kính (trừ tàu đã trúng trực tiếp). */
-function explode(state: GameState, x: number, z: number, r: number, base: number, pen: number, crit: number, rolls: StatusRoll[], faction: Faction, skip: number, onHit: HitFn): void {
+export function explode(state: GameState, x: number, z: number, r: number, base: number, pen: number, crit: number, rolls: StatusRoll[], faction: Faction, skip: number, onHit: HitFn): void {
   state.events.push({ type: "boom", x, z, r, faction });
   for (const s of state.ships) {
     if (s.id === skip || !targetable(s) || !hostileTo(state, faction, s)) continue;

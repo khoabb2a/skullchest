@@ -6,6 +6,7 @@ import { SKILL_INFO } from "../data/ships";
 import { TIPS } from "./tips";
 import { liveStars, runLength } from "../core/stage";
 import { ICONS, type IconName } from "./icons";
+import { ULT, ULT_INFO, type UltId } from "../data/ultimates";
 
 // HUD bằng DOM phủ trên canvas: chữ sắc nét, dễ làm khả năng tiếp cận.
 
@@ -31,7 +32,10 @@ export class Hud {
   private pocketKey = "";
   private bossKey = "";
 
-  constructor(onSkill: (s: SkillId) => void) {
+  private ultId: UltId | null = null;
+  private ultKey = "";
+
+  constructor(onSkill: (s: SkillId) => void, onUlt: () => void) {
     // biểu tượng pixel dựng từ bitmap (src/ui/icons.ts)
     document.querySelectorAll<HTMLElement>(".ic[data-icon]").forEach((e) => {
       e.innerHTML = ICONS[e.dataset.icon as IconName] ?? "";
@@ -43,7 +47,24 @@ export class Hud {
         onSkill(b.dataset.skill as SkillId);
       });
     });
+    $("ultB").addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      onUlt();
+    });
     setTimeout(() => ($("help").hidden = true), 12000);
+  }
+
+  /** Nút tuyệt kỹ theo tàu đang lái (ẩn nếu tàu không có). */
+  setUltimate(id: UltId | null): void {
+    this.ultId = id;
+    const b = $("ultB");
+    b.hidden = !id;
+    if (!id) return;
+    const info = ULT_INFO[id];
+    b.setAttribute("aria-label", `Tuyệt kỹ: ${info.name}`);
+    b.title = `${info.name} (R): ${info.desc}`;
+    b.querySelector(".ic")!.innerHTML = ICONS[info.icon as IconName] ?? "";
+    b.querySelector("span")!.textContent = info.short;
   }
 
   /** Nút kỹ năng lớn (ô thứ ba) đổi theo kỹ năng riêng của tàu đang lái. */
@@ -233,6 +254,17 @@ export class Hud {
       if (boss) {
         $("bossN").textContent = boss.cls.name;
         $("bossB").style.width = `${Math.max(0, (boss.hp / boss.cls.maxHp) * 100)}%`;
+      }
+    }
+    if (this.ultId) {
+      const U = state.ult, full = U.charge >= ULT.max, key = `${Math.floor(U.charge)}|${U.time > 0}`;
+      if (key !== this.ultKey) {
+        this.ultKey = key;
+        const b = $("ultB");
+        b.style.setProperty("--charge", `${U.time > 0 ? 100 : (U.charge / ULT.max) * 100}%`);
+        b.classList.toggle("ready", full && U.time <= 0);
+        b.classList.toggle("on", U.time > 0);
+        b.classList.toggle("off", !full && U.time <= 0);
       }
     }
     for (const [s, b] of this.skillEls) {

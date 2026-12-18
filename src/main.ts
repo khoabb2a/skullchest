@@ -13,6 +13,8 @@ import { stageCounts } from "./core/result";
 import { emptyInput, type GameEvent, type GameState } from "./core/state";
 import { quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/replay";
 import { BALANCE } from "./data/balance";
+import { ULT, ULT_INFO } from "./data/ultimates";
+import { useUltimate } from "./core/ultimate";
 import { PLAYER_SHIPS, SHIPS } from "./data/ships";
 import type { ShipClassDef } from "./data/types";
 import { CARD_RULES } from "./data/upgrades";
@@ -78,6 +80,9 @@ const input = new InputManager({
 const hud = new Hud((s) => {
   unlockAudio();
   if (mode === "play" && !useSkillNow(s)) hud.toast(s === "patch" ? "Vá tàu cần 1 món hàng trên boong" : "Chưa sẵn sàng", 1.2, true);
+}, () => {
+  unlockAudio();
+  useUltNow();
 });
 let worldKey = "";
 let msgTimer = 0;
@@ -165,6 +170,17 @@ function useSkillNow(s: Parameters<typeof useSkill>[1]): boolean {
   }
   input.skill(s);
   return true;
+}
+
+/** Nút / phím tuyệt kỹ: hành động ngoài bước, ghi vào nhật ký trận. */
+function useUltNow(): void {
+  if (mode !== "play" || state.choice) return;
+  if (state.ult.charge < ULT.max) {
+    hud.toast("Tuyệt kỹ chưa đầy: đánh địch, hạ tàu, chở hàng về bến để nạp", 1.4, true);
+    return;
+  }
+  if (act(() => useUltimate(state))) recorder?.action("ult");
+  else hud.toast(state.baseCls.ultimate === "chain" || state.baseCls.ultimate === "meteor" ? "Chưa có tàu địch trong tầm" : "Chưa dùng được", 1.2, true);
 }
 
 function snapshot(): void {
@@ -259,6 +275,7 @@ function startStage(id: string): void {
   lastStars = 0;
   hud.show(true);
   hud.setSignature(state.loadout.signature);
+  hud.setUltimate(state.baseCls.ultimate ?? null);
   input.signature = state.loadout.signature;
   hud.toast(`${def.id} ${def.name}: ${goalLine(id)}`, 3, true);
   sfx.bell();
@@ -318,6 +335,7 @@ function newRun(endless: boolean): void {
   lastStars = 0;
   hud.show(true);
   hud.setSignature(state.loadout.signature);
+  hud.setUltimate(state.baseCls.ultimate ?? null);
   input.signature = state.loadout.signature;
   hud.toast(endless ? "Biển êm: không đồng hồ, không hải quân (luyện tập)" : "Ra khơi! Kiếm rương ở các đảo", 2.6);
   sfx.bell();
@@ -444,6 +462,19 @@ function handleEvents(events: GameEvent[]): void {
   const p = state.player;
   for (const e of events) {
     switch (e.type) {
+      case "ult":
+        view.ultStart(e.ult, e.x, e.z, e.pts);
+        ({ chain: sfx.zap, beam: sfx.beam, meteor: sfx.meteor, hole: sfx.hole })[e.ult]();
+        hud.toast(`${ULT_INFO[e.ult].name}!`, 1.2);
+        break;
+      case "ultReady":
+        sfx.ultReady();
+        hud.toast("Tuyệt kỹ đã đầy năng lượng", 1.4);
+        break;
+      case "strike":
+        view.ultImpact(e.x, e.z, e.r);
+        sfx.boom(0.6);
+        break;
       case "fire": {
         if (e.weaponId === "swivel_gun" || e.weaponId === "spirit_flame") sfx.swivel();
         else if (e.weaponId === "sea_mine") sfx.splash();
@@ -724,6 +755,7 @@ addEventListener("keydown", (e) => {
     return;
   }
   if ((k === "escape" || k === "p") && (mode === "play" || mode === "pause")) togglePause();
+  if ((k === "r" || (k === "4" && !state.choice)) && mode === "play") useUltNow();
 });
 // cuộc gọi, chuyển app, khoá máy: tự tạm dừng
 document.addEventListener("visibilitychange", () => {

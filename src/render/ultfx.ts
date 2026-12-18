@@ -1,0 +1,187 @@
+import * as THREE from "three";
+import type { GameState } from "../core/state";
+import { ULT, type UltId } from "../data/ultimates";
+import { Builder } from "./builder";
+import { litMaterial } from "./materials";
+import { PAL } from "./palette";
+import type { Sparks } from "./sparks";
+
+// Hiệu ứng tuyệt kỹ: tia Pháo Đầu Lâu (khối phát sáng kéo dài từ mũi tàu), Hố Đen (quả cầu đen, đĩa bồi tụ xoay, hạt
+// xoắn vào tâm), thiên thạch rơi (khối cầu nóng + vệt lửa, vòng báo chỗ rơi), sét Xích Lôi (hạt sáng theo đường gấp khúc).
+// Mọi thứ đọc từ state.ult / state.strikes nên đúng với lõi; chỉ phần trang trí là ngẫu nhiên.
+
+const HOVER = 0.5;
+
+interface Host {
+  pulse(x: number, z: number, r: number, color: number, life?: number): void;
+  addShake(s: number): void;
+}
+
+function flatRing(color: number): THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 2;
+  m.visible = false;
+  return m;
+}
+
+export class UltFx {
+  private readonly beam = new THREE.Group();
+  private readonly beamBody: THREE.Mesh;
+  private readonly hole = new THREE.Group();
+  private readonly holeDisk: THREE.Mesh;
+  private readonly holeArea = flatRing(0xb070ff);
+  private readonly rocks: THREE.InstancedMesh;
+  private readonly warn: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly m = new THREE.Matrix4();
+  private readonly v = new THREE.Vector3();
+  private readonly q = new THREE.Quaternion();
+  private readonly one = new THREE.Vector3(1, 1, 1);
+  private holeK = 0;
+
+  constructor(world: THREE.Object3D, private readonly overlay: THREE.Object3D, private readonly sparks: Sparks, private readonly host: Host) {
+    // tia: lõi trắng xanh nhô cao hơn lớp ngoài xanh lơ (nhìn từ trên thấy sọc sáng giữa), dài 1 đơn vị theo +z rồi nhân tỉ lệ
+    const b = new Builder();
+    b.box(1, 0.2, 1, PAL.plasma, { y: 0, z: 0.5 }, 2.0);
+    b.box(0.42, 0.34, 1, PAL.plasmaHot, { y: 0.02, z: 0.5 }, 2.6);
+    this.beamBody = new THREE.Mesh(b.build()!, litMaterial());
+    const mz = new Builder();
+    mz.ico(0.55, PAL.plasmaHot, {}, 1, 2.6);
+    mz.ico(0.8, PAL.plasma, { y: -0.12 }, 0, 1.8);
+    this.beam.add(this.beamBody, new THREE.Mesh(mz.build()!, litMaterial()));
+    this.beam.rotation.order = "YXZ";
+    this.beam.visible = false;
+    world.add(this.beam);
+    // hố đen: cầu đen, đĩa bồi tụ tím, vành ngoài xanh ngọc
+    const hb = new Builder();
+    hb.ico(1.15, 0x06040c, {}, 1);
+    const disk = new Builder();
+    disk.add(new THREE.TorusGeometry(1.85, 0.26, 6, 28), 0xb070ff, { rx: Math.PI / 2 }, 2.1);
+    disk.add(new THREE.TorusGeometry(2.55, 0.1, 4, 32), 0x4fe0d8, { rx: Math.PI / 2 }, 1.7);
+    this.holeDisk = new THREE.Mesh(disk.build()!, litMaterial());
+    this.holeDisk.rotation.order = "YXZ";
+    this.hole.add(new THREE.Mesh(hb.build()!, litMaterial()), this.holeDisk);
+    this.hole.visible = false;
+    world.add(this.hole);
+    overlay.add(this.holeArea);
+    // thiên thạch
+    const rb = new Builder();
+    rb.ico(0.34, 0xffb46b, {}, 0, 2.3);
+    rb.ico(0.22, 0xfff0c0, { y: 0.12, z: 0.1 }, 0, 2.8);
+    this.rocks = new THREE.InstancedMesh(rb.build()!, litMaterial(), 48);
+    this.rocks.count = 0;
+    this.rocks.frustumCulled = false;
+    world.add(this.rocks);
+  }
+
+  /** Lúc kích hoạt (sự kiện "ult"). */
+  start(ult: UltId, x: number, z: number, pts: number[]): void {
+    if (ult === "chain") {
+      for (let i = 0; i + 3 < pts.length; i += 2) this.bolt(pts[i]!, pts[i + 1]!, pts[i + 2]!, pts[i + 3]!);
+      for (let i = 2; i + 1 < pts.length; i += 2) this.host.pulse(pts[i]!, pts[i + 1]!, 1.6, 0x9ff6ff, 0.5);
+      this.host.addShake(0.28);
+    } else if (ult === "beam") {
+      this.host.addShake(0.3);
+    } else if (ult === "meteor") {
+      this.host.pulse(x, z, ULT.meteor.spread + 1, 0xffa040, 0.9);
+    } else {
+      this.host.pulse(x, z, ULT.hole.radius, 0xb070ff, 0.8);
+      this.host.addShake(0.35);
+      this.holeK = 0;
+    }
+  }
+
+  /** Thiên thạch chạm đất (sự kiện "strike"). */
+  impact(x: number, z: number, r: number): void {
+    this.host.addShake(0.16);
+    this.host.pulse(x, z, r * 1.2, 0xffa040, 0.45);
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * 3;
+      this.sparks.spawn(x, HOVER * 0.4, z, { vx: Math.cos(a) * s, vy: 1 + Math.random() * 2, vz: Math.sin(a) * s, life: 0.5, size: 0.28, grow: -0.4, color: Math.random() < 0.5 ? 0xffd36a : 0xff7a2a });
+    }
+  }
+
+  /** Sét gấp khúc giữa hai điểm, vẽ bằng hạt sáng ngắn ngủi. */
+  private bolt(x0: number, z0: number, x1: number, z1: number): void {
+    const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, n = Math.max(4, Math.ceil(L / 0.22));
+    const px = -dz / L, pz = dx / L;
+    let off = 0;
+    for (let i = 0; i <= n; i++) {
+      const k = i / n;
+      off = i === 0 || i === n ? 0 : Math.max(-0.55, Math.min(0.55, off + (Math.random() - 0.5) * 0.4));
+      const hot = i % 3 === 0;
+      this.sparks.spawn(x0 + dx * k + px * off, HOVER + 0.55, z0 + dz * k + pz * off, { vx: 0, vy: 0, vz: 0, life: 0.22 + Math.random() * 0.18, size: hot ? 0.24 : 0.16, grow: -0.3, color: hot ? 0xe8ffff : 0x7fdcff });
+    }
+  }
+
+  update(state: GameState, player: THREE.Object3D | null, t: number, dt: number): void {
+    const U = state.ult, id = state.baseCls.ultimate, on = U.time > 0 && !!player && state.player.sinking === 0;
+    // tia Pháo Đầu Lâu
+    const beamOn = on && id === "beam";
+    this.beam.visible = beamOn;
+    if (beamOn && player) {
+      const a = player.rotation.y, r = state.player.cls.radius;
+      this.beam.position.set(player.position.x + Math.sin(a) * r, player.position.y + 0.15, player.position.z + Math.cos(a) * r);
+      this.beam.rotation.y = a;
+      const w = ULT.beam.width * (0.86 + 0.14 * Math.sin(t * 46));
+      this.beamBody.scale.set(w, 1, ULT.beam.length);
+      this.host.addShake(0.05);
+      for (let i = 0; i < 3; i++) {
+        const k = Math.random() * ULT.beam.length, side = (Math.random() - 0.5) * w;
+        const bx = this.beam.position.x + Math.sin(a) * k + Math.cos(a) * side, bz = this.beam.position.z + Math.cos(a) * k - Math.sin(a) * side;
+        this.sparks.spawn(bx, this.beam.position.y, bz, { vx: Math.sin(a) * 4, vy: 0.6, vz: Math.cos(a) * 4, life: 0.25, size: 0.2, grow: -0.5, color: Math.random() < 0.5 ? PAL.plasmaHot : PAL.plasma });
+      }
+    }
+    // Hố Đen
+    const holeOn = on && id === "hole";
+    this.holeK = holeOn ? Math.min(1, this.holeK + dt * 3) : Math.max(0, this.holeK - dt * 4);
+    this.hole.visible = this.holeK > 0.01;
+    this.holeArea.visible = this.hole.visible;
+    if (this.hole.visible) {
+      const k = this.holeK * (U.time < 0.4 && holeOn ? Math.max(0.2, U.time / 0.4) : 1);
+      this.hole.position.set(U.x, HOVER + 0.2, U.z);
+      this.hole.scale.setScalar(k);
+      this.holeDisk.rotation.set(0.25, t * 2.4, 0);
+      this.holeArea.position.set(U.x, 0.06, U.z);
+      this.holeArea.scale.setScalar(ULT.hole.radius);
+      this.holeArea.material.opacity = 0.35 + 0.15 * Math.sin(t * 10);
+      if (holeOn)
+        for (let i = 0; i < 5; i++) {
+          const ang = Math.random() * Math.PI * 2, R = ULT.hole.radius * (0.55 + Math.random() * 0.45);
+          const sx = U.x + Math.cos(ang) * R, sz = U.z + Math.sin(ang) * R;
+          // vận tốc: xoáy tiếp tuyến + hút vào tâm
+          const tx = -Math.sin(ang), tz = Math.cos(ang), ix = -Math.cos(ang), iz = -Math.sin(ang);
+          this.sparks.spawn(sx, HOVER, sz, { vx: tx * 4 + ix * 5, vy: 0, vz: tz * 4 + iz * 5, life: 0.7, size: 0.18, grow: -0.2, color: Math.random() < 0.6 ? 0xb070ff : 0x4fe0d8 });
+        }
+    }
+    // thiên thạch đang rơi và vòng báo chỗ rơi
+    let n = 0;
+    for (const s of state.strikes) {
+      const k = Math.min(1, s.t / s.delay);
+      const x = s.x + (1 - k) * -5, y = HOVER * 0.4 + (1 - k) * 16, z = s.z + (1 - k) * -6;
+      if (n < this.rocks.instanceMatrix.count) {
+        this.v.set(x, y, z);
+        this.q.setFromAxisAngle(this.one, t * 6 + s.id);
+        this.m.compose(this.v, this.q, this.one);
+        this.rocks.setMatrixAt(n++, this.m);
+      }
+      this.sparks.spawn(x, y, z, { vx: 5 + Math.random(), vy: 14, vz: 6 + Math.random(), life: 0.18, size: 0.3, grow: -0.6, color: Math.random() < 0.5 ? 0xffd36a : 0xff7a2a });
+    }
+    this.rocks.count = n;
+    this.rocks.visible = n > 0;
+    if (n) this.rocks.instanceMatrix.needsUpdate = true;
+    while (this.warn.length < state.strikes.length && this.warn.length < 32) {
+      const w = flatRing(0xffa040);
+      this.overlay.add(w);
+      this.warn.push(w);
+    }
+    this.warn.forEach((w, i) => {
+      const s = state.strikes[i];
+      w.visible = !!s;
+      if (!s) return;
+      w.position.set(s.x, 0.06, s.z);
+      w.scale.setScalar(s.r * (0.6 + 0.4 * Math.min(1, s.t / s.delay)));
+      w.material.opacity = 0.5 + 0.3 * Math.sin(t * 20);
+    });
+  }
+}

@@ -39,7 +39,7 @@ export const SUB_BASE: Partial<Record<keyof Mods, number>> = {
 export const STAT_NAME: Record<keyof Mods, string> = {
   damage: "sát thương", reload: "tốc độ bắn", range: "tầm bắn", speed: "tốc độ", armor: "giáp", maxHp: "máu", cargo: "ô hàng",
   pickup: "tầm vớt hàng", crit: "chí mạng", skillCd: "hồi kỹ năng nhanh", cargoSlow: "đỡ nặng hàng", aoe: "nổ lan", statusDur: "hiệu ứng lâu",
-  regen: "hồi máu mỗi giây", bankGold: "vàng khi cất", extraChoice: "thẻ chọn thêm",
+  regen: "hồi máu mỗi giây", bankGold: "vàng khi cất", extraChoice: "thẻ chọn thêm", ultCharge: "nạp tuyệt kỹ", ultPower: "sức mạnh tuyệt kỹ", ultTime: "tuyệt kỹ kéo dài",
 };
 
 export interface RarityDef {

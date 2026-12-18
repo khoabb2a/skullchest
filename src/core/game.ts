@@ -11,6 +11,8 @@ import { avoidHeading, createShip, maxSpeed, nearIsland, randomTarget, steerManu
 import type { GameState, Loadout, PlayerInput, Ship, SkillId } from "./state";
 import { newStageState, setupStage, stageDelivered, stepStage } from "./stage";
 import { generateIslands, islandDistance, OPEN_SEA } from "./world";
+import { hitter, stepStrikes, stepUltimate } from "./ultimate";
+import { ZERO_MODS } from "../data/upgrades";
 import type { StageDef } from "../data/stages";
 
 export { spawnShip } from "./actions";
@@ -60,12 +62,14 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     respawnTotal: 0,
     skillCooldown: { windSurge: 0, patch: 0, focusVolley: 0, dash: 0, barrage: 0, lockHold: 0 },
     windSurge: 0,
+    ult: { charge: 0, time: 0, tick: 0, x: 0, z: 0, target: -1, left: 0, used: 0 },
+    strikes: [],
     focusId: null,
     xp: 0,
     level: 1,
     nextLevelXp: BALANCE.xp.firstLevel,
     runXp: 0,
-    mods: { ...loadout.mods },
+    mods: { ...ZERO_MODS, ...loadout.mods },
     elements: { ...loadout.elements },
     tags: { blackpowder: 0, rapid: 0, seaspirit: 0, control: 0 },
     cardsTaken: {},
@@ -111,9 +115,11 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   stepPlayer(state, input, dt);
   for (const s of state.ships) if (s !== state.player) stepAi(state, s, dt);
   stepHappenings(state, dt);
-  const onHit = (target: Ship, dmg: number): void => damageShip(state, target, dmg);
+  const onHit = hitter(state);
+  stepUltimate(state, dt, onHit);
   stepProjectiles(state, dt, onHit);
   stepMines(state, dt, onHit);
+  stepStrikes(state, dt, onHit);
   for (const s of state.ships) {
     stepStatuses(s, dt);
     if (s.alive && s.sinking === 0 && s.hp <= 0) sinkShip(state, s);
@@ -370,15 +376,22 @@ function stepLoot(state: GameState, dt: number): void {
     }
     if (L.grace > 0 || p.sinking > 0 || !p.alive) continue;
     if (Math.hypot(L.x - p.x, L.z - p.z) >= R) continue;
-    if (isCargo(L.kind)) {
-      if (state.cargo.length >= p.cls.cargoCapacity) continue;
-      state.cargo.push(L.kind);
-    } else if (L.kind === "map") addMapPiece(state);
-    else if (L.kind === "pearl") state.pocket.pearls++;
-    else state.pocket.shards++;
-    state.loot.splice(i, 1);
-    state.events.push({ type: "pickup", kind: L.kind });
+    collectLoot(state, i);
   }
+}
+
+/** Nhặt món hàng trôi thứ i vào khoang hoặc túi (false nếu khoang đầy). */
+export function collectLoot(state: GameState, i: number): boolean {
+  const L = state.loot[i]!;
+  if (isCargo(L.kind)) {
+    if (state.cargo.length >= state.player.cls.cargoCapacity) return false;
+    state.cargo.push(L.kind);
+  } else if (L.kind === "map") addMapPiece(state);
+  else if (L.kind === "pearl") state.pocket.pearls++;
+  else state.pocket.shards++;
+  state.loot.splice(i, 1);
+  state.events.push({ type: "pickup", kind: L.kind });
+  return true;
 }
 
 // ---------------- AI ----------------

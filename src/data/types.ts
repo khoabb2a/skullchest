@@ -1,5 +1,6 @@
 // Kiểu dữ liệu dùng chung. Mọi chỉ số nằm trong src/data, không hardcode trong logic.
 
+import type { UltId } from "./ultimates";
 import type { Mods } from "./upgrades";
 
 export type HardpointPosition = "bow" | "port" | "starboard" | "stern" | "deck";
@@ -93,6 +94,8 @@ export interface ShipClassDef {
   mods?: Partial<Mods>;
   /** Tàu người chơi: kỹ năng riêng ở ô thứ ba. */
   skill?: SkillId;
+  /** Tàu người chơi: tuyệt kỹ (nút lớn, nạp bằng giao tranh). */
+  ultimate?: UltId;
 }
 
 export interface LootDef {

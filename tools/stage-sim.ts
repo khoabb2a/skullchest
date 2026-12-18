@@ -5,6 +5,9 @@ import { BALANCE } from "../src/data/balance";
 import { SHIPS } from "../src/data/ships";
 import { STAGES, type StageDef } from "../src/data/stages";
 import { chooseCard } from "../src/core/cards";
+import { useUltimate } from "../src/core/ultimate";
+import { ULT } from "../src/data/ultimates";
+import { angDiff, heading } from "../src/core/math";
 import { createGame, step } from "../src/core/game";
 import { applyCommand, loadoutFromProfile, newProfile, slotOpen, type Command, type Profile } from "../src/core/profile";
 import { mergeGroups } from "../src/core/gear";
@@ -84,6 +87,13 @@ export function playStage(def: StageDef, seed: number, loadout: Loadout, rec?: R
       const i = pickCard(st);
       rec?.action("card", i);
       chooseCard(st, i);
+    }
+    // tuyệt kỹ: dùng ngay khi đầy và có tàu địch trong 9 đơn vị (Hố Đen, Pháo Đầu Lâu cần địch phía trước)
+    if (st.ult.charge >= ULT.max && st.ult.time === 0) {
+      const p0 = st.player, u = st.baseCls.ultimate;
+      const foe = st.ships.find((o) => o !== p0 && o.sinking === 0 && !o.hidden && o.faction !== "merchant" && o.faction !== "trader" && Math.hypot(o.x - p0.x, o.z - p0.z) < 9);
+      const ahead = foe && (u === "chain" || u === "meteor" || Math.abs(angDiff(p0.a, heading(foe.x - p0.x, foe.z - p0.z))) < 0.6);
+      if (ahead && useUltimate(st)) rec?.action("ult");
     }
     const p = st.player, S = st.stage!;
     let input = dodge(st) ?? emptyInput();

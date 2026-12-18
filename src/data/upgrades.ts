@@ -38,11 +38,17 @@ export interface Mods {
   bankGold: number;
   /** Thêm số lựa chọn thẻ mỗi lần lên cấp. */
   extraChoice: number;
+  /** +% tốc độ nạp tuyệt kỹ. */
+  ultCharge: number;
+  /** +% sát thương tuyệt kỹ. */
+  ultPower: number;
+  /** +% thời gian tuyệt kỹ (Xích Lôi: thêm mục tiêu). */
+  ultTime: number;
 }
 
 export const ZERO_MODS: Mods = {
   damage: 0, reload: 0, range: 0, speed: 0, armor: 0, maxHp: 0, cargo: 0, pickup: 0, crit: 0,
-  skillCd: 0, cargoSlow: 0, aoe: 0, statusDur: 0, regen: 0, bankGold: 0, extraChoice: 0,
+  skillCd: 0, cargoSlow: 0, aoe: 0, statusDur: 0, regen: 0, bankGold: 0, extraChoice: 0, ultCharge: 0, ultPower: 0, ultTime: 0,
 };
 
 export type CardEffect =
@@ -75,6 +81,9 @@ export const CARDS: CardDef[] = [
   { id: "hold", name: "Khoang mở rộng", desc: "+1 sức chở", rarity: "rare", weight: 5, max: 3, icon: "chest", effect: { type: "stat", stat: "cargo", value: 1 } },
   { id: "net", name: "Lưới vớt hàng", desc: "+60% tầm nhặt hàng trôi", rarity: "common", weight: 5, max: 2, icon: "net", effect: { type: "stat", stat: "pickup", value: 0.6 } },
   { id: "hawkeye", name: "Mắt diều hâu", desc: "+6% tỉ lệ chí mạng", rarity: "rare", weight: 5, max: 3, icon: "eye", effect: { type: "stat", stat: "crit", value: 0.06 } },
+  { id: "ultCharge", name: "Tụ điện lượng tử", desc: "Tuyệt kỹ nạp nhanh hơn 25%", rarity: "common", weight: 6, max: 3, icon: "ultCharge", effect: { type: "stat", stat: "ultCharge", value: 0.25 } },
+  { id: "ultPower", name: "Lõi siêu tân tinh", desc: "+30% sát thương tuyệt kỹ", rarity: "rare", weight: 5, max: 3, icon: "ultPower", effect: { type: "stat", stat: "ultPower", value: 0.3 } },
+  { id: "ultTime", name: "Ổn định trường", desc: "Tuyệt kỹ kéo dài thêm 25% (Xích Lôi: thêm 2 mục tiêu)", rarity: "rare", weight: 4, max: 2, icon: "ultTime", effect: { type: "stat", stat: "ultTime", value: 0.25 } },
   { id: "crew", name: "Thủy thủ lành nghề", desc: "Kỹ năng hồi nhanh hơn 15%", rarity: "common", weight: 6, max: 3, icon: "crew", effect: { type: "stat", stat: "skillCd", value: 0.15 } },
   { id: "lashing", name: "Dây chằng chắc", desc: "Mỗi món hàng chỉ làm chậm 4%", rarity: "rare", weight: 4, max: 1, icon: "rope", effect: { type: "stat", stat: "cargoSlow", value: 0.02 } },
   { id: "rum", name: "Rượu rum cứu thương", desc: "Hồi 40% máu ngay", rarity: "common", weight: 9, max: 99, icon: "rum", effect: { type: "heal", frac: 0.4 }, when: "hurt" },

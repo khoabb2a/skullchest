@@ -15,6 +15,8 @@ import { PAL } from "./palette";
 import { PixelRenderer } from "./pixel";
 import { engineColor, engineMounts, hullLength, makeLoot, makeShip, makeStack, type ShipModel } from "./ships";
 import { TurretLayer } from "./turrets";
+import { UltFx } from "./ultfx";
+import type { UltId } from "../data/ultimates";
 import { Wake } from "./wake";
 import { makeWater, type WaterMesh } from "./water";
 
@@ -125,6 +127,7 @@ export class GameView {
   private homeModel: IslandModel | null = null;
   private ships = new Map<number, ShipView>();
   private turrets: TurretLayer;
+  private ultFx: UltFx;
   private projectiles = new Map<string, THREE.InstancedMesh>();
   private mineMesh: THREE.InstancedMesh;
   private lootMeshes = new Map<number, THREE.Mesh>();
@@ -206,6 +209,7 @@ export class GameView {
       }
     this.mineMesh = new THREE.InstancedMesh(mineGeometry(), litMaterial(), 60);
     this.turrets = new TurretLayer(this.world);
+    this.ultFx = new UltFx(this.world, this.overlay, this.sparks, this);
     this.mineMesh.frustumCulled = false;
     this.mineMesh.castShadow = true;
     this.mineMesh.count = 0;
@@ -361,6 +365,16 @@ export class GameView {
     return best;
   }
 
+  /** Tuyệt kỹ vừa kích hoạt. */
+  ultStart(ult: UltId, x: number, z: number, pts: number[]): void {
+    this.ultFx.start(ult, x, z, pts);
+  }
+
+  /** Thiên thạch chạm đất. */
+  ultImpact(x: number, z: number, r: number): void {
+    this.ultFx.impact(x, z, r);
+  }
+
   addShake(s: number): void {
     this.shake = Math.max(this.shake, s);
   }
@@ -488,6 +502,7 @@ export class GameView {
       }
 
     this.turrets.update(state, (id) => this.ships.get(id)?.model.group ?? null, dt);
+    this.ultFx.update(state, this.ships.get(state.player.id)?.model.group ?? null, t, dt);
 
     // đảo: rương còn lại, vàng đã cất ở Hang ổ, cờ và chuông
     for (const I of state.islands) {
