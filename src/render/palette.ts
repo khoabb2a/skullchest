@@ -23,21 +23,22 @@ export const PAL = {
   plasmaHot: 0xe8ffff,
 
   // đất
-  sand: 0xf2d89c,
-  sandShade: 0xe2c07e,
-  sandWet: 0xcfae73,
-  grass: 0x74c043,
-  grassLight: 0x9cd65b,
-  grassDark: 0x58a33a,
-  grassDeep: 0x43862f,
-  dirt: 0x8d5b3b,
-  dirtDark: 0x6b402b,
-  rock: 0x8890a2,
-  rockLight: 0xaeb5c4,
-  rockDark: 0x5d6476,
-  moss: 0x62973f,
-  stone: 0xc9c2b2,
-  stoneDark: 0x9c9585,
+  // thiên thể (không gian): bụi đá xám tím thay cát, rêu lạ xanh ngọc thay cỏ, đá phiến tím, kim loại thay đá xây
+  sand: 0xb8b0c8,
+  sandShade: 0xa39cb6,
+  sandWet: 0x8e88a4,
+  grass: 0x3d9b8f,
+  grassLight: 0x5fc2ae,
+  grassDark: 0x2f7f78,
+  grassDeep: 0x266a68,
+  dirt: 0x5e4a6e,
+  dirtDark: 0x463657,
+  rock: 0x7a7896,
+  rockLight: 0xa3a1bd,
+  rockDark: 0x4f4c69,
+  moss: 0x3f8f86,
+  stone: 0x9aa3b8,
+  stoneDark: 0x6c7389,
 
   // gỗ
   wood: 0xa8703f,
@@ -73,19 +74,20 @@ export const PAL = {
   glass: 0x2b4a66,
 
   // cây
-  palmA: 0x3f9e4a,
-  palmB: 0x62c95c,
-  leaf: 0x4caf50,
-  leafDark: 0x3a8a43,
-  leafLight: 0x7fd36b,
-  pine: 0x2e7b55,
-  pineLight: 0x46a46c,
+  // cây lạ: lá tinh thể tím, cây kim xanh lơ
+  palmA: 0x7a4fd0,
+  palmB: 0xa57cff,
+  leaf: 0x6f58c9,
+  leafDark: 0x4f3d9a,
+  leafLight: 0x9a86f0,
+  pine: 0x2a8ea0,
+  pineLight: 0x4cc4d4,
   blossom: 0xf490b8,
   blossomLight: 0xffc0d8,
-  trunk: 0x8b5a2b,
-  trunkLight: 0xa9773f,
-  banana: 0xf3d54a,
-  coconut: 0x6b4a2a,
+  trunk: 0x4a4060,
+  trunkLight: 0x6a5f86,
+  banana: 0x7fe0ff,
+  coconut: 0xffc95a,
 
   // đầu lâu, xương
   bone: 0xece3c9,
@@ -114,9 +116,10 @@ export const PAL = {
   trimWhite: 0xf1ece0,
 
   // chim
-  gull: 0xf7f7f2,
-  gullWing: 0xbfc6d1,
-  beak: 0xf2a33a,
+  // drone (thay hải âu)
+  gull: 0x9aa3b8,
+  gullWing: 0x4a5164,
+  beak: 0x5ff0ff,
 } as const;
 
 export type PalKey = keyof typeof PAL;

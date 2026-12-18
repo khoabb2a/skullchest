@@ -359,12 +359,16 @@ function dockAndStairs(b: Builder, R: R, phi: number, opts: { lamp: boolean; pro
   const n = Math.round((r1 - r0) / 0.3);
   for (let i = 0; i < n; i++) {
     const r = r0 + (i + 0.5) * ((r1 - r0) / n);
-    b.box(1.0, 0.07, 0.26, i % 2 ? PAL.plank : PAL.plankDark, { x: ux * r, y: 0.44, z: uz * r, ry });
+    b.box(1.0, 0.07, 0.26, i % 2 ? PAL.iron : PAL.ironDark, { x: ux * r, y: 0.44, z: uz * r, ry });
   }
+  // trạm cập cảng (không gian): sàn kim loại, trụ sắt, đèn dẫn đường xanh lơ dọc hai mép
   for (const s of [-1, 1]) {
     const tx = -uz * s * 0.46, tz = ux * s * 0.46;
-    b.beam([ux * r0 + tx, 0.36, uz * r0 + tz], [ux * r1 + tx, 0.36, uz * r1 + tz], 0.05, PAL.woodDark, 4);
-    for (let r = r0 + 0.5; r <= r1 + 0.01; r += 0.95) b.cyl(0.065, 0.075, 0.95, 5, PAL.woodDark, { x: ux * r + tx, y: -0.4, z: uz * r + tz });
+    b.beam([ux * r0 + tx, 0.36, uz * r0 + tz], [ux * r1 + tx, 0.36, uz * r1 + tz], 0.05, PAL.ironDark, 4);
+    for (let r = r0 + 0.5; r <= r1 + 0.01; r += 0.95) {
+      b.cyl(0.065, 0.075, 0.95, 5, PAL.ironDark, { x: ux * r + tx, y: -0.4, z: uz * r + tz });
+      b.box(0.08, 0.06, 0.08, PAL.plasma, { x: ux * r + tx, y: 0.5, z: uz * r + tz }, 2.2);
+    }
   }
   // cọc buộc thuyền và đèn cuối bến
   for (const s of [-1, 1]) b.cyl(0.07, 0.08, 0.16, 6, PAL.ironDark, { x: ux * (r1 - 0.2) - uz * s * 0.33, y: 0.47, z: uz * (r1 - 0.2) + ux * s * 0.33 });
@@ -797,11 +801,14 @@ function pier(b: Builder, R: R, phi: number, level: number): void {
   const n = Math.round((r1 - r0) / 0.3);
   for (let i = 0; i < n; i++) {
     const r = r0 + (i + 0.5) * ((r1 - r0) / n);
-    b.box(0.8, 0.07, 0.26, i % 2 ? PAL.plank : PAL.plankDark, { x: ux * r, y: 0.44, z: uz * r, ry });
+    b.box(0.8, 0.07, 0.26, i % 2 ? PAL.iron : PAL.ironDark, { x: ux * r, y: 0.44, z: uz * r, ry });
   }
   for (const s of [-1, 1]) {
     const tx = -uz * s * 0.36, tz = ux * s * 0.36;
-    for (let r = r0 + 0.4; r <= r1 + 0.01; r += 0.9) b.cyl(0.06, 0.07, 0.95, 5, PAL.woodDark, { x: ux * r + tx, y: -0.4, z: uz * r + tz });
+    for (let r = r0 + 0.4; r <= r1 + 0.01; r += 0.9) {
+      b.cyl(0.06, 0.07, 0.95, 5, PAL.ironDark, { x: ux * r + tx, y: -0.4, z: uz * r + tz });
+      b.box(0.07, 0.05, 0.07, PAL.plasma, { x: ux * r + tx, y: 0.5, z: uz * r + tz }, 2.2);
+    }
   }
   const ex = ux * (r1 - 0.35), ez = uz * (r1 - 0.35);
   lootInto(b, "chest", { x: ex, y: 0.47, z: ez, ry });

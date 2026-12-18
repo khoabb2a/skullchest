@@ -6,10 +6,12 @@ import { PAL } from "./palette";
 // Quái biển và vật thể sự kiện dựng bằng code: đầu Kraken, xúc tu, cá voi, mìn nổi, các kiểu đạn.
 // Mỗi mô hình là một mesh; phần nhô khỏi mặt nước do view.ts điều khiển theo trạng thái lõi.
 
-const K_SKIN = 0x8a3f73;
-const K_DARK = 0x5a2550;
-const K_SPOT = 0xb0608f;
-const K_PINK = 0xe4a0bf;
+// Quái xúc tu vũ trụ (thay Kraken): da tím than, đốm phát quang xanh ngọc, giác hút tím sáng.
+const K_SKIN = 0x3a2a6a;
+const K_DARK = 0x1e1640;
+const K_SPOT = 0x4fe0d8;
+const K_PINK = 0xa070ff;
+const K_GLOW = 1.6;
 
 function mesh(b: Builder): THREE.Mesh {
   const m = new THREE.Mesh(b.build()!, litMaterial());
@@ -28,15 +30,15 @@ export function makeKrakenHead(): THREE.Group {
     y: Math.cos(ph) * SY * k,
     z: Math.sin(ph) * Math.cos(th) * SZ * k,
   });
-  b.addFn(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), (n) => (n.y > 0.82 ? 0x9e4d86 : n.y > 0.3 ? K_SKIN : K_DARK), { sx: SX, sy: SY, sz: SZ });
+  b.addFn(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), (n) => (n.y > 0.82 ? 0x4a3a86 : n.y > 0.3 ? K_SKIN : K_DARK), { sx: SX, sy: SY, sz: SZ });
   b.cyl(SX * 1.04, SX * 1.1, 0.3, 16, K_DARK, { y: -0.25, sz: SZ / SX });
   // đốm hồng nằm trên mặt vòm (phía sau và hai bên)
   const spots: [number, number, number][] = [[2.4, 0.5, 0.3], [3.0, 0.75, 0.26], [-2.5, 0.6, 0.28], [1.6, 1.0, 0.22], [-1.5, 0.95, 0.24], [3.6, 1.1, 0.2], [-3.1, 1.15, 0.22], [0.0, 0.25, 0.2]];
-  for (const [th, ph, r] of spots) b.ico(r, K_SPOT, surf(th, ph, 0.97), 0);
+  for (const [th, ph, r] of spots) b.ico(r, K_SPOT, surf(th, ph, 0.97), 0, K_GLOW);
   // mắt ở sườn trước, hơi chếch lên để camera nhìn từ trên thấy rõ
   for (const sgn of [-1, 1]) {
     const e = surf(sgn * 0.42, 1.0, 0.96);
-    b.ico(0.46, 0xffe066, { ...e, sz: 0.62 }, 1, 1.85);
+    b.ico(0.46, 0xff4ad8, { ...e, sz: 0.62 }, 1, 1.85);
     b.box(0.12, 0.5, 0.12, PAL.black, { x: e.x * 1.04, y: e.y, z: e.z + 0.26 });
     const br = surf(sgn * 0.44, 0.78, 1.0);
     b.box(0.95, 0.2, 0.32, K_DARK, { ...br, rz: sgn * 0.32, rx: -0.5 });
@@ -54,7 +56,7 @@ export function makeKrakenHead(): THREE.Group {
     const p2: [number, number, number] = [cx * (SX + 1.5) + cz * 0.4, 0.15, cz * (SZ + 1.5) - cx * 0.4];
     b.beam(p0, p1, 0.32, K_SKIN, 6);
     b.beam(p1, p2, 0.2, K_SPOT, 6);
-    b.ico(0.12, K_PINK, { x: p1[0], y: p1[1] + 0.22, z: p1[2] }, 0);
+    b.ico(0.12, K_PINK, { x: p1[0], y: p1[1] + 0.22, z: p1[2] }, 0, K_GLOW);
   }
   const g = new THREE.Group();
   g.add(mesh(b));
@@ -79,12 +81,12 @@ export function makeTentacle(seed = 0): THREE.Group {
     // giác hút ở mặt trong (phía -x của đường cong)
     if (i < N - 1) {
       const [x, y, z] = pts[i]!;
-      b.ico(r * 0.42, K_PINK, { x: x - r * 0.85, y: y + 0.12, z: z + r * 0.35, sx: 0.6 }, 0);
+      b.ico(r * 0.42, K_PINK, { x: x - r * 0.85, y: y + 0.12, z: z + r * 0.35, sx: 0.6 }, 0, K_GLOW);
     }
   }
   b.ico(0.11, K_SPOT, { x: pts[N]![0], y: pts[N]![1], z: pts[N]![2] }, 0);
   // vòng bọt quanh gốc (vẫn thuộc mô hình để lên xuống cùng xúc tu)
-  b.cyl(0.62, 0.66, 0.08, 10, PAL.foam, { y: -0.04 });
+  b.cyl(0.62, 0.66, 0.08, 10, PAL.plasma, { y: -0.04 }, 1.8);
   const g = new THREE.Group();
   const m = mesh(b);
   m.scale.setScalar(1.35);
@@ -95,7 +97,8 @@ export function makeTentacle(seed = 0): THREE.Group {
 /** Cá voi xanh xám bụng trắng, dài ~6, đầu về +z, đuôi ở -z. Gốc ở giữa thân, mặt nước y = 0. */
 export function makeWhale(): { group: THREE.Group; tail: THREE.Object3D } {
   const b = new Builder();
-  const BODY = 0x4d6a8f, BELLY = 0xdfe8ef, DARK = 0x37506f;
+  // Cá voi sao (không gian): thân xanh đêm, bụng xanh nhạt, chấm sao phát sáng dọc lưng
+  const BODY = 0x2b3a7a, BELLY = 0x8fd0ff, DARK = 0x1c2656;
   b.addFn(new THREE.SphereGeometry(1, 14, 9), (n) => (n.y < -0.25 ? BELLY : n.y > 0.75 ? DARK : BODY), { sx: 1.15, sy: 0.85, sz: 2.9 });
   // hàm dưới có rãnh, mắt, lỗ thở, hà bám
   for (let i = 0; i < 4; i++) b.box(0.9 - i * 0.12, 0.03, 0.9, PAL.white, { y: -0.55 - i * 0.06, z: 1.6 });
@@ -104,7 +107,7 @@ export function makeWhale(): { group: THREE.Group; tail: THREE.Object3D } {
     b.box(1.1, 0.08, 0.5, DARK, { x: s * 1.2, y: -0.4, z: 0.7, rz: s * -0.35, ry: s * 0.4 });
   }
   b.box(0.18, 0.05, 0.12, 0x23324a, { y: 0.86, z: 1.1 });
-  for (const [x, z] of [[0.3, 2.2], [-0.25, 2.35], [0.1, 2.5]] as [number, number][]) b.ico(0.08, PAL.rockLight, { x, y: 0.62, z }, 0);
+  for (const [x, z] of [[0.3, 2.2], [-0.25, 2.35], [0.1, 2.5], [0.4, 1.2], [-0.35, 0.6], [0.2, -0.2], [-0.15, -1.0], [0.3, -1.7]] as [number, number][]) b.ico(0.08, PAL.plasmaHot, { x, y: 0.82, z }, 0, 2.2);
   const group = new THREE.Group();
   group.add(mesh(b));
   // vây đuôi: mesh riêng để vẫy
@@ -117,13 +120,14 @@ export function makeWhale(): { group: THREE.Group; tail: THREE.Object3D } {
   return { group, tail };
 }
 
-/** Mìn nổi: cầu sắt có gai, đèn đỏ trên đỉnh. */
+/** Mìn từ trường: cầu sắt có gai, đèn đỏ trên đỉnh, vành đỏ phát sáng ngang thân. */
 export function mineGeometry(): THREE.BufferGeometry {
   const b = new Builder();
   b.ico(0.24, PAL.ironDark, {}, 1);
   const dirs: [number, number, number][] = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0.7, 0.7, 0], [-0.7, 0.7, 0], [0, 0.7, 0.7], [0, 0.7, -0.7]];
   for (const [x, y, z] of dirs) b.beam([x * 0.18, y * 0.18, z * 0.18], [x * 0.36, y * 0.36, z * 0.36], 0.035, PAL.iron, 4);
   b.box(0.08, 0.08, 0.08, PAL.ruby, { y: 0.26 }, 1.9);
+  b.cyl(0.27, 0.27, 0.04, 10, PAL.engineFoe, {}, 1.7);
   return b.build()!;
 }
 
