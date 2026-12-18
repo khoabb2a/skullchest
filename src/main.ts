@@ -480,7 +480,7 @@ function handleEvents(events: GameEvent[]): void {
         sfx.boom(Math.max(0.2, 1 - Math.hypot(e.x - p.x, e.z - p.z) / 30));
         break;
       case "splash":
-        view.spawnFx("splash", e.x, 0, e.z);
+        view.fizzle(e.x, e.z);
         if (Math.hypot(e.x - p.x, e.z - p.z) < 14) sfx.splash();
         break;
       case "sunk": {
@@ -607,7 +607,7 @@ function handleEvents(events: GameEvent[]): void {
         hud.toast("Kraken nổi đầu! Xoáy nước đang kéo tàu vào", 3, true);
         break;
       case "slam": {
-        view.spawnFx("splash", e.x, 0, e.z);
+        view.stardust(e.x, 0.6, e.z, 24, 0xa070ff);
         view.pulse(e.x, e.z, BALANCE.kraken.slamRadius * 1.3, 0xffffff, 0.5);
         const d = Math.hypot(e.x - p.x, e.z - p.z);
         sfx.slam(Math.max(0.2, 1 - d / 25));

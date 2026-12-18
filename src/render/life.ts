@@ -4,7 +4,7 @@ import { Builder } from "./builder";
 import { birdMaterial } from "./materials";
 import { PAL } from "./palette";
 
-// Hải âu lượn vòng quanh các đảo và theo sau tàu người chơi. Một InstancedMesh cho cả đàn
+// Drone (trước là hải âu) bay vòng quanh các thiên thể và theo sau tàu người chơi. Một InstancedMesh cho cả đàn
 // (một draw call), cánh vỗ trong shader, có bóng đổ trên mặt nước.
 
 interface Gull {
@@ -29,14 +29,15 @@ export class Birds {
   private s = new THREE.Vector3(1, 1, 1);
 
   constructor(private max = 16) {
+    // drone (thay hải âu): thân kim loại, mắt xanh lơ phía trước, bốn tay đòn chéo, bốn cánh quạt, đèn đỏ dưới bụng
     const b = new Builder();
-    b.box(0.13, 0.1, 0.42, PAL.gull);
-    b.box(0.11, 0.1, 0.12, PAL.gull, { y: 0.04, z: 0.25 });
-    b.box(0.04, 0.035, 0.1, PAL.beak, { y: 0.03, z: 0.34 });
-    b.box(0.14, 0.03, 0.12, PAL.gullWing, { z: -0.25 });
-    for (const s of [-1, 1]) {
-      b.box(0.42, 0.025, 0.2, PAL.gull, { x: s * 0.27, y: 0.02 });
-      b.box(0.2, 0.025, 0.15, PAL.gullWing, { x: s * 0.57, y: 0.02, z: -0.02 });
+    b.box(0.2, 0.09, 0.3, PAL.gull);
+    b.box(0.14, 0.05, 0.18, PAL.gullWing, { y: 0.06 });
+    b.box(0.1, 0.05, 0.04, PAL.beak, { y: 0.01, z: 0.16 }, 2);
+    b.box(0.05, 0.03, 0.05, 0xff4030, { y: -0.055 }, 2);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+      b.beam([sx * 0.06, 0.0, sz * 0.08], [sx * 0.24, 0.03, sz * 0.22], 0.018, PAL.gullWing, 4);
+      b.cyl(0.11, 0.11, 0.02, 8, 0x2a2f3c, { x: sx * 0.24, y: 0.045, z: sz * 0.22 });
     }
     this.mesh = new THREE.InstancedMesh(b.build()!, birdMaterial(), max);
     this.mesh.castShadow = true;

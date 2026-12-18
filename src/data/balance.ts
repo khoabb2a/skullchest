@@ -6,7 +6,9 @@ export const BALANCE = {
   fixedDt: 1 / 30,
   /** Độ dài một chuyến (giây). GDD: 8–12 phút; M0 rút ngắn để chơi thử nhanh. */
   runSeconds: 360,
-  worldRadius: 88,
+  worldRadius: 120,
+  /** Tàu buôn, thuyền vàng bỏ chạy: trong dải này sát mép bản đồ thì bẻ lái men theo mép (chạy vòng), không ép vào biên. */
+  fleeEdgeMargin: 14,
 
   cargo: {
     slowPerItem: 0.06,

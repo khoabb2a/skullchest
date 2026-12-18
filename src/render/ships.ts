@@ -150,6 +150,20 @@ const SPECS: Record<string, HullSpec & { kind: Kind }> = {
 };
 
 /** Độ dài thân của một dòng tàu (để vẽ vệt sóng sau đuôi). */
+/** Miệng phun động cơ theo mô hình, toạ độ cục bộ của tàu (+z là mũi): x, y, z của mặt phun và bán kính ống. */
+export function engineMounts(model: string): { x: number; y: number; z: number; r: number }[] {
+  const S = SPECS[model] ?? SPECS.merchant!;
+  const r = 0.15 * Math.max(1, S.beam / 0.85);
+  const xs = S.masts.length > 1 || S.kind === "admiral" ? [-1, 1] : [0];
+  return xs.map((sg) => ({ x: sg * S.beam * 0.45, y: 0.14, z: -S.len / 2 - 0.42, r }));
+}
+
+/** Màu lửa động cơ theo phe: phe ta xanh lơ, hải quân và đô đốc đỏ, tàu buôn hổ phách. */
+export function engineColor(model: string): number {
+  const k = (SPECS[model] ?? SPECS.merchant!).kind;
+  return k === "pirate" || k === "junk" ? PAL.plasma : k === "navy" || k === "admiral" ? PAL.engineFoe : PAL.energyAmber;
+}
+
 export function hullLength(model: string): number {
   return SPECS[model]?.len ?? 3.5;
 }
@@ -433,14 +447,13 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
     lootInto(b, "crate", { x: -0.22, y: ay - 0.03, z: az + 0.2 });
     for (let i = 0; i < 5; i++) b.box(0.07, 0.09, 0.07, i % 2 ? PAL.lamp : PAL.ruby, { x: 0, y: 2.0 - Math.abs(i - 2) * 0.12, z: -0.35 + 0.25 + i * 0.24 }, 1);
   }
-  // động cơ phi thuyền: hai ống sắt sau đuôi, vòng đồng, miệng phun tự phát sáng theo phe
-  const engCol = kind === "pirate" || kind === "junk" ? PAL.plasma : kind === "navy" || kind === "admiral" ? PAL.engineFoe : PAL.energyAmber;
-  const er = 0.15 * Math.max(1, S.beam / 0.85);
-  for (const s of S.masts.length > 1 || kind === "admiral" ? [-1, 1] : [0]) {
-    const ex = s * S.beam * 0.45, ey = 0.12, ez = -L / 2 - 0.12;
-    b.cyl(er, er * 1.15, 0.5, 8, PAL.iron, { x: ex, y: ey, z: ez, rx: Math.PI / 2 });
-    b.cyl(er * 1.2, er * 1.2, 0.08, 8, S.trim, { x: ex, y: ey, z: ez + 0.12, rx: Math.PI / 2 });
-    b.cyl(er * 0.8, er * 0.8, 0.04, 8, engCol, { x: ex, y: ey, z: ez - 0.27, rx: Math.PI / 2 }, 2.4);
+  // động cơ phi thuyền: ống sắt sau đuôi (thân chìm một phần vào đuôi tàu), vành viền, miệng phun tự phát sáng theo phe.
+  // Vị trí miệng phun lấy từ engineMounts() để phần vẽ phun lửa đúng chỗ.
+  const engCol = engineColor(cls.model);
+  for (const m of engineMounts(cls.model)) {
+    b.cyl(m.r, m.r * 1.15, 0.62, 8, PAL.iron, { x: m.x, y: m.y, z: m.z + 0.04, rx: Math.PI / 2 });
+    b.cyl(m.r * 1.22, m.r * 1.22, 0.09, 8, S.trim, { x: m.x, y: m.y, z: m.z + 0.02, rx: Math.PI / 2 });
+    b.cyl(m.r * 0.82, m.r * 0.82, 0.05, 8, engCol, { x: m.x, y: m.y, z: m.z - 0.02, rx: Math.PI / 2 }, 2.4);
   }
   // cuộn dây thừng trên boong
   b.cyl(0.14, 0.14, 0.07, 8, PAL.straw, { x: -0.38, y: S.deck - 0.02, z: L * 0.27 });

@@ -64,7 +64,8 @@ export function birdMaterial(): THREE.MeshToonMaterial {
         float ph = 0.0;
       #endif
       float wing = max(0.0, abs(transformed.x) - 0.08);
-      transformed.y += sin(uT * 11.0 + ph) * wing * 0.9;`,
+      // drone: cánh quạt rung nhẹ khi lơ lửng (trước là hải âu vỗ cánh)
+      transformed.y += sin(uT * 34.0 + ph) * wing * 0.12;`,
       "rdl-bird",
     );
   return bird;

@@ -74,6 +74,19 @@ export const PAL = {
   glass: 0x2b4a66,
 
   // cây
+  // trạm không gian bỏ hoang
+  hullPanel: 0x6c7389,
+  hullPanelLight: 0x8d95aa,
+  hullPanelDark: 0x4a5164,
+  deck: 0x7d8598,
+  deckSeam: 0x4a5164,
+  rust: 0x7a4a3a,
+  hazard: 0xe0a83c,
+  breach: 0x15121c,
+  fire: 0xff7a2a,
+  solar: 0x24346e,
+  solarLine: 0x4a6ab8,
+  winDark: 0x1d2230,
   // cây lạ: lá tinh thể tím, cây kim xanh lơ
   palmA: 0x7a4fd0,
   palmB: 0xa57cff,
@@ -123,3 +136,25 @@ export const PAL = {
 } as const;
 
 export type PalKey = keyof typeof PAL;
+
+/** Màu một hành tinh nhỏ: sọc sườn từ chân lên đỉnh, mặt trên, hố, vành hố, vành bụi (nếu có), mặt trăng con. */
+export interface PlanetPal {
+  bands: number[];
+  top: number;
+  crater: number;
+  rim: number;
+  ring?: [number, number, number];
+  moon?: boolean;
+}
+
+export const PLANET_PALS: Record<"home" | "teal" | "rust" | "ice", PlanetPal> = {
+  // Hang ổ: đá tím than
+  home: { bands: [0x3f3c58, 0x4f4c69, 0x5e5a7c, 0x6f6a90, 0x7a7896, 0x8c88a8, 0x9a96b6], top: 0x8f8aa8, crater: 0x5e5a7c, rim: 0xa7a2c0 },
+  // hành tinh rừng tinh thể: xanh ngọc, có mặt trăng con
+  teal: { bands: [0x1f4650, 0x24525c, 0x2f6a72, 0x3a8088, 0x4a949a, 0x5fa8aa, 0x76bcb8], top: 0x5fb0aa, crater: 0x2f6a72, rim: 0x86c8c2, moon: true },
+  // hành tinh gỉ đỏ, có vành bụi
+  rust: { bands: [0x58261e, 0x6a2e24, 0x803a2a, 0x9a4a32, 0xb05c3c, 0xc4744a, 0xd68c5c], top: 0xc98458, crater: 0x803a2a, rim: 0xe0a070, ring: [0x7a5a8a, 0x5a4a78, 0x9a7aa8] },
+  // hành tinh băng, có vành bụi
+  ice: { bands: [0x3d5a86, 0x4a6a96, 0x5a80ae, 0x6e96c2, 0x86acd2, 0xa0c4e0, 0xbcd8ee], top: 0xcfe4f4, crater: 0x86acd2, rim: 0xe6f2fb, ring: [0x4a6a96, 0x6e96c2, 0x3d5a86] },
+};
+

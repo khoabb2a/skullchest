@@ -13,7 +13,7 @@ import { Sparks } from "./sparks";
 import { makeKrakenHead, makeTentacle, makeTower, makeTreasureMark, makeWhale, mineGeometry, projectileGeometry } from "./monsters";
 import { PAL } from "./palette";
 import { PixelRenderer } from "./pixel";
-import { hullLength, makeLoot, makeShip, makeStack, type ShipModel } from "./ships";
+import { engineColor, engineMounts, hullLength, makeLoot, makeShip, makeStack, type ShipModel } from "./ships";
 import { Wake } from "./wake";
 import { makeWater, type WaterMesh } from "./water";
 
@@ -45,6 +45,10 @@ interface ShipView {
   wakeAcc: number;
   phase: number;
   len: number;
+  /** Miệng phun động cơ (toạ độ cục bộ) và màu lửa theo phe. */
+  engines: { x: number; y: number; z: number; r: number }[];
+  engineCol: number;
+  engineHot: number;
   /** Đầu Kraken / xúc tu: nhô lên hụp xuống theo rise, không vệt sóng. */
   monster: "" | "kraken" | "tentacle";
   /** Hướng đang quay (quái quay dần về phía tàu người chơi). */
@@ -136,7 +140,7 @@ export class GameView {
   private arcKey = "";
   private wake = new Wake();
   /** Hạt bay: vệt khói sau đạn, khói nòng, mảnh gỗ. */
-  readonly sparks = new Sparks();
+  readonly sparks = new Sparks(1600);
   private trailAcc = 0;
   private birds = new Birds();
   private tmpM = new THREE.Matrix4();
@@ -382,7 +386,8 @@ export class GameView {
         const monster = mk === "kraken" || mk === "tentacle" ? mk : "";
         const model =
           mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : mk === "tower" ? monsterModel(makeTower()) : makeShip(s.cls, s === pl ? state.loadout.level : 1);
-        v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z), fixed: mk === "tower" };
+        const ec = engineColor(mk);
+        v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z), fixed: mk === "tower", engines: monster || mk === "tower" ? [] : engineMounts(mk), engineCol: ec, engineHot: ec === PAL.plasma ? PAL.plasmaHot : 0xffe2b8 };
         model.group.rotation.order = "YXZ";
         this.world.add(model.group);
         this.ships.set(s.id, v);
@@ -406,7 +411,7 @@ export class GameView {
         g.visible = s.rise > 0.02 || (sink > 0 && sink < 2.8);
         if (s.rise > 0.1 && s.rise < 0.95 && !s.hidden && Math.random() < dt * 30) {
           const ra = Math.random() * Math.PI * 2, rr = s.cls.radius * (0.7 + Math.random() * 0.5);
-          this.wake.spawn(x + Math.cos(ra) * rr, z + Math.sin(ra) * rr, Math.cos(ra) * 0.8, Math.sin(ra) * 0.8, 1.0, 0.34, 0.5);
+          this.sparks.spawn(x + Math.cos(ra) * rr, 0.3, z + Math.sin(ra) * rr, { vx: Math.cos(ra) * 1.2, vy: 0.8, vz: Math.sin(ra) * 1.2, life: 0.5, size: 0.2, grow: -0.3, color: Math.random() < 0.5 ? 0xa070ff : 0x4fe0d8 });
         }
         continue;
       }
@@ -437,22 +442,39 @@ export class GameView {
         if (v.stack) v.stack.material = s.hitFlash > 0 ? flashMaterial() : litMaterial();
         v.model.cargo.rotation.z = Math.sin(t * 3) * 0.012 * state.cargo.length;
       }
-      // vệt động cơ sau đuôi
+      // lửa động cơ: hạt sáng phun ra sau từ từng miệng phun (màu theo phe), dài và dày hơn khi chạy nhanh
       v.wakeAcc += dt;
-      if (s.v > 0.8 && sink === 0 && v.wakeAcc >= 1 / 30) {
+      if (sink === 0 && v.engines.length && v.wakeAcc >= 1 / 60) {
         v.wakeAcc = 0;
-        const fx = fwdX(a), fz = fwdZ(a), rx = rightX(a), rz = rightZ(a);
-        const sp = Math.min(1, s.v / 6);
-        const sternX = x - fx * v.len * 0.48, sternZ = z - fz * v.len * 0.48;
-        const j = (Math.random() - 0.5) * 0.5;
-        this.wake.spawn(sternX + rx * j * 0.4, sternZ + rz * j * 0.4, -fx * 0.4 + rx * j, -fz * 0.4 + rz * j, 1.3 + sp * 0.5, 0.34, 0.4);
+        const thr = Math.min(1, s.v / 5);
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const gp = g.position;
+        for (const m of v.engines) {
+          const mz = m.z - 0.06;
+          const wx = gp.x + m.x * ca + mz * sa, wz = gp.z - m.x * sa + mz * ca, wy = gp.y + m.y;
+          const back = 0.8 + thr * 3.2;
+          // vầng lửa ngoài màu phe, lõi nóng sáng nhỏ hơn bay chậm hơn
+          for (const hot of [false, true]) {
+            const sp = hot ? back * 0.6 : back;
+            this.sparks.spawn(wx, wy, wz, {
+              vx: -sa * sp + (Math.random() - 0.5) * 0.3,
+              vy: (Math.random() - 0.5) * 0.15,
+              vz: -ca * sp + (Math.random() - 0.5) * 0.3,
+              life: hot ? 0.14 + thr * 0.12 : 0.22 + thr * 0.38,
+              size: m.r * (hot ? 1.0 + thr * 0.4 : 1.7 + thr * 1.0),
+              grow: -m.r * (hot ? 3.0 : 2.2),
+              color: hot ? v.engineHot : v.engineCol,
+            });
+          }
+        }
       }
     }
     // tàu đang chìm: bọt sủi quanh thân
     for (const s of state.ships)
       if (s.sinking > 0 && s.sinking < 2.6 && Math.random() < dt * 24) {
         const a = Math.random() * Math.PI * 2, r = 0.4 + Math.random() * 1.1 * Math.max(1, s.cls.radius);
-        this.wake.spawn(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, Math.cos(a) * 0.5, Math.sin(a) * 0.5, 1.1, 0.3, 0.45);
+        const fire = Math.random() < 0.45;
+        this.sparks.spawn(s.x + Math.cos(a) * r, HOVER + 0.4, s.z + Math.sin(a) * r, { vx: Math.cos(a) * 0.4, vy: fire ? 1.4 : 0.8, vz: Math.sin(a) * 0.4, life: fire ? 0.4 : 0.9, size: fire ? 0.22 : 0.35, grow: fire ? -0.3 : 0.4, color: fire ? (Math.random() < 0.5 ? 0xffb13d : 0xff5a2a) : 0x3a3550 });
       }
     for (const [id, v] of this.ships)
       if (!seen.has(id)) {
@@ -520,11 +542,11 @@ export class GameView {
         this.world.add(g);
         this.lootMeshes.set(L.id, g);
       }
-      g.position.set(L.x, -0.14 + Math.sin(t * 2.4 + L.id) * 0.06, L.z);
+      g.position.set(L.x, 0.35 + Math.sin(t * 2.4 + L.id) * 0.1, L.z);
       g.rotation.y = t * 0.3 + L.id;
       g.rotation.z = Math.sin(t * 1.8 + L.id) * 0.15;
       g.visible = L.age < BALANCE.cargo.floatSeconds - 3 || Math.floor(t * 6) % 2 === 0;
-      if (Math.floor((t + L.id) * 2) !== Math.floor((t + L.id - dt) * 2)) this.wake.spawn(L.x, L.z, 0, 0, 1.0, 0.5, 0.5);
+      if (Math.floor((t + L.id) * 2) !== Math.floor((t + L.id - dt) * 2)) this.sparks.spawn(L.x + (Math.random() - 0.5) * 0.4, 0.9, L.z + (Math.random() - 0.5) * 0.4, { vy: 0.6, life: 0.45, size: 0.16, grow: -0.3, color: 0xfff2b0 });
     }
     for (const [id, g] of this.lootMeshes)
       if (!lootSeen.has(id)) {
@@ -632,6 +654,23 @@ export class GameView {
     }
   }
 
+  /** Bụi sao toả ra từ một điểm (cá voi sao phun, quái trồi lên). */
+  stardust(x: number, y: number, z: number, n: number, color: number): void {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.8;
+      this.sparks.spawn(x, y, z, { vx: Math.cos(a) * sp, vy: 1.2 + Math.random() * 2.2, vz: Math.sin(a) * sp, life: 0.6 + Math.random() * 0.5, size: 0.14, grow: -0.12, grav: 2.5, color: Math.random() < 0.3 ? 0xffffff : color });
+    }
+  }
+
+  /** Đạn trượt tan thành tia lửa nhỏ giữa không gian (thay bọt nước bắn tung). */
+  fizzle(x: number, z: number, ally = true): void {
+    const col = ally ? PAL.plasma : 0xff4a7a;
+    for (let k = 0; k < 7; k++) {
+      const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.2;
+      this.sparks.spawn(x, 0.9 + HOVER * 0.5, z, { vx: Math.cos(a) * sp, vy: 0.4 + Math.random(), vz: Math.sin(a) * sp, life: 0.22 + Math.random() * 0.15, size: 0.13, grow: -0.3, color: k % 3 === 0 ? 0xffffff : col });
+    }
+  }
+
   /** Chớp plasma ở đầu nòng sau phát bắn (không gian: không có khói), màu theo phe. */
   muzzleSmoke(x: number, z: number, a: number, ally = true): void {
     const col = ally ? 0xbff8ff : 0xff7a9a;
@@ -725,7 +764,7 @@ export class GameView {
         whaleShadow = Math.min(1, k * 2.2);
         if (!this.whaleSpout && k > 0.55) {
           this.whaleSpout = true;
-          this.spawnFx("splash", W.x + Math.sin(this.whaleFace) * 1.1, 0.9, W.z + Math.cos(this.whaleFace) * 1.1);
+          this.stardust(W.x + Math.sin(this.whaleFace) * 1.1, 1.4, W.z + Math.cos(this.whaleFace) * 1.1, 18, PAL.plasmaHot);
         }
       } else {
         this.whaleT += dt;

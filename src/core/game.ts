@@ -395,7 +395,15 @@ function stepAi(state: GameState, s: Ship, dt: number): void {
     if (playerUp && dP < (gold ? 11 : 7) && s.ai.flee <= 0) s.ai.flee = gold ? 5 : 4;
     if (s.ai.flee > 0) {
       s.ai.flee -= dt;
-      steerToward(state, s, avoidHeading(state, s, s.x + (s.x - p.x), s.z + (s.z - p.z)), s.cls.maxSpeed, dt);
+      // chạy ra xa người chơi; sát mép bản đồ thì pha thêm hướng vào trong để chạy vòng theo mép
+      let fx = s.x - p.x, fz = s.z - p.z;
+      const r = Math.hypot(s.x, s.z), m = BALANCE.fleeEdgeMargin;
+      if (r > state.radius - m && r > 0) {
+        const k = Math.min(1, (r - (state.radius - m)) / m) * 2 * (Math.hypot(fx, fz) || 1);
+        fx -= (s.x / r) * k;
+        fz -= (s.z / r) * k;
+      }
+      steerToward(state, s, avoidHeading(state, s, s.x + fx, s.z + fz), s.cls.maxSpeed, dt);
     } else {
       if (Math.hypot(s.ai.tx - s.x, s.ai.tz - s.z) < 4) randomTarget(state.rng, state, s);
       steerToward(state, s, avoidHeading(state, s, s.ai.tx, s.ai.tz), s.cls.maxSpeed * 0.6, dt);

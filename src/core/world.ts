@@ -45,7 +45,7 @@ export interface MapLayout {
 }
 
 /** Bản đồ biển mở (Biển êm): Hang ổ ở giữa, 4 đảo kho báu xa, ~10 bãi đá. */
-export const OPEN_SEA: MapLayout = { radius: BALANCE.worldRadius, islands: 4, chests: 4, dist: [40, 54], rocks: 10 };
+export const OPEN_SEA: MapLayout = { radius: BALANCE.worldRadius, islands: 4, chests: 4, dist: [55, 74], rocks: 17 };
 
 /** Sinh bản đồ từ seed: bến (Hang ổ) ở giữa, đảo kho báu rải quanh, bãi đá ngẫu nhiên. */
 export function generateIslands(seed: number, L: MapLayout = OPEN_SEA): Island[] {
