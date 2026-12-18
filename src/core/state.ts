@@ -300,6 +300,7 @@ export type GameEvent =
   | { type: "skill"; skill: SkillId }
   | { type: "ult"; ult: UltId; x: number; z: number; pts: number[] }
   | { type: "ultReady" }
+  | { type: "reviveOffer" }
   | { type: "launch"; x: number; z: number }
   | { type: "hazard"; hazard: HazardId; what: "warn" | "start" | "end" }
   | { type: "shield"; shipId: number; x: number; z: number; what: "hit" | "break" | "up" }
@@ -398,6 +399,9 @@ export interface StageState {
   stars: [boolean, boolean, boolean];
   /** Chế độ vô tận: điểm hiện tại. */
   score: number;
+  /** Đang mời xem quảng cáo hồi sinh (giây còn lại, 0 = không); đã mời trong màn này chưa. */
+  revive: number;
+  reviveUsed: boolean;
 }
 
 export interface GameState {
@@ -436,6 +440,8 @@ export interface GameState {
   strikes: Strike[];
   hazard: HazardState;
   drones: Drone[];
+  /** Lượt hồi sinh thêm (xem quảng cáo). */
+  extraLives: number;
   /** Mẫu hạm đang có: nhịp thả tiêm kích, tàu tuần tra, khoang kế tiếp, tàu đã thả. */
   carriers: { id: number; launch: number; patrol: number; k: number; fighters: number[]; patrols: number[] }[];
   focusId: number | null;

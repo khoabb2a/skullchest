@@ -47,6 +47,23 @@
   <div id="choiceO" hidden><div class="chHead"><span>Lên cấp! Chọn một</span></div><div id="choiceRow"></div></div>
 </div>
 
+<div class="ov" id="reviveO" hidden>
+  <div class="pnl adBox">
+    <h2>Tàu chìm lần cuối</h2>
+    <p id="reviveT">Xem một quảng cáo để hồi sinh thêm một lần?</p>
+    <div class="row"><button class="pri glow" id="reviveB">Xem quảng cáo, hồi sinh</button><button id="giveUpB">Thôi</button></div>
+  </div>
+</div>
+<div class="ov" id="adO" hidden>
+  <div class="pnl adBox">
+    <small>QUẢNG CÁO MẪU · bản web</small>
+    <h2>Rương Đầu Lâu</h2>
+    <p>Đây là khung quảng cáo mẫu của bản web. Bản app trên điện thoại sẽ hiện quảng cáo thật.</p>
+    <p id="adWhat"></p>
+    <div class="adLeft" id="adLeft">5</div>
+    <div class="row"><button class="pri" id="adOkB" disabled>Nhận thưởng</button><button id="adSkipB">Đóng</button></div>
+  </div>
+</div>
 <div class="ov" id="titleO">
   <div class="scene" data-art="splash" aria-hidden="true"></div>
   <div class="titleBox">
@@ -91,7 +108,7 @@
     <div id="seStars" class="bigStars"></div>
     <p class="note" id="seWhy"></p>
     <div id="seBody"></div>
-    <div class="row"><button class="pri" id="seNextB">Màn tiếp</button><button id="seAgainB">Đánh lại</button><button id="seHomeB">Về trạm</button></div>
+    <div class="row"><button class="pri" id="seNextB">Màn tiếp</button><button id="seAgainB">Đánh lại</button><button id="seAdB" hidden>Nhân đôi thưởng (quảng cáo)</button><button id="seHomeB">Về trạm</button></div>
   </div>
 </div>
 <div class="ov home" id="homeO" hidden>
@@ -116,6 +133,7 @@
   <div id="setP" class="setP pnl" hidden>
     <button id="setSndB">Âm thanh: bật</button>
     <button id="setMusB">Nhạc: bật</button>
+    <button id="noAdsB">Bỏ quảng cáo</button>
     <button id="setFsB" hidden>Toàn màn hình</button>
     <button id="setInstB" hidden>Cài vào màn hình chính</button>
     <button id="hubBackB">Về màn đầu</button>

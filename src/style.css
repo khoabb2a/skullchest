@@ -706,3 +706,10 @@ button.chest:disabled { cursor: default; transform: none; }
 .skin { width: 104px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; }
 .skin i { width: 70px; height: 26px; display: block; border: 2px solid var(--shadow); }
 .skin.on { outline: 3px solid #5ff0ff; }
+
+/* hồi sinh bằng quảng cáo, khung quảng cáo mẫu của bản web */
+#reviveO, #adO { display: grid; place-items: center; background: rgba(6, 8, 22, 0.72); z-index: 30; }
+#reviveO[hidden], #adO[hidden] { display: none; }
+.adBox { max-width: 420px; padding: 16px 18px; text-align: center; display: flex; flex-direction: column; gap: 8px; }
+.adBox .row { justify-content: center; }
+.adLeft { font-size: 46px; color: #5ff0ff; line-height: 1; }

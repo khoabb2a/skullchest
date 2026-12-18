@@ -4,6 +4,7 @@ import { chooseCard } from "./cards";
 import { createGame, endRun, step } from "./game";
 import { buyOffer, robTrader } from "./happen";
 import { useUltimate } from "./ultimate";
+import { giveUp, reviveNow } from "./stage";
 import type { GameState, Loadout, PlayerInput, SkillId } from "./state";
 import { emptyInput } from "./state";
 
@@ -32,7 +33,7 @@ interface Frame {
 
 export interface ReplayAction {
   s: number;
-  a: "card" | "buy" | "rob" | "quit" | "ult";
+  a: "card" | "buy" | "rob" | "quit" | "ult" | "revive" | "giveUp";
   i?: number;
 }
 
@@ -96,6 +97,8 @@ function doAction(st: GameState, A: ReplayAction): void {
   else if (A.a === "buy") buyOffer(st, A.i ?? 0);
   else if (A.a === "rob") robTrader(st);
   else if (A.a === "ult") useUltimate(st);
+  else if (A.a === "revive") reviveNow(st);
+  else if (A.a === "giveUp") giveUp(st);
   else endRun(st);
 }
 

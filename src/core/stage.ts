@@ -10,6 +10,7 @@ import { chargeUlt } from "./ultimate";
 import { spawnCarrier } from "./carrier";
 import { setupHazard } from "./hazard";
 import { ENDLESS } from "../data/meta";
+import { ADS } from "../data/ads";
 import { ULT } from "../data/ultimates";
 
 // Màn chơi (GDD v2): mục tiêu theo loại màn, đợt địch, tháp pháo, thuyền vàng, thắng/thua, tính sao.
@@ -18,7 +19,7 @@ import { ULT } from "../data/ultimates";
 export function newStageState(def: StageDef): StageState {
   return {
     def, progress: 0, wave: -1, waveIds: [], nextWaveAt: def.waveDelay ?? 4, targets: [], delivered: 0,
-    result: "", reason: "", endT: 0, doneAt: 0, hpAtEnd: 0, swept: [], stars: [false, false, false], score: 0,
+    result: "", reason: "", endT: 0, doneAt: 0, hpAtEnd: 0, swept: [], stars: [false, false, false], score: 0, revive: 0, reviveUsed: false,
   };
 }
 
@@ -114,6 +115,25 @@ function spawnWave(state: GameState): void {
   state.events.push({ type: "wave", n: S.wave + 1, total: S.def.waves?.length ?? 1 });
 }
 
+/** Hồi sinh thêm một lần sau khi xem quảng cáo (hành động ngoài bước, ghi vào nhật ký trận). */
+export function reviveNow(state: GameState): boolean {
+  const S = state.stage;
+  if (!S || S.revive <= 0) return false;
+  S.revive = 0;
+  state.extraLives++;
+  state.respawnTotal = state.respawnTimer = 1.5;
+  return true;
+}
+
+/** Không xem quảng cáo: thua luôn. */
+export function giveUp(state: GameState): boolean {
+  const S = state.stage;
+  if (!S || S.revive <= 0) return false;
+  S.revive = 0;
+  lose(state, `Tàu chìm lần thứ ${state.stats.timesSunk}`);
+  return true;
+}
+
 /** Một món vừa chở về bến (gọi từ stepDocks). */
 export function stageDelivered(state: GameState): void {
   chargeUlt(state, ULT.perDelivery);
@@ -130,7 +150,14 @@ export function stageDelivered(state: GameState): void {
 export function stagePlayerSunk(state: GameState): boolean {
   const S = state.stage;
   if (!S || S.result) return false;
-  if (state.stats.timesSunk > STAGE_RESPAWNS) {
+  if (state.stats.timesSunk > STAGE_RESPAWNS + state.extraLives) {
+    // lần chìm cuối: mời xem quảng cáo hồi sinh thêm một lần (mỗi màn một lần), hết giờ thì thua
+    if (!S.reviveUsed) {
+      S.reviveUsed = true;
+      S.revive = ADS.reviveOffer;
+      state.events.push({ type: "reviveOffer" });
+      return true;
+    }
     lose(state, `Tàu chìm lần thứ ${state.stats.timesSunk}`);
     return true;
   }
@@ -206,6 +233,14 @@ export function cargoValue(state: GameState, kinds: CargoKind[]): { gold: number
 export function stepStage(state: GameState, dt: number): void {
   const S = state.stage!;
   const D = S.def;
+  if (S.revive > 0) {
+    S.revive -= dt;
+    if (S.revive <= 0) {
+      S.revive = 0;
+      lose(state, `Tàu chìm lần thứ ${state.stats.timesSunk}`);
+    }
+    return;
+  }
   if (S.result) {
     if (state.t >= S.endT) {
       state.over = true;

@@ -1,3 +1,4 @@
+import { ADS } from "../data/ads";
 import { ACHIEVEMENTS, DAILY_POOL, ENDLESS, SKINS } from "../data/meta";
 import { addStats, dailyCheck, loginReady, loginReward, newMeta, parseMeta, skinOwned, titlesOf, type MetaState } from "./meta";
 import { DRONES } from "../data/drones";
@@ -67,6 +68,10 @@ export interface Profile {
   drones: number;
   /** Thống kê trọn đời, nhiệm vụ ngày, thành tựu, trang phục, kỷ lục vô tận. */
   meta: MetaState;
+  /** Đã mua gói bỏ quảng cáo (thưởng quảng cáo nhận thẳng, không phải xem). */
+  noAds: boolean;
+  /** Phần thưởng màn vừa xong, chờ nhân đôi bằng quảng cáo (một lần). */
+  adBonus: { gold: number; wood: number; iron: number } | null;
   /** Bản vẽ đã học (ngoài 4 khẩu thường). */
   blueprints: string[];
   buildings: Record<BuildingId, number>;
@@ -104,6 +109,8 @@ export function newProfile(): Profile {
     equip: {},
     drones: 0,
     meta: newMeta(),
+    noAds: false,
+    adBonus: null,
     blueprints: [],
     buildings,
     officers: [],
@@ -149,6 +156,7 @@ export function parseProfile(json: string | null): Profile {
     p.ship = typeof o.ship === "string" && p.ships[o.ship] ? o.ship : (Object.keys(p.ships)[0] ?? "");
     if (o.equip && typeof o.equip === "object") p.equip = o.equip;
     p.meta = parseMeta((o as { meta?: unknown }).meta);
+    p.noAds = (o as { noAds?: unknown }).noAds === true;
     if (typeof o.drones === "number") p.drones = Math.max(0, Math.min(DRONES.levels.length, Math.floor(o.drones)));
     if (Array.isArray(o.blueprints)) p.blueprints = o.blueprints.filter((w) => typeof w === "string" && WEAPONS[w]?.blueprint);
     const bld = (o.buildings ?? {}) as Partial<Record<BuildingId, number>>;
@@ -374,6 +382,8 @@ export type Command =
   | { t: "buySkin"; id: string }
   | { t: "setSkin"; id: string }
   | { t: "setName"; name: string }
+  | { t: "adBonus" }
+  | { t: "setNoAds"; on: boolean }
   | { t: "finishEndless"; result: StageResult; score: number; wave: number }
   | { t: "toggleCrew"; officer: string }
   | { t: "upgradeBuilding"; building: BuildingId }
@@ -576,6 +586,7 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       p.campaign.last = R.stage;
       for (const k of COUNTERS) p.quest.counters[k] += Math.max(0, Math.floor(R.counts?.[k] ?? 0));
       r.stage = { id: R.stage, won: R.won, reward, first, starsBefore: before, stars: p.campaign.stars[R.stage] ?? 0, kept: keep };
+      p.adBonus = r.gold + r.wood + r.iron > 0 ? { gold: r.gold, wood: r.wood, iron: r.iron } : null;
       const ach = addStats(p.meta, cmd.result.meta ?? {});
       return { ok: true, profile: p, report: r, ach };
     }
@@ -632,6 +643,19 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
     case "setSkin":
       if (!skinOwned(p.meta, cmd.id)) return fail("Chưa có trang phục này");
       p.meta.skins.on = cmd.id;
+      return { ok: true, profile: p };
+    case "adBonus": {
+      const B = p.adBonus;
+      if (!B) return fail("Không còn phần thưởng để nhân đôi");
+      if (p.meta.daily.ads >= ADS.dailyLimit) return fail(`Hôm nay đã nhân đôi ${ADS.dailyLimit} lần`);
+      give(p, B);
+      p.adBonus = null;
+      p.meta.daily.ads++;
+      return { ok: true, profile: p };
+    }
+    case "setNoAds":
+      // gọi khi cửa hàng xác nhận mua (hoặc khôi phục giao dịch) gói bỏ quảng cáo
+      p.noAds = cmd.on;
       return { ok: true, profile: p };
     case "setName":
       p.meta.name = cmd.name.replace(/[<>&"]/g, "").trim().slice(0, 16);

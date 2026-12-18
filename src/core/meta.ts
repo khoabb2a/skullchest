@@ -6,7 +6,7 @@ import type { Cost } from "../data/progression";
 
 export interface MetaState {
   stats: Record<StatKey, number>;
-  daily: { date: string; quests: { id: string; prog: number; claimed: boolean }[]; streak: number; last: string; login: string };
+  daily: { date: string; quests: { id: string; prog: number; claimed: boolean }[]; streak: number; last: string; login: string; ads: number };
   ach: { done: string[]; claimed: string[]; title: string };
   skins: { owned: string[]; on: string };
   endless: { best: number; wave: number; runs: number };
@@ -19,7 +19,7 @@ const zeroStats = (): Record<StatKey, number> => Object.fromEntries(STAT_KEYS.ma
 export function newMeta(): MetaState {
   return {
     stats: zeroStats(),
-    daily: { date: "", quests: [], streak: 0, last: "", login: "" },
+    daily: { date: "", quests: [], streak: 0, last: "", login: "", ads: 0 },
     ach: { done: [], claimed: [], title: "" },
     skins: { owned: ["base"], on: "base" },
     endless: { best: 0, wave: 0, runs: 0 },
@@ -36,7 +36,7 @@ export function parseMeta(o: unknown): MetaState {
   if (x.daily && typeof x.daily === "object") {
     const d = x.daily;
     m.daily = {
-      date: String(d.date ?? ""), streak: Number(d.streak) || 0, last: String(d.last ?? ""), login: String(d.login ?? ""),
+      date: String(d.date ?? ""), streak: Number(d.streak) || 0, last: String(d.last ?? ""), login: String(d.login ?? ""), ads: Number(d.ads) || 0,
       quests: Array.isArray(d.quests) ? d.quests.filter((q) => DAILY_POOL.some((p) => p.id === q?.id)).map((q) => ({ id: q.id, prog: Number(q.prog) || 0, claimed: !!q.claimed })) : [],
     };
   }
@@ -95,6 +95,7 @@ export function dailyCheck(m: MetaState, date: string): boolean {
   D.streak = D.last === prevDay(date) ? (D.streak % LOGIN_REWARDS.length) + 1 : 1;
   D.last = date;
   D.date = date;
+  D.ads = 0;
   const pool = DAILY_POOL.map((d) => d.id);
   let h = hashDate(date);
   D.quests = [];

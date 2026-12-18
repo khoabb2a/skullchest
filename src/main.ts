@@ -18,6 +18,9 @@ import { ULT, ULT_INFO } from "./data/ultimates";
 import { HAZARD_INFO } from "./data/hazards";
 import { ACHIEVEMENTS, ENDLESS } from "./data/meta";
 import { submitScore } from "./platform/leaderboard";
+import { buyNoAds, showRewarded } from "./platform/ads";
+import { ADS } from "./data/ads";
+import { giveUp, reviveNow } from "./core/stage";
 import { regionOfChapter } from "./data/regions";
 import { useUltimate } from "./core/ultimate";
 import { setupHazard } from "./core/hazard";
@@ -48,7 +51,7 @@ addEventListener("error", (e) => {
   b.textContent = `Lỗi: ${e.message}`;
 });
 
-type Mode = "title" | "starter" | "hub" | "world" | "map" | "play" | "pause" | "trade" | "end";
+type Mode = "title" | "starter" | "hub" | "world" | "map" | "play" | "pause" | "trade" | "end" | "revive";
 
 // hồ sơ Hang ổ (kỷ lục của bản M0 chuyển sang luôn)
 let profile = parseProfile(loadText("profile"));
@@ -308,6 +311,30 @@ function goalLine(id: string): string {
   return d.kind === "raid" ? `chở ${d.goal} món về cảng` : d.kind === "fleet" ? `sống sót qua ${d.goal} đợt` : d.kind === "chase" ? "hạ thuyền vàng" : d.kind === "fort" ? `phá ${d.goal} tháp pháo` : d.kind === "endless" ? "sống sót và ghi điểm" : "hạ mẫu hạm";
 }
 
+/** Chìm lần cuối: dừng trận, mời xem quảng cáo hồi sinh (đã mua gói bỏ quảng cáo thì hồi sinh luôn, không cần xem). */
+function showReviveOffer(): void {
+  mode = "revive";
+  $("reviveT").textContent = profile.noAds ? "Bạn có gói bỏ quảng cáo: hồi sinh thêm một lần?" : "Xem một quảng cáo để hồi sinh thêm một lần?";
+  $("reviveB").textContent = profile.noAds ? "Hồi sinh ngay" : "Xem quảng cáo, hồi sinh";
+  $("reviveO").hidden = false;
+  const close = (): void => {
+    $("reviveO").hidden = true;
+    mode = "play";
+    last = performance.now();
+  };
+  $("reviveB").onclick = async () => {
+    unlockAudio();
+    const ok = profile.noAds || (await showRewarded("revive"));
+    if (ok && act(() => reviveNow(state))) recorder?.action("revive");
+    else if (act(() => giveUp(state))) recorder?.action("giveUp");
+    close();
+  };
+  $("giveUpB").onclick = () => {
+    if (act(() => giveUp(state))) recorder?.action("giveUp");
+    close();
+  };
+}
+
 /** Hết chế độ vô tận: cộng thưởng và kỷ lục qua lệnh finishEndless, gửi điểm lên bảng xếp hạng tuần. */
 function showEndlessEnd(): void {
   const S = state.stage!, wave = Math.max(1, S.wave + 1), score = S.score;
@@ -352,6 +379,20 @@ function showStageEnd(): void {
   $("seNextB").hidden = !canNext;
   $("seNextB").onclick = () => nx && toMap(nx.id);
   $("seAgainB").onclick = () => startStage(S.def.id);
+  const adB = $("seAdB") as HTMLButtonElement;
+  adB.hidden = !profile.adBonus || profile.meta.daily.ads >= ADS.dailyLimit;
+  adB.textContent = profile.noAds ? "Nhận thêm một lần thưởng" : "Nhân đôi thưởng (xem quảng cáo)";
+  adB.onclick = async () => {
+    adB.disabled = true;
+    const ok = profile.noAds || (await showRewarded("double"));
+    if (ok) {
+      const B = profile.adBonus;
+      const r = runCommand({ t: "adBonus" });
+      if (r.ok && B) hud.toast(`Nhân đôi: +${B.gold} vàng${B.wood ? ` +${B.wood} linh kiện` : ""}${B.iron ? ` +${B.iron} thép` : ""}`, 2);
+      adB.hidden = true;
+    }
+    adB.disabled = false;
+  };
   $("stageEndO").hidden = false;
   if (won) {
     sfx.level();
@@ -542,6 +583,9 @@ function handleEvents(events: GameEvent[]): void {
       case "launch":
         view.pulse(e.x, e.z, 1.3, 0xff4a5a, 0.4);
         sfx.swivel();
+        break;
+      case "reviveOffer":
+        showReviveOffer();
         break;
       case "strike":
         view.ultImpact(e.x, e.z, e.r);
@@ -782,6 +826,15 @@ $("setSndB").onclick = () => {
   runCommand({ t: "setSound", on: audioOn() });
   $("setSndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
   $("sndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
+};
+$("noAdsB").onclick = async () => {
+  if (profile.noAds) {
+    say("Đã có gói bỏ quảng cáo");
+    return;
+  }
+  const r = await buyNoAds();
+  if (r === "ok") runCommand({ t: "setNoAds", on: true }, "Đã bỏ quảng cáo. Cảm ơn bạn!");
+  else say(r === "web" ? `Gói bỏ quảng cáo (${ADS.noAdsPrice}) mua trong app trên điện thoại.` : "Chưa mua được, thử lại sau.");
 };
 const musText = (): string => `Nhạc: ${musicEnabled() ? "bật" : "tắt"}`;
 $("setMusB").textContent = $("musB").textContent = musText();

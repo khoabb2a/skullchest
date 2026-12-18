@@ -69,6 +69,7 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     strikes: [],
     hazard: { id: null, next: 0, storm: 0, warned: false, zones: [] },
     drones: [],
+    extraLives: 0,
     carriers: [],
     focusId: null,
     xp: 0,
