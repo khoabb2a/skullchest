@@ -13,7 +13,7 @@ import { Sparks } from "./sparks";
 import { makeKrakenHead, makeTentacle, makeTower, makeTreasureMark, makeWhale, mineGeometry, projectileGeometry } from "./monsters";
 import { PAL } from "./palette";
 import { PixelRenderer } from "./pixel";
-import { engineColor, engineMounts, fighterGeometry, hullLength, makeLoot, makeShip, makeStack, type ShipModel } from "./ships";
+import { engineColor, engineMounts, fighterGeometry, hullLength, makeLoot, makeShip, makeStack, playerFlame, type ShipModel } from "./ships";
 import { TurretLayer } from "./turrets";
 import { UltFx } from "./ultfx";
 import { HazardFx } from "./hazardfx";
@@ -458,8 +458,8 @@ export class GameView {
         const mk = s.cls.model;
         const monster = mk === "kraken" || mk === "tentacle" ? mk : "";
         const model =
-          mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : mk === "tower" ? monsterModel(makeTower()) : makeShip(s.cls, s === pl ? state.loadout.level : 1);
-        const ec = engineColor(mk);
+          mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : mk === "tower" ? monsterModel(makeTower()) : makeShip(s.cls, s === pl ? state.loadout.level : 1, s === pl ? (state.loadout.skin ?? "base") : "base");
+        const ec = s === pl ? playerFlame(mk, state.loadout.skin ?? "base") : engineColor(mk);
         v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z), fixed: mk === "tower", engines: monster || mk === "tower" ? [] : engineMounts(mk), engineCol: ec, engineHot: ec === PAL.plasma ? PAL.plasmaHot : 0xffe2b8 };
         model.group.rotation.order = "YXZ";
         // khoang phóng dập dềnh cùng nhịp với mẫu hạm

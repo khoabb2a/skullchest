@@ -1,3 +1,4 @@
+import type { StatKey } from "../data/meta";
 import type { GameState } from "./state";
 import { cargoValue } from "./stage";
 import type { CounterKind } from "./quests";
@@ -14,6 +15,8 @@ export interface RunResult {
   /** Kinh nghiệm thuyền trưởng kiếm trong chuyến (Ngọc Biển). */
   runXp: number;
   blueprints: string[];
+  /** Thống kê trọn đời cộng thêm (thành tựu, nhiệm vụ ngày). */
+  meta?: Partial<Record<StatKey, number>>;
 }
 
 export interface StageResult extends RunResult {
@@ -27,6 +30,16 @@ export interface StageResult extends RunResult {
   counts: Partial<Record<CounterKind, number>>;
 }
 
+/** Thống kê trọn đời của trận vừa chơi. */
+export function metaCounts(s: GameState): Partial<Record<StatKey, number>> {
+  const S = s.stage, won = S?.result === "won";
+  return {
+    plays: 1, wins: won ? 1 : 0, stars: won ? S!.stars.filter(Boolean).length : 0, bosses: won && S!.def.kind === "boss" ? 1 : 0,
+    merchants: s.stats.sunkMerchants, navy: s.stats.sunkNavy, fighters: s.stats.sunkFighters, kraken: s.stats.krakenKilled,
+    ults: s.ult.used, delivered: S?.delivered ?? 0, gold: s.stats.goldBanked, chests: s.stats.chests, cards: s.stats.cards,
+  };
+}
+
 /** Phần đếm nhiệm vụ của màn đang chơi. */
 export function stageCounts(s: GameState): Partial<Record<CounterKind, number>> {
   return { play: 1, chests: s.stats.chests, merchants: s.stats.sunkMerchants, cards: s.stats.cards, delivered: s.stage?.delivered ?? 0, skills: s.stats.skills };
@@ -36,7 +49,7 @@ export function stageCounts(s: GameState): Partial<Record<CounterKind, number>> 
 export function runResult(s: GameState): RunResult {
   return {
     gold: s.stats.gold, wood: s.stats.wood, iron: s.stats.iron, pearls: s.pocket.pearls, shards: s.pocket.shards,
-    runXp: s.runXp, blueprints: [...s.blueprints],
+    runXp: s.runXp, blueprints: [...s.blueprints], meta: metaCounts(s),
   };
 }
 
@@ -59,5 +72,6 @@ export function stageResult(s: GameState): StageResult {
     shards: s.pocket.shards,
     runXp: s.runXp,
     blueprints: [...s.blueprints],
+    meta: metaCounts(s),
   };
 }

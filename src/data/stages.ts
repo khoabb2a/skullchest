@@ -4,7 +4,7 @@ import type { Cost } from "./progression";
 // Chương và màn chơi (GDD v2, mục "Màn chơi và chương"). Mỗi màn là một vùng biển kín, bản đồ cố định theo
 // seed của màn, dài 2–4 phút. Hàng xếp chồng trên boong ở mọi màn; hết màn hàng còn trên boong đổi thành thưởng.
 
-export type StageKind = "raid" | "fleet" | "chase" | "fort" | "boss";
+export type StageKind = "raid" | "fleet" | "chase" | "fort" | "boss" | "endless";
 
 export const KIND_INFO: Record<StageKind, { name: string; icon: string; desc: string }> = {
   raid: { name: "Cướp hàng", icon: "chest", desc: "Gom hàng trên các trạm và tàu buôn, chở về cảng trước khi hết giờ." },
@@ -12,6 +12,7 @@ export const KIND_INFO: Record<StageKind, { name: string; icon: string; desc: st
   chase: { name: "Đuổi tàu", icon: "coin", desc: "Hạ thuyền vàng đang bỏ chạy, tàu hộ tống sẽ chặn đường." },
   fort: { name: "Chiếm trạm", icon: "b_lighthouse", desc: "Phá hết tháp pháo canh trạm. Né vòng đỏ đạn cối." },
   boss: { name: "Boss chương", icon: "star", desc: "Đánh bại kẻ cầm đầu vùng không gian." },
+  endless: { name: "Vô tận", icon: "swords", desc: "Đợt địch mạnh dần không giới hạn, hiểm họa đổi theo đợt. Chìm lần 3 là hết, tính điểm." },
 };
 
 /** Sao thứ 3 của màn: còn ≥ value% máu lúc thắng, xong trong value giây, hoặc một lần cập bến cất ≥ value món. */
@@ -194,8 +195,17 @@ export const CHAPTERS: ChapterDef[] = [
 export const NEXT_CHAPTERS = ["Quần Trạm Đá Ngầm", "Vùng Xoáy Bão", "Hắc Hải"];
 
 export function stageById(id: string): StageDef | undefined {
-  return STAGES.find((s) => s.id === id);
+  return id === ENDLESS_STAGE.id ? ENDLESS_STAGE : STAGES.find((s) => s.id === id);
 }
+
+/** Chế độ vô tận: một "màn" riêng, không thuộc chương nào (số liệu đợt ở data/meta.ts ENDLESS). */
+export const ENDLESS_STAGE: StageDef = {
+  id: "endless", chapter: 0, n: 0, name: "Vô Tận", kind: "endless", seed: 900, time: 99999, hazard: null,
+  map: { radius: 70, islands: 3, chests: 3, dist: [30, 50], rocks: 14 },
+  goal: 0, merchants: 3, patrols: [], wanted: false, waveDelay: 8, waves: [],
+  star3: { kind: "hp", value: 50 }, power: 0, reward: {}, first: {},
+  tip: "Đợt địch mạnh dần không giới hạn; hiểm họa đổi mỗi 3 đợt. Chìm lần thứ 3 là hết, điểm tính theo đợt, tàu hạ và hàng chở về.",
+};
 
 /** Màn kế tiếp trong danh sách (null nếu là màn cuối đã làm). */
 export function nextStage(id: string): StageDef | null {

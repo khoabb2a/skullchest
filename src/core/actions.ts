@@ -138,7 +138,8 @@ export function sinkShip(state: GameState, s: Ship): void {
     state.stats.sunkMerchants++;
     addWanted(state, BALANCE.wanted.perMerchant);
   }
-  if (s.faction === "navy") {
+  if (s.cls.id === "fighter") state.stats.sunkFighters++;
+  else if (s.faction === "navy" && s.cls.id !== "launch_bay") {
     state.stats.sunkNavy++;
     addWanted(state, BALANCE.wanted.perNavy);
     if (s.cls.id === "navy_admiral") state.stats.sunkAdmiral++;

@@ -93,7 +93,7 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     lastDrop: -99,
     calm: 0,
     stats: {
-      gold: 0, wood: 0, iron: 0, sunkMerchants: 0, sunkNavy: 0, biggestHaul: 0, lostCargo: 0,
+      gold: 0, wood: 0, iron: 0, sunkMerchants: 0, sunkFighters: 0, sunkNavy: 0, biggestHaul: 0, lostCargo: 0,
       sunkAdmiral: 0, krakenKilled: 0, treasures: 0, timesSunk: 0, traded: 0, wantedPeak: 0, goldBanked: 0, chests: 0, cards: 0, skills: 0,
     },
     events: [],

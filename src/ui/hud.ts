@@ -321,7 +321,8 @@ export class Hud {
       text = S.wave < 0 ? `Đợt 1/${D.goal} sắp tới` : left ? `Đợt ${S.wave + 1}/${D.goal} · còn ${left} tàu` : S.progress >= D.goal ? "Sạch bóng địch!" : `Đợt ${S.wave + 2}/${D.goal} sắp tới`;
     } else if (D.kind === "chase") text = "Hạ thuyền vàng";
     else if (D.kind === "fort") text = `Phá tháp pháo ${S.progress}/${D.goal}`;
-    else text = S.wave < 0 ? "Soái hạm sắp tới..." : "Hạ Đô đốc Sắt";
+    else if (D.kind === "endless") text = S.wave < 0 ? `Vô tận · đợt 1 sắp tới · ${S.score} điểm` : `Vô tận · đợt ${S.wave + 1} · ${S.score} điểm`;
+    else text = S.wave < 0 ? "Mẫu hạm sắp tới..." : "Hạ Mẫu hạm Đô đốc Sắt";
     const st = liveStars(state);
     const key = `${text}|${st.join()}`;
     if (key === this.objKey) return;

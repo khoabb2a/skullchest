@@ -16,6 +16,9 @@ import { combatPower } from "../core/power";
 import type { HardpointDef, Rarity } from "../data/types";
 import { WEAPONS } from "../data/weapons";
 import { DRONES } from "../data/drones";
+import { ACHIEVEMENTS, DAILY_POOL, ENDLESS, LOGIN_REWARDS, SKINS } from "../data/meta";
+import { achReady, dailyReady, loginReady, skinOwned, titlesOf } from "../core/meta";
+import { topScores } from "../platform/leaderboard";
 import { icon, portrait } from "./icons";
 import { ART } from "./art";
 import { artImg, CHEST_ART, gearArt } from "./itemArt";
@@ -47,6 +50,17 @@ function resHtml(r: Resources): string {
 }
 
 const POS_NAME: Record<HardpointDef["position"], string> = { bow: "mũi", deck: "giữa", port: "mạn trái", starboard: "mạn phải", stern: "đuôi" };
+/** Điền bảng xếp hạng tuần vào trang Vô tận (máy chủ, hoặc bảng trong máy khi không có mạng). */
+async function fillLeaderboard(me: string): Promise<void> {
+  const { rows, online } = await topScores(me);
+  const box = document.getElementById("lbBox");
+  if (!box) return;
+  box.innerHTML =
+    (rows.length
+      ? rows.map((r, i) => `<div class="lrow${r.me || r.name === me ? " me" : ""}"><b>#${i + 1}</b><span>${esc(r.name)}</span><span>đợt ${r.wave}</span><b>${r.score}</b></div>`).join("")
+      : `<p class="note">Tuần này chưa có điểm nào. Chơi một lượt để lên bảng.</p>`) + (online ? "" : `<p class="note">Không nối được máy chủ: đang xem điểm trong máy này.</p>`);
+}
+
 /** Cỡ ổ: ổ giữa thân là ổ lớn (L), mũi, đuôi và hai mạn là ổ nhỏ (S). */
 const slotSize = (h: HardpointDef): "S" | "L" => (h.position === "deck" ? "L" : "S");
 
@@ -162,9 +176,9 @@ export function showStarter(onHover: (id: string) => void, onPick: (id: string) 
 /** Thẻ con của Xưởng tàu. */
 export type HubTab = "ships" | "gear" | "forge" | "build";
 /** Trang mở từ đảo: Xưởng tàu (4 thẻ), Quán rượu, Thử thách, Chợ. Hải đồ là màn riêng. */
-export type HubNav = "yard" | "crew" | "trial" | "market";
+export type HubNav = "yard" | "crew" | "trial" | "market" | "daily" | "ach" | "endless";
 
-const SHEET_TITLE: Record<HubNav, string> = { yard: "Xưởng tàu", crew: "Quán rượu", trial: "Thử thách", market: "Chợ trạm" };
+const SHEET_TITLE: Record<HubNav, string> = { yard: "Xưởng tàu", crew: "Quán rượu", trial: "Thử thách", market: "Chợ trạm", daily: "Hằng ngày", ach: "Thành tựu", endless: "Vô tận" };
 const TAB_TITLE: Record<HubTab, string> = { ships: "Xưởng tàu", gear: "Kho báu", forge: "Lò rèn", build: "Công trình" };
 
 /** Nhãn nút "Đi" của nhiệm vụ theo nơi làm. */
@@ -261,7 +275,7 @@ export class HubScreen {
     /** Báo một dòng ở góc Hang ổ. */
     private say: (msg: string) => void = () => {},
     /** Rời đảo: mở hải đồ (world), bản đồ chương đang đi (map) hoặc ra khơi ngay màn kế tiếp (sail). */
-    private go: (where: "world" | "map" | "sail") => void = () => {},
+    private go: (where: "world" | "map" | "sail" | "endless") => void = () => {},
   ) {
     $("hubTabs").querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => {
       b.onclick = () => {
@@ -312,7 +326,7 @@ export class HubScreen {
     const need = captainNeed(p.captain.level);
     const nf = FEATURES.find((f) => f.level > p.captain.level);
     const next = nf ? `Cấp ${nf.level}: ${nf.name.split(":")[0]}` : "";
-    $("hubCap").innerHTML = `<span class="lvl" title="Cấp thuyền trưởng"><small>Cấp</small><b>${p.captain.level}</b></span><span class="capInfo"><span class="power" title="Lực chiến">${ic("volley")}${powerOf(p)}</span><span class="meter xp" title="${Math.floor(p.captain.xp)}/${need} kinh nghiệm${next ? ` · ${esc(next)}` : ""}"><b style="width:${Math.min(100, (p.captain.xp / need) * 100)}%"></b></span></span>`;
+    $("hubCap").innerHTML = `<span class="lvl" title="Cấp thuyền trưởng"><small>Cấp</small><b>${p.captain.level}</b></span><span class="capInfo">${p.meta.ach.title ? `<small class="title">${esc(p.meta.ach.title)}</small>` : ""}<span class="power" title="Lực chiến">${ic("volley")}${powerOf(p)}</span><span class="meter xp" title="${Math.floor(p.captain.xp)}/${need} kinh nghiệm${next ? ` · ${esc(next)}` : ""}"><b style="width:${Math.min(100, (p.captain.xp / need) * 100)}%"></b></span></span>`;
     const D = hubDots(p);
     // công trình: chấm đỏ chỗ có việc làm được, khóa theo cấp thuyền trưởng
     const bDot: Record<string, boolean> = { lighthouse: !!D.voyage, forge: !!D.forge, vault: !!D.gear, shipyard: !!(D.ships || D.build), market: false, tavern: !!D.crew };
@@ -325,7 +339,9 @@ export class HubScreen {
       b.title = `${B.name}${lv ? ` cấp ${lv}` : ""}: ${B.sub}${locked ? " (chưa mở)" : ""}`;
     });
     document.querySelectorAll<HTMLButtonElement>(".homeSide button[data-nav]").forEach((b) => {
-      b.classList.toggle("lock", b.dataset.nav === "trial");
+      const nav = b.dataset.nav;
+      b.classList.toggle("lock", nav === "trial" || (nav === "endless" && p.captain.level < ENDLESS.unlock));
+      b.classList.toggle("dot", (nav === "daily" && (loginReady(p.meta) || dailyReady(p.meta))) || (nav === "ach" && achReady(p.meta)));
     });
     // nút Ra khơi: màn kế tiếp, lực chiến so với đề xuất
     const sd = stageById(currentStage(p));
@@ -352,6 +368,12 @@ export class HubScreen {
       if (this.nav === "crew") body.innerHTML = featureOpen(p, "tavern") ? this.tavern(p) : lockHtml(p, "Quán rượu", ["tavern"]);
       else if (this.nav === "trial") body.innerHTML = lockHtml(p, "Thử thách", ["dungeon", "tower", "bosshunt", "arena"]);
       else if (this.nav === "market") body.innerHTML = lockHtml(p, "Chợ trạm", ["market"]);
+      else if (this.nav === "daily") body.innerHTML = this.daily(p);
+      else if (this.nav === "ach") body.innerHTML = this.achievements(p);
+      else if (this.nav === "endless") {
+        body.innerHTML = this.endless(p);
+        void fillLeaderboard(p.meta.name || `Thuyền trưởng ${p.id.slice(-4)}`);
+      }
       else if (this.tab === "forge" && !featureOpen(p, "forge")) body.innerHTML = lockHtml(p, "Lò rèn", ["forge"]);
       else body.innerHTML = this.tab === "ships" ? this.ships(p) : this.tab === "gear" ? this.gear(p) : this.tab === "forge" ? this.forge(p) : this.build(p);
       bindActs(body, (a, id, v) => this.act(a, id, v));
@@ -380,6 +402,14 @@ export class HubScreen {
     else if (act === "select") this.run({ t: "selectShip", ship: id }, `Xuất kích bằng ${SHIPS[id]!.name}`);
     else if (act === "level") this.run({ t: "upgradeShip", ship: id }, `${SHIPS[id]!.name} lên cấp ${shipLevel(p, id) + 1}`);
     else if (act === "learn") this.run({ t: "learnBlueprint", weapon: id }, `Đã học bản vẽ ${WEAPONS[id]!.name}`);
+    else if (act === "claimDaily") this.run({ t: "claimDaily", i: Number(id) }, "Đã nhận thưởng nhiệm vụ ngày");
+    else if (act === "claimLogin") this.run({ t: "claimLogin" }, "Đã nhận quà đăng nhập");
+    else if (act === "claimAch") this.run({ t: "claimAch", id }, "Đã nhận thưởng thành tựu");
+    else if (act === "setTitle") this.run({ t: "setTitle", title: value }, value ? `Danh hiệu: ${value}` : "Bỏ danh hiệu");
+    else if (act === "setName") this.run({ t: "setName", name: ($("lbName") as HTMLInputElement).value }, "Đã lưu tên");
+    else if (act === "playEndless") this.go("endless");
+    else if (act === "buySkin") this.run({ t: "buySkin", id }, "Đã mua trang phục");
+    else if (act === "setSkin") this.run({ t: "setSkin", id }, "Đã đổi trang phục");
     else if (act === "drones") this.run({ t: "upgradeDrones" }, p.drones ? `Drone lên cấp ${p.drones + 1}` : "Đã có drone hộ tống!");
     else if (act === "slot") {
       this.slotSel = id;
@@ -438,7 +468,65 @@ export class HubScreen {
       void shipMods;
       return `<div class="item${cur ? " cur" : ""}${!own ? " dim" : ""}">${shipCardHtml(id, Math.max(1, lv)).replace("</h3>", own ? ` <span class="badge">Cấp ${lv}</span></h3>` : "</h3>")}${act}</div>`;
     });
-    return `${p.ships[p.ship] ? this.slots(p) : ""}${this.dronesHtml(p)}<div class="items">${items.join("")}</div><p class="note">Xưởng phi thuyền cấp ${p.buildings.shipyard}. Vũ khí tháo ra lắp sang tàu khác được, miễn phí.</p>`;
+    return `${p.ships[p.ship] ? this.slots(p) : ""}${this.dronesHtml(p)}${this.skinsHtml(p)}<div class="items">${items.join("")}</div><p class="note">Xưởng phi thuyền cấp ${p.buildings.shipyard}. Vũ khí tháo ra lắp sang tàu khác được, miễn phí.</p>`;
+  }
+
+  /** Hằng ngày: quà đăng nhập 7 ngày (chuỗi ngày liền) và 3 nhiệm vụ của hôm nay. */
+  private daily(p: Profile): string {
+    const D = p.meta.daily, day = Math.max(1, D.streak);
+    const row = LOGIN_REWARDS.map((c, i) => {
+      const n = i + 1, now = n === day, past = n < day || (now && !loginReady(p.meta));
+      return `<div class="lday${now ? " now" : ""}${past ? " got" : ""}"><small>Ngày ${n}</small>${costHtml(c)}${past ? ic("check") : ""}</div>`;
+    }).join("");
+    const qs = D.quests.map((q, i) => {
+      const Q = DAILY_POOL.find((d) => d.id === q.id)!, done = q.prog >= Q.n;
+      const btn = q.claimed ? `<span class="badge">Đã nhận</span>` : `<button ${done ? 'class="pri glow"' : "disabled"} data-act="claimDaily" data-id="${i}">Nhận</button>`;
+      return `<div class="item${done && !q.claimed ? " cur" : ""}"><h3>${esc(Q.text.replace("{n}", String(Q.n)))}</h3><div class="meter"><b style="width:${(q.prog / Q.n) * 100}%"></b></div><p class="stats">${q.prog}/${Q.n} · thưởng ${costHtml(Q.reward)}</p><div class="row2">${btn}</div></div>`;
+    }).join("");
+    return `<div class="sect">Quà đăng nhập · chuỗi ${D.streak} ngày liền</div><div class="logins">${row}</div>
+      <div class="row2">${loginReady(p.meta) ? `<button class="pri glow" data-act="claimLogin">Nhận quà ngày ${day}</button>` : `<span class="note">Hôm nay đã nhận. Mai quay lại để giữ chuỗi.</span>`}</div>
+      <div class="sect">Nhiệm vụ hôm nay</div><div class="items">${qs || `<p class="note">Mở lại trạm để nhận nhiệm vụ hôm nay.</p>`}</div>`;
+  }
+
+  /** Thành tựu: tiến độ, nút nhận thưởng, danh hiệu đang mang. */
+  private achievements(p: Profile): string {
+    const M = p.meta, titles = titlesOf(M);
+    const items = ACHIEVEMENTS.map((A) => {
+      const done = M.ach.done.includes(A.id), got = M.ach.claimed.includes(A.id), v = Math.min(A.n, M.stats[A.stat]);
+      const btn = got ? `<span class="badge">Đã nhận</span>` : done ? `<button class="pri glow" data-act="claimAch" data-id="${A.id}">Nhận</button>` : `<span class="qn">${v}/${A.n}</span>`;
+      return `<div class="item${done && !got ? " cur" : ""}${!done ? " dim" : ""}"><h3>${ic(done ? "star" : "starOff")}${esc(A.name)}</h3><p>${esc(A.desc)}${A.title ? ` · danh hiệu <b class="gold">${esc(A.title)}</b>` : ""}</p><p class="stats">Thưởng ${costHtml(A.reward)}</p><div class="row2">${btn}</div></div>`;
+    }).join("");
+    const pick = titles.length ? `<select data-act="setTitle" aria-label="Danh hiệu"><option value="">Không mang danh hiệu</option>${titles.map((t) => `<option value="${esc(t)}" ${M.ach.title === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : `<span class="note">Nhận thưởng thành tựu để mở danh hiệu.</span>`;
+    return `<p>Đã đạt <b>${M.ach.done.length}/${ACHIEVEMENTS.length}</b> thành tựu. Danh hiệu: ${pick}</p><div class="items">${items}</div>`;
+  }
+
+  /** Vô tận: kỷ lục, nút chơi, bảng xếp hạng tuần. */
+  private endless(p: Profile): string {
+    if (p.captain.level < ENDLESS.unlock) return `<p class="note">Chế độ vô tận mở ở cấp thuyền trưởng ${ENDLESS.unlock}.</p>`;
+    const E = p.meta.endless;
+    return `<div class="item cur"><h3>${ic("swords")}Vô tận</h3><p>${esc(KIND_INFO.endless.desc)}</p><p class="stats">Kỷ lục ${E.best} điểm · xa nhất đợt ${E.wave} · đã chơi ${E.runs} lần</p>
+      <div class="row2"><button class="pri glow" data-act="playEndless">Xuất kích vô tận</button></div></div>
+      <div class="sect">Bảng xếp hạng tuần</div><div id="lbBox" class="lb"><p class="note">Đang tải…</p></div>
+      <div class="row2"><input id="lbName" maxlength="16" placeholder="Tên trên bảng xếp hạng" value="${esc(p.meta.name)}" aria-label="Tên trên bảng xếp hạng"><button data-act="setName">Lưu tên</button></div>`;
+  }
+
+  /** Trang phục phi thuyền: mua bằng tài nguyên hoặc mở bằng thành tựu, áp cho tàu đang dùng. */
+  private skinsHtml(p: Profile): string {
+    const M = p.meta, hex = (n: number): string => `#${n.toString(16).padStart(6, "0")}`;
+    const cards = SKINS.map((S) => {
+      const own = skinOwned(M, S.id), on = M.skins.on === S.id;
+      const sw = S.id === "base" ? "linear-gradient(90deg,#56658a,#3c4a66)" : `linear-gradient(90deg,${hex(S.top)},${hex(S.hull)})`;
+      const lock = S.ach ? (ACHIEVEMENTS.find((a) => a.id === S.ach)?.name ?? "") : "";
+      const btn = on
+        ? `<span class="badge">Đang dùng</span>`
+        : own
+          ? `<button data-act="setSkin" data-id="${S.id}">Dùng</button>`
+          : S.price
+            ? `${costHtml(S.price, p.res)}<button data-act="buySkin" data-id="${S.id}" ${canAfford(p, S.price) ? "" : "disabled"}>Mua</button>`
+            : `<span class="note">Thành tựu: ${esc(lock)}</span>`;
+      return `<div class="skin item${on ? " on" : ""}"><i style="background:${sw};box-shadow:inset 0 -6px 0 ${hex(S.glow)}"></i><b>${esc(S.name)}</b>${btn}</div>`;
+    }).join("");
+    return `<div class="sect">Trang phục phi thuyền</div><div class="skins">${cards}</div>`;
   }
 
   /** Drone hộ tống: cấp hiện tại và nút nâng cấp (mở theo cấp thuyền trưởng). */
@@ -597,6 +685,8 @@ export function goalText(d: StageDef): string {
       return `Sống sót qua ${d.goal} đợt tàu địch`;
     case "chase":
       return "Hạ thuyền vàng";
+    case "endless":
+      return "Sống sót càng lâu càng tốt, hạ càng nhiều tàu càng tốt";
     case "fort":
       return `Phá ${d.goal} tháp pháo`;
     case "boss":

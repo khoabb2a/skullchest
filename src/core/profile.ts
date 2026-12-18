@@ -1,3 +1,5 @@
+import { ACHIEVEMENTS, DAILY_POOL, ENDLESS, SKINS } from "../data/meta";
+import { addStats, dailyCheck, loginReady, loginReward, newMeta, parseMeta, skinOwned, titlesOf, type MetaState } from "./meta";
 import { DRONES } from "../data/drones";
 import { BALANCE } from "../data/balance";
 import {
@@ -63,6 +65,8 @@ export interface Profile {
   equip: Record<string, Record<string, string>>;
   /** Cấp drone hộ tống (0 = chưa có). */
   drones: number;
+  /** Thống kê trọn đời, nhiệm vụ ngày, thành tựu, trang phục, kỷ lục vô tận. */
+  meta: MetaState;
   /** Bản vẽ đã học (ngoài 4 khẩu thường). */
   blueprints: string[];
   buildings: Record<BuildingId, number>;
@@ -99,6 +103,7 @@ export function newProfile(): Profile {
     ship: "",
     equip: {},
     drones: 0,
+    meta: newMeta(),
     blueprints: [],
     buildings,
     officers: [],
@@ -143,6 +148,7 @@ export function parseProfile(json: string | null): Profile {
     }
     p.ship = typeof o.ship === "string" && p.ships[o.ship] ? o.ship : (Object.keys(p.ships)[0] ?? "");
     if (o.equip && typeof o.equip === "object") p.equip = o.equip;
+    p.meta = parseMeta((o as { meta?: unknown }).meta);
     if (typeof o.drones === "number") p.drones = Math.max(0, Math.min(DRONES.levels.length, Math.floor(o.drones)));
     if (Array.isArray(o.blueprints)) p.blueprints = o.blueprints.filter((w) => typeof w === "string" && WEAPONS[w]?.blueprint);
     const bld = (o.buildings ?? {}) as Partial<Record<BuildingId, number>>;
@@ -360,6 +366,15 @@ export type Command =
   | { t: "equipWeapon"; ship: string; hardpoint: string; weapon: string }
   | { t: "hire"; officer: string }
   | { t: "upgradeDrones" }
+  | { t: "dailyCheck"; date: string }
+  | { t: "claimDaily"; i: number }
+  | { t: "claimLogin" }
+  | { t: "claimAch"; id: string }
+  | { t: "setTitle"; title: string }
+  | { t: "buySkin"; id: string }
+  | { t: "setSkin"; id: string }
+  | { t: "setName"; name: string }
+  | { t: "finishEndless"; result: StageResult; score: number; wave: number }
   | { t: "toggleCrew"; officer: string }
   | { t: "upgradeBuilding"; building: BuildingId }
   | { t: "setSound"; on: boolean }
@@ -421,6 +436,8 @@ export interface CommandResult {
   reason?: string;
   /** Báo cáo khi lệnh là finishRun. */
   report?: RunReport;
+  /** Thành tựu vừa đạt sau lệnh. */
+  ach?: string[];
 }
 
 export function captainNeed(level: number): number {
@@ -559,11 +576,66 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       p.campaign.last = R.stage;
       for (const k of COUNTERS) p.quest.counters[k] += Math.max(0, Math.floor(R.counts?.[k] ?? 0));
       r.stage = { id: R.stage, won: R.won, reward, first, starsBefore: before, stars: p.campaign.stars[R.stage] ?? 0, kept: keep };
-      return { ok: true, profile: p, report: r };
+      const ach = addStats(p.meta, cmd.result.meta ?? {});
+      return { ok: true, profile: p, report: r, ach };
     }
     case "finishRun": {
-      return { ok: true, profile: p, report: collect(p, cmd.result) };
+      const report = collect(p, cmd.result);
+      return { ok: true, profile: p, report, ach: addStats(p.meta, cmd.result.meta ?? {}) };
     }
+    case "finishEndless": {
+      if (p.captain.level < ENDLESS.unlock) return fail(`Vô tận mở ở cấp thuyền trưởng ${ENDLESS.unlock}`);
+      const R = cmd.result, score = Math.max(0, Math.floor(cmd.score)), wave = Math.max(0, Math.floor(cmd.wave));
+      const report = collect(p, { gold: R.gold + Math.floor(score / ENDLESS.goldPer), wood: R.wood, iron: R.iron, pearls: R.pearls, shards: R.shards, runXp: R.runXp, blueprints: [] });
+      const E = p.meta.endless;
+      E.runs++;
+      E.best = Math.max(E.best, score);
+      E.wave = Math.max(E.wave, wave);
+      return { ok: true, profile: p, report, ach: addStats(p.meta, { ...(R.meta ?? {}), endless: score, wave }) };
+    }
+    case "dailyCheck":
+      dailyCheck(p.meta, cmd.date);
+      return { ok: true, profile: p };
+    case "claimDaily": {
+      const q = p.meta.daily.quests[cmd.i], D = q && DAILY_POOL.find((d) => d.id === q.id);
+      if (!q || !D || q.claimed || q.prog < D.n) return fail("Chưa xong nhiệm vụ này");
+      q.claimed = true;
+      give(p, D.reward);
+      return { ok: true, profile: p, ach: addStats(p.meta, { dailies: 1 }) };
+    }
+    case "claimLogin": {
+      if (!loginReady(p.meta)) return fail("Hôm nay đã nhận quà");
+      give(p, loginReward(p.meta));
+      p.meta.daily.login = p.meta.daily.date;
+      return { ok: true, profile: p };
+    }
+    case "claimAch": {
+      const A = ACHIEVEMENTS.find((a) => a.id === cmd.id);
+      if (!A || !p.meta.ach.done.includes(A.id) || p.meta.ach.claimed.includes(A.id)) return fail("Chưa nhận được thành tựu này");
+      p.meta.ach.claimed.push(A.id);
+      give(p, A.reward);
+      if (A.title && !p.meta.ach.title) p.meta.ach.title = A.title;
+      return { ok: true, profile: p };
+    }
+    case "setTitle":
+      if (cmd.title && !titlesOf(p.meta).includes(cmd.title)) return fail("Chưa có danh hiệu này");
+      p.meta.ach.title = cmd.title;
+      return { ok: true, profile: p };
+    case "buySkin": {
+      const S = SKINS.find((s) => s.id === cmd.id);
+      if (!S || !S.price) return fail("Không mua được trang phục này");
+      if (skinOwned(p.meta, S.id)) return fail("Đã có");
+      if (!pay(p, S.price)) return fail("Chưa đủ tài nguyên");
+      p.meta.skins.owned.push(S.id);
+      return { ok: true, profile: p };
+    }
+    case "setSkin":
+      if (!skinOwned(p.meta, cmd.id)) return fail("Chưa có trang phục này");
+      p.meta.skins.on = cmd.id;
+      return { ok: true, profile: p };
+    case "setName":
+      p.meta.name = cmd.name.replace(/[<>&"]/g, "").trim().slice(0, 16);
+      return { ok: true, profile: p };
     case "equipGear": {
       const it = p.gear.items.find((x) => x.uid === cmd.uid);
       if (!it) return fail("Không có món này");
@@ -672,6 +744,7 @@ export function defaultLoadout(shipId = "sloop"): Loadout {
     mapPieces: BALANCE.events.mapPieces,
     krakenEnabled: false,
     captainLevel: 1,
+    skin: "base",
     drones: 0,
     signature: signatureSkill(shipId),
     unlearned: Object.values(WEAPONS).filter((w) => w.blueprint).map((w) => w.id),
@@ -706,6 +779,7 @@ export function loadoutFromProfile(p: Profile): Loadout {
     captainLevel: p.captain.level,
     signature: signatureSkill(id),
     drones: p.drones,
+    skin: p.meta.skins.on,
     unlearned: Object.values(WEAPONS).filter((w) => w.blueprint && !p.blueprints.includes(w.id)).map((w) => w.id),
   };
 }

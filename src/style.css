@@ -690,3 +690,19 @@ button.chest:disabled { cursor: default; transform: none; }
 .wPick .ic { grid-row: span 3; width: 28px; height: 28px; }
 .wPick small { opacity: 0.8; }
 .wPick.cur { outline: 3px solid #5ff0ff; }
+
+/* Hằng ngày: hàng quà 7 ngày */
+.logins { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.lday { padding: 6px 4px; border: 2px solid var(--shadow); background: #1b2244; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; }
+.lday.now { border-color: #5ff0ff; background: #1d3a7a; }
+.lday.got { opacity: 0.6; }
+.lday .ic { width: 16px; height: 16px; }
+.lb { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.lb .lrow { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 8px; padding: 3px 6px; background: #1b2244; }
+.lb .lrow.me { outline: 2px solid #5ff0ff; }
+#lbName { flex: 1; min-width: 120px; font: inherit; padding: 4px 6px; }
+/* Trang phục: ô màu */
+.skins { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.skin { width: 104px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; }
+.skin i { width: 70px; height: 26px; display: block; border: 2px solid var(--shadow); }
+.skin.on { outline: 3px solid #5ff0ff; }

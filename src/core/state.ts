@@ -266,6 +266,8 @@ export interface Loadout {
   safeSlot: boolean;
   /** Cấp drone hộ tống (0 = không có). */
   drones: number;
+  /** Trang phục phi thuyền (chỉ phần vẽ dùng). */
+  skin: string;
   mapPieces: number;
   krakenEnabled: boolean;
   captainLevel: number;
@@ -352,6 +354,8 @@ export interface RunStats {
   wood: number;
   iron: number;
   sunkMerchants: number;
+  /** Tiêm kích bị hạ (không tính vào tàu tuần tra). */
+  sunkFighters: number;
   sunkNavy: number;
   biggestHaul: number;
   lostCargo: number;
@@ -392,6 +396,8 @@ export interface StageState {
   /** Hàng còn trên boong và hàng trôi vớt được lúc thắng (đổi thành thưởng). */
   swept: CargoKind[];
   stars: [boolean, boolean, boolean];
+  /** Chế độ vô tận: điểm hiện tại. */
+  score: number;
 }
 
 export interface GameState {

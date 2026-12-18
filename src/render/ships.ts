@@ -3,6 +3,7 @@ import type { HardpointDef, LootKind, ShipClassDef } from "../data/types";
 import { Builder } from "./builder";
 import { litMaterial } from "./materials";
 import { PAL } from "./palette";
+import { SKINS } from "../data/meta";
 
 // Phi thuyền dựng bằng code, nhìn chéo từ trên xuống: thân là các tấm đa giác vát cạnh xếp tầng (thân dưới, sống lưng,
 // buồng lái kính phát sáng), cánh, ray súng, ống động cơ, ổ lắp vũ khí đặt đúng vị trí trong dữ liệu, huy hiệu vẽ ô màu
@@ -566,9 +567,16 @@ export interface ShipModel {
   cargoY: number;
 }
 
-export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
+/** Màu lửa động cơ tàu người chơi theo trang phục. */
+export function playerFlame(model: string, skin: string): number {
+  const sk = skin !== "base" ? SKINS.find((s) => s.id === skin) : undefined;
+  return sk ? sk.flame : engineColor(model);
+}
+
+export function makeShip(cls: ShipClassDef, tier = 1, skin = "base"): ShipModel {
   const S = specOf(cls.model);
-  const C = S.scheme;
+  const sk = skin !== "base" ? SKINS.find((s) => s.id === skin) : undefined;
+  const C = sk ? { ...S.scheme, top: sk.top, hull: sk.hull, dark: sk.dark, glow: sk.glow, glass: sk.glass, accent: sk.glow } : S.scheme;
   const b = new Builder();
   S.build(b, C, tier);
   const big = S.len >= 4.3;
@@ -577,7 +585,7 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
     const [x, y, z] = mountPoint(cls.model, h);
     socket(b, x, y - 0.05, z, C, big ? 0.2 : 0.17);
   }
-  const flame = engineColor(cls.model), ally = S.kind === "pirate" || S.kind === "junk";
+  const flame = sk ? sk.flame : engineColor(cls.model), ally = S.kind === "pirate" || S.kind === "junk";
   for (const e of S.engines) engine(b, e, flame, ally ? C.trim : C.dark, ally && tier >= 4);
 
   const g = new THREE.Group();

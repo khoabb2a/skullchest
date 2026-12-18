@@ -8,6 +8,8 @@ import type { GameState, Ship, StageState } from "./state";
 import { freeSeaPoint, islandRadiusAt } from "./world";
 import { chargeUlt } from "./ultimate";
 import { spawnCarrier } from "./carrier";
+import { setupHazard } from "./hazard";
+import { ENDLESS } from "../data/meta";
 import { ULT } from "../data/ultimates";
 
 // Màn chơi (GDD v2): mục tiêu theo loại màn, đợt địch, tháp pháo, thuyền vàng, thắng/thua, tính sao.
@@ -16,7 +18,7 @@ import { ULT } from "../data/ultimates";
 export function newStageState(def: StageDef): StageState {
   return {
     def, progress: 0, wave: -1, waveIds: [], nextWaveAt: def.waveDelay ?? 4, targets: [], delivered: 0,
-    result: "", reason: "", endT: 0, doneAt: 0, hpAtEnd: 0, swept: [], stars: [false, false, false],
+    result: "", reason: "", endT: 0, doneAt: 0, hpAtEnd: 0, swept: [], stars: [false, false, false], score: 0,
   };
 }
 
@@ -55,6 +57,44 @@ export function setupStage(state: GameState): void {
       e.ai.side = k % 2 ? -1 : 1;
     }
   }
+}
+
+/** Danh sách tàu của đợt vô tận thứ k (0 = đợt đầu). */
+export function endlessWave(k: number): string[] {
+  const list: string[] = Array(Math.min(8, 2 + Math.floor(k / 2))).fill("navy_patrol");
+  if (k % 3 === 2) list.push("navy_captain");
+  if (k % 5 === 4) list.push("navy_admiral");
+  if (k % 10 === 9) list.push("mothership");
+  return list;
+}
+
+/** Điểm vô tận: đợt đã qua, tàu hạ, hàng chở về, boss. */
+export function endlessScore(state: GameState): number {
+  const S = state.stage!, E = ENDLESS.score, st = state.stats;
+  return Math.max(0, S.wave) * E.wave + st.sunkNavy * E.navy + st.sunkMerchants * E.merchant + st.sunkFighters * E.fighter + S.delivered * E.delivered + st.sunkAdmiral * E.boss;
+}
+
+/** Vô tận: đợt kế ra theo nhịp (hoặc 4 giây sau khi hạ hết đợt trước); máu địch tăng dần; hiểm họa đổi mỗi vài đợt. */
+function stepEndless(state: GameState): void {
+  const S = state.stage!, E = ENDLESS;
+  S.score = endlessScore(state);
+  if (S.wave >= 0 && S.waveIds.length && S.waveIds.every((id) => !alive(state, id)) && S.nextWaveAt > state.t + 4) S.nextWaveAt = state.t + 4;
+  if (state.t < S.nextWaveAt) return;
+  S.wave++;
+  S.progress = S.wave + 1;
+  S.nextWaveAt = state.t + E.gap;
+  if (S.wave > 0 && S.wave % E.hazardEvery === 0) setupHazard(state, E.hazards[(S.wave / E.hazardEvery - 1) % E.hazards.length]!);
+  const p = state.player, list = endlessWave(S.wave), hp = 1 + E.hpPerWave * S.wave;
+  const [cx, cz] = freeSeaPoint(state.rng, state.islands, state.radius * 0.5, state.radius - 10, p.x, p.z, state.radius * 0.55);
+  S.waveIds = list.map((id, k) => {
+    const base = SHIPS[id]!;
+    const a = (k / list.length) * TAU;
+    const s = spawnShip(state, { ...base, maxHp: Math.round(base.maxHp * hp) }, [cx + Math.cos(a) * 3.5 * Math.min(1, k), cz + Math.sin(a) * 3.5 * Math.min(1, k)]);
+    s.a = Math.atan2(p.x - s.x, p.z - s.z);
+    if (s.cls.carrier) spawnCarrier(state, s);
+    return s.id;
+  });
+  state.events.push({ type: "wave", n: S.wave + 1, total: 0 });
 }
 
 /** Ra một đợt địch ở mép biển, phía xa người chơi. */
@@ -181,6 +221,7 @@ export function stepStage(state: GameState, dt: number): void {
   stepPatrols(state, dt);
 
   const waves = D.waves ?? [];
+  if (D.kind === "endless") stepEndless(state);
   if (D.kind === "fleet") {
     if (S.wave < 0) {
       if (state.t >= S.nextWaveAt) {

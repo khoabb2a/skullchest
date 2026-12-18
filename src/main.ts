@@ -16,6 +16,8 @@ import { quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/re
 import { BALANCE } from "./data/balance";
 import { ULT, ULT_INFO } from "./data/ultimates";
 import { HAZARD_INFO } from "./data/hazards";
+import { ACHIEVEMENTS, ENDLESS } from "./data/meta";
+import { submitScore } from "./platform/leaderboard";
 import { regionOfChapter } from "./data/regions";
 import { useUltimate } from "./core/ultimate";
 import { setupHazard } from "./core/hazard";
@@ -104,6 +106,10 @@ function runCommand(cmd: Command, okMsg = ""): CommandResult {
     saveProfile();
   }
   const msg = r.ok ? okMsg : (r.reason ?? "");
+  for (const id of r.ach ?? []) {
+    const A = ACHIEVEMENTS.find((a) => a.id === id);
+    if (A) setTimeout(() => hud.toast(`Thành tựu: ${A.name}!`, 2.2), 400);
+  }
   if (mode === "hub" || mode === "map") {
     say(msg);
     if (r.ok && okMsg) sfx.coin();
@@ -123,7 +129,7 @@ const hub = new HubScreen(
   () => profile,
   runCommand,
   say,
-  (where) => (where === "world" ? toWorld() : where === "map" ? toMap() : sail(currentStage(profile))),
+  (where) => (where === "world" ? toWorld() : where === "map" ? toMap() : where === "endless" ? startStage("endless") : sail(currentStage(profile))),
 );
 
 /** Nhiệm vụ dẫn dắt trên HUD: dòng tiến độ (cả phần đếm của màn đang chơi) và nhãn chỉ mục tiêu, 4 lần mỗi giây. */
@@ -264,9 +270,15 @@ function toMap(select?: string, region?: number): void {
 }
 
 /** Ra khơi một màn của chương. */
+/** Ngày hôm nay theo giờ máy, dạng YYYY-MM-DD (nhiệm vụ ngày, quà đăng nhập). */
+function localDate(): string {
+  const d = new Date(), z = (n: number): string => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+}
+
 function startStage(id: string): void {
   const def = stageById(id);
-  if (!def || !stageUnlocked(profile, id)) return;
+  if (!def || (def.kind === "endless" ? profile.captain.level < ENDLESS.unlock : !stageUnlocked(profile, id))) return;
   const seed = (Math.random() * 1e9) | 0;
   const loadout = loadoutFromProfile(profile);
   recorder = new Recorder(seed, id, loadout);
@@ -293,7 +305,27 @@ function startStage(id: string): void {
 
 function goalLine(id: string): string {
   const d = stageById(id)!;
-  return d.kind === "raid" ? `chở ${d.goal} món về cảng` : d.kind === "fleet" ? `sống sót qua ${d.goal} đợt` : d.kind === "chase" ? "hạ thuyền vàng" : d.kind === "fort" ? `phá ${d.goal} tháp pháo` : "hạ soái hạm";
+  return d.kind === "raid" ? `chở ${d.goal} món về cảng` : d.kind === "fleet" ? `sống sót qua ${d.goal} đợt` : d.kind === "chase" ? "hạ thuyền vàng" : d.kind === "fort" ? `phá ${d.goal} tháp pháo` : d.kind === "endless" ? "sống sót và ghi điểm" : "hạ mẫu hạm";
+}
+
+/** Hết chế độ vô tận: cộng thưởng và kỷ lục qua lệnh finishEndless, gửi điểm lên bảng xếp hạng tuần. */
+function showEndlessEnd(): void {
+  const S = state.stage!, wave = Math.max(1, S.wave + 1), score = S.score;
+  const before = profile.meta.endless.best;
+  const r = runCommand({ t: "finishEndless", result: stageResult(state), score, wave });
+  const best = score > before;
+  $("seH").textContent = best ? `Kỷ lục mới: ${score} điểm!` : `Vô tận: ${score} điểm`;
+  $("stageEndO").classList.toggle("won", best);
+  $("seStars").innerHTML = "";
+  $("seWhy").textContent = `Tới đợt ${wave} · kỷ lục ${profile.meta.endless.best} điểm`;
+  $("seBody").innerHTML = stageEndHtml(S.def, [false, false, false], false, r.report ?? null);
+  $("seNextB").hidden = true;
+  $("seAgainB").onclick = () => startStage("endless");
+  $("stageEndO").hidden = false;
+  if (best) sfx.level();
+  else sfx.horn(0.8);
+  const name = profile.meta.name || `Thuyền trưởng ${profile.id.slice(-4)}`;
+  void submitScore(profile.id, { name, score, wave, ship: profile.ship });
 }
 
 /** Kết thúc màn: cộng thưởng qua lệnh finishStage, hiện sao và phần thưởng. */
@@ -305,6 +337,10 @@ function showStageEnd(): void {
   const won = S.result === "won";
   lastReplay = recorder?.finish(state) ?? null;
   recorder = null;
+  if (S.def.kind === "endless") {
+    showEndlessEnd();
+    return;
+  }
   const r = runCommand({ t: "finishStage", result: stageResult(state) });
   $("seH").textContent = won ? `Thắng! ${S.def.id} ${S.def.name}` : `Thua màn ${S.def.id}`;
   $("stageEndO").classList.toggle("won", won);
@@ -360,6 +396,7 @@ function toTitle(): void {
 function toHub(): void {
   if (needStarter(toHub)) return;
   mode = "hub";
+  runCommand({ t: "dailyCheck", date: localDate() });
   titleWorld();
   hud.show(false);
   hideOverlays();
