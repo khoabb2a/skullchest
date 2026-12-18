@@ -4,15 +4,23 @@
 export const PAL = {
   outline: 0x151a33,
 
-  // biển
-  deep: 0x1e5b88,
-  deep2: 0x194f7c,
-  mid: 0x247fa2,
-  shallow: 0x37acb6,
-  shallow2: 0x68d5c8,
-  foam: 0xecfffa,
-  squiggle: 0x4a8cbb,
-  squiggleHi: 0x9fd2ea,
+  // không gian (giữ tên khoá cũ của biển để các chỗ đang dùng không vỡ)
+  deep: 0x0d1438,
+  deep2: 0x111a46,
+  mid: 0x3b2a78,
+  shallow: 0x1c5f7a,
+  shallow2: 0x6fb8d8,
+  foam: 0xeaf6ff,
+  squiggle: 0x8fa8e0,
+  squiggleHi: 0xdcecff,
+  glowAlly: 0x46d2ff,
+  glowFoe: 0xff3d5a,
+  energyFoe: 0xff4a5a,
+  energyFoeDark: 0x3a0f16,
+  energyAmber: 0xffae42,
+  engineFoe: 0xff4030,
+  plasma: 0x5ff0ff,
+  plasmaHot: 0xe8ffff,
 
   // đất
   sand: 0xf2d89c,
@@ -99,8 +107,8 @@ export const PAL = {
   hullPlayerDark: 0x4a2a22,
   hullMerchant: 0xa87a4a,
   hullMerchantDark: 0x7a5534,
-  hullNavy: 0x2e4a86,
-  hullNavyDark: 0x203461,
+  hullNavy: 0x4e1820,
+  hullNavyDark: 0x2a0d14,
   trimGold: 0xf2c14e,
   trimGreen: 0x3f8f5a,
   trimWhite: 0xf1ece0,

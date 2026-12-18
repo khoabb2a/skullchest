@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Island } from "../core/state";
 import { PAL } from "./palette";
 
-// Mặt biển: một tấm phẳng, một shader, vẽ thẳng ở độ phân giải thấp nên mỗi mảnh = một pixel cảnh.
+// Nền không gian (thay mặt biển từ 18/12/2026): một tấm phẳng, một shader, vẽ thẳng ở độ phân giải thấp nên mỗi mảnh = một pixel cảnh.
 //  - nước sâu hai tông theo mảng lớn trôi chậm;
 //  - vùng nông quanh đảo thành các dải màu đặc, chỉ hoà vào nhau bằng một đường hoà sắc (dither) hẹp;
 //  - nét sóng ngắn cong như nét vẽ tay, hiện rồi mờ dần; lấp lánh; bóng mây;
@@ -53,6 +53,10 @@ export function makeWater(islands: Island[]): WaterMesh {
         cFoam: col(PAL.foam),
         cSq: col(PAL.squiggle),
         cSqHi: col(PAL.squiggleHi),
+        cGlowA: col(PAL.glowAlly),
+        cGlowF: col(PAL.glowFoe),
+        uS: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) },
+        uSN: { value: 0 },
       },
     ]),
     vertexShader: /* glsl */ `
@@ -82,7 +86,9 @@ export function makeWater(islands: Island[]): WaterMesh {
       uniform vec3 uCamR, uCamU, uTint, uNightTint;
       uniform vec4 uLair, uWave, uWhale;
       uniform float uVortex;
-      uniform vec3 cDeep, cDeep2, cMid, cShallow, cShallow2, cFoam, cSq, cSqHi;
+      uniform vec3 cDeep, cDeep2, cMid, cShallow, cShallow2, cFoam, cSq, cSqHi, cGlowA, cGlowF;
+      uniform vec4 uS[16];
+      uniform int uSN;
       varying vec3 vWP;
 
       float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -115,41 +121,33 @@ export function makeWater(islands: Island[]): WaterMesh {
         }
         float dw = d + (fbm(p * 0.33) - 0.5) * 1.3;
 
-        // nước sâu: hai tông, mảng lớn trôi chậm
-        float pn = fbm(p * 0.05 + vec2(uT * 0.008, -uT * 0.005));
+        // không gian: nền xanh than hai tông, tinh vân tím và xanh lơ trôi rất chậm (thay nước sâu)
+        float pn = fbm(p * 0.05 + vec2(uT * 0.004, -uT * 0.003));
         vec3 c = pn + (th - 0.5) * 0.05 > 0.56 ? cDeep2 : cDeep;
+        float nb = fbm(p * 0.028 + vec2(-uT * 0.003, uT * 0.002) + 11.0);
+        if (nb + (th - 0.5) * 0.06 > 0.6) c = mix(c, cMid, 0.55);
+        if (nb + (th - 0.5) * 0.06 > 0.68) c = mix(c, cMid, 0.8);
+        float nt = fbm(p * 0.035 + vec2(uT * 0.002, uT * 0.003) + 37.0);
+        if (nt + (th - 0.5) * 0.06 > 0.64) c = mix(c, cShallow, 0.45);
 
-        // dải nước nông
-        if (dw < 4.3 + (th - 0.5) * 0.4) c = cMid;
-        if (dw < 2.35 + (th - 0.5) * 0.28) c = cShallow;
-        if (dw < 0.95 + (th - 0.5) * 0.2) c = cShallow2;
+        // sao: một pixel, khoá theo lưới thế giới; vài sao lớn nhấp nháy
+        float hs = h1(pix * 0.7 + 3.1);
+        if (hs > 0.9965) c = mix(c, cSqHi, 0.85);
+        else if (hs > 0.991) c = mix(c, cSq, 0.6);
+        if (hs > 0.99965 && sin(uT * 2.0 + hs * 900.0) > 0.0) c = cFoam;
 
-        // nét sóng: mỗi ô lưới một nét cong ngắn, hiện lên rồi tan
-        if (dw > 3.0) {
-          float sq = 0.0;
-          vec2 cell = floor(p / 3.4);
-          for (int j = -1; j <= 1; j++) {
-            for (int i = -1; i <= 1; i++) {
-              vec2 id = cell + vec2(float(i), float(j));
-              vec2 hh = h2(id);
-              float life = fract(uT * 0.085 + hh.x * 5.3);
-              vec2 q = p - ((id + 0.15 + 0.7 * hh) * 3.4 + vec2(life * 0.6, 0.0));
-              float len = 0.7 + 0.55 * hh.y;
-              if (abs(q.x) > len) continue;
-              float y = 0.17 * sin(q.x * 3.2 + hh.y * 6.2831);
-              float fade = sin(life * 3.14159) * 1.35 - abs(q.x) / len * 0.75;
-              if (abs(q.y - y) < lineZ * 0.55 && th < fade) sq = max(sq, (hh.x > 0.7 && life > 0.35 && life < 0.6) ? 2.0 : 1.0);
-            }
-          }
-          if (sq > 1.5) c = cSqHi;
-          else if (sq > 0.5) c = cSq;
+        // bụi sáng mờ ôm quanh thiên thể (thay dải nước nông)
+        if (dw < 2.4 + (th - 0.5) * 0.4) c = mix(c, cShallow2, 0.16);
+        if (dw < 1.1 + (th - 0.5) * 0.25) c = mix(c, cShallow2, 0.3);
+
+        // quầng sáng dưới tàu (thay bóng đổ): xanh lơ phe ta, đỏ phe địch
+        for (int i = 0; i < 16; i++) {
+          if (i >= uSN) break;
+          float k = 1.0 - length(p - uS[i].xy) / uS[i].z;
+          if (k <= 0.0) continue;
+          vec3 g = uS[i].w > 0.0 ? cGlowA : cGlowF;
+          if (k * 0.9 > th) c = mix(c, g, 0.18 + 0.22 * k);
         }
-
-        // bọt ôm bờ (thở nhẹ) và vòng sóng vỗ lan ra
-        float fb = 0.17 + 0.07 * sin(uT * 1.8 + p.x * 0.6 + p.y * 0.45);
-        if (d < fb) c = cFoam;
-        float ring = fract(uT * 0.26 + vnoise(p * 0.22) * 0.7);
-        if (abs(d - (0.38 + ring * 1.4)) < lineZ * 0.6 && th < (1.0 - ring) * 1.15) c = mix(c, cFoam, 0.75);
 
         // Vực Thẳm: nước tối dần vào tâm theo bậc hoà sắc, tay xoáy trôi chậm; giai đoạn 2 xoáy nhanh, sủi bọt
         if (uLair.w > 0.001) {
@@ -181,15 +179,8 @@ export function makeWater(islands: Island[]): WaterMesh {
           else if (dr > 0.0 && dr < 0.9 && th < uWave.w * 0.6 * (1.0 - dr / 0.9)) c = mix(c, cShallow2, 0.6);
         }
 
-        // lấp lánh
-        if (dw > 2.0 && h1(pix + floor(uT * 2.5) * 13.0) > 0.9986) c = mix(c, vec3(1.0), 0.7);
-
-        // bóng mây
-        float cl = fbm(p * 0.022 + vec2(uT * 0.012, uT * 0.006));
-        if (cl + (th - 0.5) * 0.04 > 0.6) c *= 0.9;
-
         // bóng đổ thật
-        if (getShadowMask() < 0.5) c *= vec3(0.64, 0.72, 0.86);
+        if (getShadowMask() < 0.5) c *= vec3(0.82, 0.84, 0.9);
 
         c *= uTint;
         c = mix(c, c * uNightTint, uNight);

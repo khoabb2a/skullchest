@@ -17,7 +17,7 @@ interface HullSpec {
   hull: number;
   hullDark: number;
   trim: number;
-  sails: { main: string[]; top: string[]; pal: Record<string, number>; fore?: string[] };
+  sails: { main: string[]; top: string[]; pal: Record<string, number>; fore?: string[]; glow?: Record<string, number> };
   flag: string[];
   flagPal: Record<string, number>;
   /** Cột buồm: vị trí dọc thân (z), chiều cao, tỉ lệ buồm. Cột đầu tiên mang cờ. */
@@ -85,7 +85,9 @@ const SAIL_CAPTAIN_MAIN = ["bbbbbbbbbbb", "bwwwwwwwwwb", "bwwwbbbwwwb", "bwwwwww
 const SAIL_JUNK = ["rrrrrrr", "rrrrrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr"];
 const SAIL_JUNK_MAIN = ["rrrrrrr", "rrrrrrr", "kkkkkkk", "rrryrrr", "rryyyrr", "kkyyykk", "rryyyrr", "rrryrrr", "kkkkkkk", "rrrrrrr", "rrrrrrr"];
 
-const PIRATE_SAILS = { main: SAIL_PIRATE_MAIN, top: SAIL_PIRATE_TOP, fore: SAIL_PIRATE_FORE, pal: { r: PAL.crimson, w: PAL.cream, k: PAL.crimsonDark } };
+// Buồm năng lượng (không gian): ô màu chính tự phát sáng (aEmit > 1), hình đầu lâu giữ màu xương.
+const GLOW = 1.5;
+const PIRATE_SAILS = { main: SAIL_PIRATE_MAIN, top: SAIL_PIRATE_TOP, fore: SAIL_PIRATE_FORE, pal: { r: PAL.plasma, w: PAL.cream, k: 0x0f3550 }, glow: { r: GLOW } };
 const PIRATE_FLAG = { flag: ["kkkkk", "kwkwk", "kkwkk", "kkkkk"], flagPal: { k: PAL.black, w: PAL.bone } };
 
 /** Mô hình theo dòng tàu (ModelKind trong dữ liệu). */
@@ -104,44 +106,44 @@ const SPECS: Record<string, HullSpec & { kind: Kind }> = {
   },
   junk: {
     kind: "junk", len: 3.9, beam: 0.95, deck: 0.6, hull: 0x6e3b26, hullDark: 0x4a2618, trim: PAL.crimson,
-    sails: { main: SAIL_JUNK_MAIN, top: SAIL_JUNK, fore: SAIL_JUNK, pal: { r: 0xc06a32, k: 0x4a2a1c, y: PAL.gold } },
+    sails: { main: SAIL_JUNK_MAIN, top: SAIL_JUNK, fore: SAIL_JUNK, pal: { r: PAL.plasma, k: 0x0f3550, y: PAL.gold }, glow: { r: GLOW } },
     flag: ["rrrrr", "ryyyr", "rrrr."], flagPal: { r: PAL.crimson, y: PAL.gold },
     masts: [{ z: -0.05, h: 4.0, s: 1 }, { z: 1.0, h: 3.25, s: 0.78 }, { z: -1.2, h: 2.95, s: 0.68 }], quarter: 1.1, brace: 0.5, cargoZ: 0.45,
   },
   goldship: {
     kind: "merchant", len: 4.0, beam: 0.95, deck: 0.62, hull: 0x5a3a52, hullDark: 0x3c2438, trim: PAL.gold,
-    sails: { main: SAIL_GOLD_MAIN, top: SAIL_GOLD_TOP, pal: { y: PAL.gold, w: PAL.cream, d: PAL.goldDark } },
+    sails: { main: SAIL_GOLD_MAIN, top: SAIL_GOLD_TOP, pal: { y: PAL.gold, w: PAL.cream, d: PAL.goldDark }, glow: { y: GLOW } },
     flag: ["yyyyy", "ydddy", "yyyyy"], flagPal: { y: PAL.gold, d: PAL.goldDark },
     masts: [{ z: -0.2, h: 4.0, s: 1.02 }, { z: 1.05, h: 3.5, s: 0.84 }], quarter: 1.0, brace: 0.55,
   },
   captain: {
     kind: "navy", len: 4.0, beam: 0.86, deck: 0.66, hull: PAL.hullNavy, hullDark: PAL.hullNavyDark, trim: PAL.trimGold,
-    sails: { main: SAIL_CAPTAIN_MAIN, top: SAIL_NAVY_TOP, pal: { w: PAL.white, b: PAL.navyBlue } },
+    sails: { main: SAIL_CAPTAIN_MAIN, top: SAIL_NAVY_TOP, pal: { w: PAL.energyFoe, b: PAL.energyFoeDark }, glow: { w: GLOW } },
     flag: ["rrrrrrrr", "ryyyyrr.", "rrrrrr.."], flagPal: { r: PAL.red, y: PAL.gold },
     masts: [{ z: -0.2, h: 4.4, s: 1.06 }, { z: 1.05, h: 3.8, s: 0.86 }], quarter: 0.9, brace: -0.5,
   },
   merchant: {
     kind: "merchant", len: 3.6, beam: 0.86, deck: 0.6, hull: PAL.hullMerchant, hullDark: PAL.hullMerchantDark, trim: PAL.trimGreen,
     // sọc vàng đất: khác hẳn buồm đỏ thẫm của người chơi
-    sails: { main: SAIL_MERCHANT_MAIN, top: SAIL_MERCHANT_TOP, pal: { r: PAL.ochre, w: PAL.cream } },
+    sails: { main: SAIL_MERCHANT_MAIN, top: SAIL_MERCHANT_TOP, pal: { r: PAL.energyAmber, w: PAL.cream }, glow: { r: GLOW } },
     flag: ["ggggg", "wwwww", "ggggg"], flagPal: { g: PAL.trimGreen, w: PAL.cream },
     masts: [{ z: 0.2, h: 3.9, s: 1 }], quarter: 0.95, brace: 0.55,
   },
   navy: {
-    kind: "navy", len: 3.6, beam: 0.8, deck: 0.64, hull: PAL.hullNavy, hullDark: PAL.hullNavyDark, trim: PAL.trimWhite,
-    sails: { main: SAIL_NAVY_MAIN, top: SAIL_NAVY_TOP, pal: { w: PAL.white, b: PAL.navyBlue } },
+    kind: "navy", len: 3.6, beam: 0.8, deck: 0.64, hull: PAL.hullNavy, hullDark: PAL.hullNavyDark, trim: PAL.crimson,
+    sails: { main: SAIL_NAVY_MAIN, top: SAIL_NAVY_TOP, pal: { w: PAL.energyFoe, b: PAL.energyFoeDark }, glow: { w: GLOW } },
     flag: ["rrrrrrr", "rrrrrr.", "rrrrr.."], flagPal: { r: PAL.red },
     masts: [{ z: 0.35, h: 4.1, s: 1 }], quarter: 0.8, brace: -0.5,
   },
   admiral: {
-    kind: "admiral", len: 4.4, beam: 0.98, deck: 0.7, hull: 0x3b4252, hullDark: 0x262b38, trim: PAL.trimGold,
-    sails: { main: SAIL_ADMIRAL_MAIN, top: SAIL_ADMIRAL_TOP, pal: { w: PAL.white, y: PAL.trimGold, k: PAL.ironDark } },
+    kind: "admiral", len: 4.4, beam: 0.98, deck: 0.7, hull: 0x2a2a34, hullDark: 0x18161e, trim: PAL.trimGold,
+    sails: { main: SAIL_ADMIRAL_MAIN, top: SAIL_ADMIRAL_TOP, pal: { w: PAL.energyFoe, y: PAL.trimGold, k: PAL.ironDark }, glow: { w: GLOW } },
     flag: ["rrrrrrrrr", "rrryyyrrr", "rrrrrrrr.", "rrrrrrr.."], flagPal: { r: PAL.red, y: PAL.gold },
     masts: [{ z: -0.15, h: 4.7, s: 1.15 }, { z: 1.15, h: 4.0, s: 0.92 }], quarter: 1.0, brace: -0.5,
   },
   trader: {
     kind: "trader", len: 3.8, beam: 0.92, deck: 0.6, hull: 0x7a4f8a, hullDark: 0x553665, trim: PAL.gold,
-    sails: { main: SAIL_TRADER_MAIN, top: SAIL_TRADER_TOP, pal: { t: PAL.roofTeal, w: PAL.cream, y: PAL.gold, d: PAL.goldDark } },
+    sails: { main: SAIL_TRADER_MAIN, top: SAIL_TRADER_TOP, pal: { t: PAL.roofTeal, w: PAL.cream, y: PAL.gold, d: PAL.goldDark }, glow: { t: GLOW } },
     flag: ["yyyyy", "ydddy", "yyyyy"], flagPal: { y: PAL.gold, d: PAL.goldDark },
     masts: [{ z: -0.35, h: 3.9, s: 1 }], quarter: 0.9, brace: 0.55,
   },
@@ -165,7 +167,7 @@ function sheer(t: number, deck: number): number {
 }
 
 /** Dựng buồm cong ô màu theo bitmap. Gốc: giữa mép trên. Buồm phồng về phía +z (mũi tàu). */
-export function sail(b: Builder, w: number, h: number, bulge: number, bmp: string[], pal: Record<string, number>): void {
+export function sail(b: Builder, w: number, h: number, bulge: number, bmp: string[], pal: Record<string, number>, glow: Record<string, number> = {}): void {
   const rows = bmp.length, cols = bmp[0]!.length;
   const P = (u: number, v: number): number[] => {
     const x = (u - 0.5) * w;
@@ -179,7 +181,7 @@ export function sail(b: Builder, w: number, h: number, bulge: number, bmp: strin
       const col = pal[ch] ?? 0xff00ff;
       const u0 = c / cols, u1 = (c + 1) / cols, v0 = r / rows, v1 = (r + 1) / rows;
       // hai mặt cùng hình vẽ (vải buồm thấy được cả từ phía sau)
-      b.quad2(P(u0, v0), P(u0, v1), P(u1, v1), P(u1, v0), col);
+      b.quad2(P(u0, v0), P(u0, v1), P(u1, v1), P(u1, v0), col, col, glow[ch] ?? 0);
     }
 }
 
@@ -213,7 +215,7 @@ function hull(b: Builder, S: HullSpec): void {
       [0, -0.34],
     ];
   };
-  const bandColor = [S.trim, S.hull, S.hullDark, S.hullDark, S.hullDark];
+  const bandColor = [S.trim, S.hull, S.hullDark, PAL.iron, PAL.ironDark];
   for (let i = 0; i < N; i++) {
     const ta = i / N, tb = (i + 1) / N;
     const za = z0 + ta * (z1 - z0), zb = z0 + tb * (z1 - z0);
@@ -302,10 +304,10 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
     const sc = m.s;
     const mastH = m.h + (tier >= 4 && i === 0 ? 0.35 : 0);
     const dy = deckY(m.z);
-    b.cyl(0.055 * Math.max(1, sc), 0.075 * Math.max(1, sc), mastH - dy, 6, PAL.woodDark, { y: dy, z: m.z });
+    b.cyl(0.055 * Math.max(1, sc), 0.075 * Math.max(1, sc), mastH - dy, 6, PAL.iron, { y: dy, z: m.z });
     b.push({ z: m.z, ry: S.brace });
     const yard = (y: number, w: number): void => {
-      b.add(new THREE.CylinderGeometry(0.035, 0.035, w, 5), PAL.woodDark, { y, z: 0.07, rz: Math.PI / 2 });
+      b.add(new THREE.CylinderGeometry(0.035, 0.035, w, 5), PAL.ironDark, { y, z: 0.07, rz: Math.PI / 2 });
     };
     if (kind === "junk") {
       // buồm cánh dơi: một tấm cao, nẹp ngang, lệch về sau cột; xà trên chếch lên
@@ -313,7 +315,7 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
       yard(top, w * 1.02);
       yard(top - h, w * 1.05);
       b.push({ y: top - 0.02, z: -0.05 });
-      sail(b, w, h, 0.18 * sc, i === 0 ? S.sails.main : (S.sails.fore ?? S.sails.main), S.sails.pal);
+      sail(b, w, h, 0.18 * sc, i === 0 ? S.sails.main : (S.sails.fore ?? S.sails.main), S.sails.pal, S.sails.glow);
       b.pop();
       b.pop();
       if (i === 0) {
@@ -330,10 +332,10 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
     yard(topTop, 1.5 * sc);
     const mainBmp = i === 0 ? S.sails.main : (S.sails.fore ?? S.sails.main);
     b.push({ y: mainTop - 0.02, z: 0.09 });
-    sail(b, 1.95 * sc, mainH - 0.05, 0.32 * sc, mainBmp, S.sails.pal);
+    sail(b, 1.95 * sc, mainH - 0.05, 0.32 * sc, mainBmp, S.sails.pal, S.sails.glow);
     b.pop();
     b.push({ y: topTop - 0.02, z: 0.09 });
-    sail(b, 1.4 * sc, topH, 0.22 * sc, S.sails.top, S.sails.pal);
+    sail(b, 1.4 * sc, topH, 0.22 * sc, S.sails.top, S.sails.pal, S.sails.glow);
     b.pop();
     b.pop();
     // tổ quạ (đài quan sát) và cờ trên đỉnh cột chính
@@ -352,8 +354,8 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
   const fore = S.masts.reduce((a, m) => (m.z > a.z ? m : a), S.masts[0]!);
   if (kind !== "junk") {
     b.beam([0, bowY - 0.04, L / 2 - 0.15], [0, bowY + 0.32, L / 2 + 0.75], 0.04, PAL.woodDark);
-    const jibCol = kind === "navy" || kind === "admiral" ? PAL.white : PAL.cream;
-    b.quad2([0, bowY + 0.32, L / 2 + 0.7], [0, fore.h - 0.55, fore.z + 0.12], [0, 1.55, fore.z + 0.35], [0, bowY + 0.32, L / 2 + 0.7], jibCol, PAL.creamShade);
+    const jibCol = kind === "navy" || kind === "admiral" ? PAL.energyFoe : kind === "pirate" ? PAL.plasma : PAL.energyAmber;
+    b.quad2([0, bowY + 0.32, L / 2 + 0.7], [0, fore.h - 0.55, fore.z + 0.12], [0, 1.55, fore.z + 0.35], [0, bowY + 0.32, L / 2 + 0.7], jibCol, jibCol, GLOW);
   } else {
     // mắt thuyền vẽ hai bên mũi (lòng trắng, con ngươi đen), bánh lái lớn sau đuôi
     for (const side of [1, -1]) {
@@ -364,18 +366,21 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
     b.box(0.08, 0.6, 0.34, S.hullDark, { y: 0.05, z: -L / 2 - 0.12 });
   }
 
-  // pháo: nòng đen thò ra mạn theo vị trí lắp trong dữ liệu (offset.x dương = mạn phải = -x của mô hình)
+  const tipCol = kind === "pirate" || kind === "junk" ? PAL.plasma : kind === "navy" || kind === "admiral" ? PAL.engineFoe : PAL.energyAmber;
+  // pháo: nòng sắt thò ra mạn, đầu nòng phát sáng theo phe; theo vị trí lắp trong dữ liệu (offset.x dương = mạn phải = -x của mô hình)
   for (const h of cls.hardpoints) {
     const x = -h.offset[0], z = h.offset[1];
     if (h.position === "deck") {
       b.cyl(0.05, 0.06, 0.22, 5, PAL.woodDark, { x, y: deckY(z) - 0.03, z });
-      b.add(new THREE.CylinderGeometry(0.045, 0.06, 0.4, 6), PAL.black, { x, y: deckY(z) + 0.24, z: z + 0.05, rx: Math.PI / 2 });
+      b.add(new THREE.CylinderGeometry(0.045, 0.06, 0.4, 6), PAL.ironDark, { x, y: deckY(z) + 0.24, z: z + 0.05, rx: Math.PI / 2 });
+      b.box(0.07, 0.07, 0.04, tipCol, { x, y: deckY(z) + 0.24, z: z + 0.26 }, 2.2);
       continue;
     }
     const t = (z + L / 2) / L;
     const y = sheer(t, S.deck) - 0.1;
     if (h.position === "bow") {
-      b.add(new THREE.CylinderGeometry(0.06, 0.08, 0.5, 6), PAL.black, { x, y: y + 0.12, z: z - 0.05, rx: Math.PI / 2 });
+      b.add(new THREE.CylinderGeometry(0.06, 0.08, 0.5, 6), PAL.ironDark, { x, y: y + 0.12, z: z - 0.05, rx: Math.PI / 2 });
+      b.box(0.08, 0.08, 0.04, tipCol, { x, y: y + 0.12, z: z + 0.21 }, 2.2);
       continue;
     }
     if (h.position === "stern") {
@@ -385,7 +390,8 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
     const side = Math.sign(x) || 1;
     const hw = halfWidth(t, S.beam);
     b.box(0.03, 0.15, 0.18, PAL.black, { x: side * (hw + 0.005), y: y - 0.05, z });
-    b.add(new THREE.CylinderGeometry(0.055, 0.07, 0.34, 6), PAL.black, { x: side * (hw + 0.1), y: y - 0.05, z, rz: Math.PI / 2 });
+    b.add(new THREE.CylinderGeometry(0.055, 0.07, 0.34, 6), PAL.ironDark, { x: side * (hw + 0.1), y: y - 0.05, z, rz: Math.PI / 2 });
+    b.box(0.04, 0.07, 0.07, tipCol, { x: side * (hw + 0.28), y: y - 0.05, z }, 2.2);
   }
   // ô cửa pháo trang trí dọc mạn tàu hải quân và tàu lớn
   const ports = kind === "navy" ? [0.95, -0.1, -0.9] : kind === "admiral" || cls.model === "frigate" ? [1.5, 0.95, 0.4, -0.15, -0.7, -1.25] : [];
@@ -426,6 +432,15 @@ export function makeShip(cls: ShipClassDef, tier = 1): ShipModel {
     lootInto(b, "chest", { x: 0.18, y: ay - 0.03, z: az - 0.1, ry: 0.3 });
     lootInto(b, "crate", { x: -0.22, y: ay - 0.03, z: az + 0.2 });
     for (let i = 0; i < 5; i++) b.box(0.07, 0.09, 0.07, i % 2 ? PAL.lamp : PAL.ruby, { x: 0, y: 2.0 - Math.abs(i - 2) * 0.12, z: -0.35 + 0.25 + i * 0.24 }, 1);
+  }
+  // động cơ phi thuyền: hai ống sắt sau đuôi, vòng đồng, miệng phun tự phát sáng theo phe
+  const engCol = kind === "pirate" || kind === "junk" ? PAL.plasma : kind === "navy" || kind === "admiral" ? PAL.engineFoe : PAL.energyAmber;
+  const er = 0.15 * Math.max(1, S.beam / 0.85);
+  for (const s of S.masts.length > 1 || kind === "admiral" ? [-1, 1] : [0]) {
+    const ex = s * S.beam * 0.45, ey = 0.12, ez = -L / 2 - 0.12;
+    b.cyl(er, er * 1.15, 0.5, 8, PAL.iron, { x: ex, y: ey, z: ez, rx: Math.PI / 2 });
+    b.cyl(er * 1.2, er * 1.2, 0.08, 8, S.trim, { x: ex, y: ey, z: ez + 0.12, rx: Math.PI / 2 });
+    b.cyl(er * 0.8, er * 0.8, 0.04, 8, engCol, { x: ex, y: ey, z: ez - 0.27, rx: Math.PI / 2 }, 2.4);
   }
   // cuộn dây thừng trên boong
   b.cyl(0.14, 0.14, 0.07, 8, PAL.straw, { x: -0.38, y: S.deck - 0.02, z: L * 0.27 });

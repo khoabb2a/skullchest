@@ -27,8 +27,8 @@ export class Wake {
         uWpp: { value: 0.08 },
         uNight: { value: 0 },
         uNightTint: { value: new THREE.Color(0.34, 0.42, 0.74) },
-        cFoam: { value: new THREE.Color(PAL.foam) },
-        cFoam2: { value: new THREE.Color(0x9fe0dc) },
+        cFoam: { value: new THREE.Color(PAL.plasmaHot) },
+        cFoam2: { value: new THREE.Color(PAL.glowAlly) },
       },
       vertexShader: /* glsl */ `
         attribute float aLife;

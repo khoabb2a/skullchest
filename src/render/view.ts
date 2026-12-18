@@ -22,10 +22,12 @@ import { makeWater, type WaterMesh } from "./water";
 /** Chiều rộng tối thiểu nhìn thấy (đơn vị thế giới). */
 const VIEW_W = 23;
 const MIN_W = 17;
-/** Camera nhìn từ phía nam, cúi ~56°. */
-const CAM_OFF = new THREE.Vector3(0, 60, 40);
+/** Camera nhìn từ phía nam, cúi ~40° (hạ từ 56° để thấy thân phi thuyền). */
+const CAM_OFF = new THREE.Vector3(0, 46, 55);
 /** Số dòng pixel cảnh mong muốn (cỡ pixel luôn là số nguyên nên thực tế dao động quanh số này). */
 const LINES = 300;
+/** Độ cao lơ lửng của phi thuyền so với mặt phẳng nền. */
+const HOVER = 0.5;
 const NEAR = 20;
 const FAR = 160;
 const SUN_OFF = new THREE.Vector3(-16, 30, 14);
@@ -67,9 +69,9 @@ const PROJ_LOOKS = ["ball", "grape", "chain", "flame", "mortar"] as const;
 /** Đạn ta và đạn địch khác màu để nhìn là biết đạn nào bay tới mình. */
 const SIDES = ["ally", "foe"] as const;
 /** Màu vệt khói sau đạn theo phe. */
-const TRAIL = { ally: 0xfff2c4, foe: 0xff9c6e } as const;
+const TRAIL = { ally: 0x46d2ff, foe: 0xff4a7a } as const;
 /** Màu mảnh gỗ văng khi trúng đạn. */
-const CHIPS = [0x8a5a3a, 0xc8914f, 0x5b3a26, 0xe8c48a] as const;
+const CHIPS = [0x5b6170, 0x8a5a3a, 0xc8914f, 0x9fe8ff] as const;
 
 function flat(geo: THREE.BufferGeometry, color: number): FlatMesh {
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
@@ -130,6 +132,7 @@ export class GameView {
   private digRing = flat(new THREE.RingGeometry(0.9, 1, 32), 0xffd166);
   private digFill = flat(new THREE.CircleGeometry(1, 32), 0xffd166);
   private lairK = 0;
+  private lastShips: Ship[] = [];
   private arcKey = "";
   private wake = new Wake();
   /** Hạt bay: vệt khói sau đạn, khói nòng, mảnh gỗ. */
@@ -361,6 +364,7 @@ export class GameView {
 
   /** Vẽ một khung. alpha: nội suy giữa bước mô phỏng trước và hiện tại. */
   render(state: GameState, prev: Map<number, Snapshot>, alpha: number, dt: number, realDt = dt): void {
+    this.lastShips = state.ships;
     this.t += dt;
     this.shiftK += ((this.lowerPlayer ? 1 : 0) - this.shiftK) * Math.min(1, realDt * 5);
     const t = this.t;
@@ -412,7 +416,8 @@ export class GameView {
         g.visible = sink < 2.8;
         continue;
       }
-      g.position.set(x, Math.sin(t * 2.2 + v.phase) * 0.05 - sink * 0.6, z);
+      // phi thuyền lơ lửng trên mặt phẳng không gian (quầng sáng phe vẽ bên dưới)
+      g.position.set(x, HOVER + Math.sin(t * 2.2 + v.phase) * 0.08 - sink * 0.6, z);
       g.rotation.y = a;
       g.rotation.z = Math.sin(t * 1.7 + v.phase) * 0.045 + sink * 0.45;
       g.rotation.x = Math.sin(t * 2.1 + v.phase) * 0.025 - sink * 0.2;
@@ -432,7 +437,7 @@ export class GameView {
         if (v.stack) v.stack.material = s.hitFlash > 0 ? flashMaterial() : litMaterial();
         v.model.cargo.rotation.z = Math.sin(t * 3) * 0.012 * state.cargo.length;
       }
-      // bọt: một vệt sau đuôi, hai gợn chữ V ở mũi
+      // vệt động cơ sau đuôi
       v.wakeAcc += dt;
       if (s.v > 0.8 && sink === 0 && v.wakeAcc >= 1 / 30) {
         v.wakeAcc = 0;
@@ -441,10 +446,6 @@ export class GameView {
         const sternX = x - fx * v.len * 0.48, sternZ = z - fz * v.len * 0.48;
         const j = (Math.random() - 0.5) * 0.5;
         this.wake.spawn(sternX + rx * j * 0.4, sternZ + rz * j * 0.4, -fx * 0.4 + rx * j, -fz * 0.4 + rz * j, 1.3 + sp * 0.5, 0.34, 0.4);
-        for (const side of [-1, 1]) {
-          const bx = x + fx * v.len * 0.3 + rx * side * 0.42, bz = z + fz * v.len * 0.3 + rz * side * 0.42;
-          this.wake.spawn(bx, bz, rx * side * (0.7 + sp * 0.8) - fx * 0.3, rz * side * (0.7 + sp * 0.8) - fz * 0.3, 0.8 + sp * 0.5, 0.26, 0.35);
-        }
       }
     }
     // tàu đang chìm: bọt sủi quanh thân
@@ -484,8 +485,9 @@ export class GameView {
       const i = counts.get(key) ?? 0;
       if (i >= m.instanceMatrix.count) continue;
       counts.set(key, i + 1);
-      const arcH = pr.lob ? 4.2 : look === "flame" ? 0.7 : BALANCE.combat.arcHeight;
-      this.tmpP.set(pr.x, 0.6 + Math.sin(Math.PI * Math.min(1, pr.age / pr.life)) * arcH, pr.z);
+      // tia plasma bay gần thẳng (không vồng như đạn đại bác), ngang tầm phi thuyền lơ lửng
+      const arcH = pr.lob ? 4.2 : look === "flame" ? 0.7 : Math.min(0.35, BALANCE.combat.arcHeight);
+      this.tmpP.set(pr.x, 0.6 + HOVER + Math.sin(Math.PI * Math.min(1, pr.age / pr.life)) * arcH, pr.z);
       // vệt khói sau đạn: màu theo phe, đạn cầu vồng để vệt dài hơn
       if (puff && look !== "flame") this.sparks.spawn(this.tmpP.x, this.tmpP.y, this.tmpP.z, { life: pr.lob ? 0.5 : 0.26, size: look === "grape" ? 0.12 : 0.2, grow: -0.25, color: TRAIL[side] });
       this.tmpQ.setFromAxisAngle(this.upAxis, look === "chain" ? t * 14 + pr.id : Math.atan2(pr.vx, pr.vz));
@@ -585,6 +587,15 @@ export class GameView {
       (u.uCamU!.value as THREE.Vector3).copy(this.camU);
       u.uWpp!.value = this.wpp;
       u.uSinP!.value = sinP;
+      // quầng sáng dưới tàu: xanh lơ cho tàu người chơi, đỏ cho tàu thù địch
+      const S = u.uS!.value as THREE.Vector4[];
+      let n = 0;
+      for (const s of this.lastShips) {
+        if (n >= S.length) break;
+        if (s.sinking > 0 || s.hidden || s.faction === "monster") continue;
+        S[n++]!.set(s.x, s.z, s.cls.radius * 1.9, s.faction === "player" ? 1 : -1);
+      }
+      u.uSN!.value = n;
     }
     const su = this.sparks.material.uniforms;
     (su.uCamR!.value as THREE.Vector3).copy(this.camR);
@@ -614,20 +625,21 @@ export class GameView {
   hitFx(x: number, z: number, crit: boolean, byPlayer: boolean): void {
     this.sparks.splinters(x, 0.9, z, crit ? 12 : 7, CHIPS);
     // chớp lửa nhỏ, sắc nét tại điểm trúng (thay cho đám khói lớn che mất tàu)
-    const col = byPlayer ? 0xfff0b0 : 0xff7a48;
+    const col = byPlayer ? 0xbff8ff : 0xff5a7a;
     for (let k = 0; k < (crit ? 9 : 5); k++) {
       const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 3;
       this.sparks.spawn(x, 0.9, z, { vx: Math.cos(a) * sp, vy: 1 + Math.random() * 2, vz: Math.sin(a) * sp, life: 0.16 + Math.random() * 0.08, size: 0.16, grow: -0.4, color: col });
     }
   }
 
-  /** Khói nòng sau phát bắn, bay theo hướng bắn rồi nở ra. */
-  muzzleSmoke(x: number, z: number, a: number): void {
-    for (let k = 0; k < 3; k++) {
-      const sp = 0.8 + k * 0.5;
-      this.sparks.spawn(x + Math.sin(a) * 0.4, 0.75, z + Math.cos(a) * 0.4, {
-        vx: Math.sin(a) * sp + (Math.random() - 0.5) * 0.4, vy: 0.35, vz: Math.cos(a) * sp + (Math.random() - 0.5) * 0.4,
-        life: 0.5 + k * 0.12, size: 0.22 + k * 0.05, grow: 0.5, color: k ? 0xd9d6cc : 0xf4f1e6,
+  /** Chớp plasma ở đầu nòng sau phát bắn (không gian: không có khói), màu theo phe. */
+  muzzleSmoke(x: number, z: number, a: number, ally = true): void {
+    const col = ally ? 0xbff8ff : 0xff7a9a;
+    for (let k = 0; k < 4; k++) {
+      const sp = 1.6 + k * 0.7;
+      this.sparks.spawn(x + Math.sin(a) * 0.4, 0.75 + HOVER, z + Math.cos(a) * 0.4, {
+        vx: Math.sin(a) * sp + (Math.random() - 0.5) * 0.8, vy: 0.1, vz: Math.cos(a) * sp + (Math.random() - 0.5) * 0.8,
+        life: 0.14 + k * 0.03, size: 0.18 - k * 0.02, grow: -0.6, color: col,
       });
     }
   }

@@ -163,8 +163,8 @@ export class Builder {
   }
 
   /** Mặt hai phía (buồm, cờ, lá): thêm cả mặt sau. */
-  quad2(a: number[], b: number[], c: number[], d: number[], color: number, back = color): this {
-    return this.quad(a, b, c, d, color).quad(a, d, c, b, back);
+  quad2(a: number[], b: number[], c: number[], d: number[], color: number, back = color, emit = 0): this {
+    return this.quad(a, b, c, d, color, emit).quad(a, d, c, b, back, emit);
   }
 
   get empty(): boolean {

@@ -452,8 +452,8 @@ function handleEvents(events: GameEvent[]): void {
           sfx.boom(Math.max(0.15, 1 - d / 30));
           const s = view.project(e.x, 0, e.z), c = view.project(e.x + Math.sin(e.a), 0, e.z + Math.cos(e.a));
           if (e.faction === "player" || d < 12) {
-            view.spawnFx("muzzle", e.x, 0.6, e.z, c.x < s.x);
-            view.muzzleSmoke(e.x, e.z, e.a);
+            view.spawnFx("muzzle", e.x, 1.1, e.z, c.x < s.x);
+            view.muzzleSmoke(e.x, e.z, e.a, e.faction === "player");
           }
           if (e.faction === "player") view.addShake(0.08);
         }
