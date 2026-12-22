@@ -1,6 +1,8 @@
 import { ADS } from "../data/ads";
-import { ACHIEVEMENTS, DAILY_POOL, ENDLESS, SKINS } from "../data/meta";
-import { addStats, dailyCheck, loginReady, loginReward, newMeta, parseMeta, skinOwned, titlesOf, type MetaState } from "./meta";
+import { ACHIEVEMENTS, DAILY_POOL, ENDLESS, POINTS, SKINS, WEEKLY_POOL, type StatKey } from "../data/meta";
+import { MARKET, OFFER_POOL } from "../data/market";
+import { ARENA, DUNGEON_REWARD, DUNGEON_RUNS, HUNT_REWARDS, HUNT_TIERS, HUNTS, towerGear, towerReward, type DungeonId } from "../data/trials";
+import { addStats, dailyCheck, dayChestReady, loginReady, loginReward, marketGift, newMeta, parseMeta, rollMarket, skinOwned, titlesOf, weekChestReady, type MetaState } from "./meta";
 import { DRONES } from "../data/drones";
 import { branchOf, EVOLVE } from "../data/evolve";
 import { BALANCE } from "../data/balance";
@@ -399,6 +401,14 @@ export type Command =
   | { t: "upgradeDrones" }
   | { t: "dailyCheck"; date: string }
   | { t: "claimDaily"; i: number }
+  | { t: "claimWeekly"; i: number }
+  | { t: "claimDayChest" }
+  | { t: "claimWeekChest"; i: number }
+  | { t: "marketBuy"; i: number }
+  | { t: "marketRefresh"; by: "ad" | "rubies" }
+  | { t: "extraRun"; dungeon: DungeonId }
+  | { t: "finishTrial"; result: StageResult; score: number; wave: number }
+  | { t: "claimArena" }
   | { t: "claimLogin" }
   | { t: "claimAch"; id: string }
   | { t: "setTitle"; title: string }
@@ -649,15 +659,79 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       return { ok: true, profile: p, report, ach: addStats(p.meta, { ...(R.meta ?? {}), endless: score, wave }) };
     }
     case "dailyCheck":
-      dailyCheck(p.meta, cmd.date);
+      dailyCheck(p.meta, cmd.date, p.id, progressTier(p));
       return { ok: true, profile: p };
     case "claimDaily": {
       const q = p.meta.daily.quests[cmd.i], D = q && DAILY_POOL.find((d) => d.id === q.id);
       if (!q || !D || q.claimed || q.prog < D.n) return fail("Chưa xong nhiệm vụ này");
       q.claimed = true;
       give(p, D.reward);
+      p.meta.day.points += POINTS.perDaily;
+      p.meta.weekly.points += POINTS.perDaily;
       return { ok: true, profile: p, ach: addStats(p.meta, { dailies: 1 }) };
     }
+    case "claimWeekly": {
+      const q = p.meta.weekly.quests[cmd.i], D = q && WEEKLY_POOL.find((d) => d.id === q.id);
+      if (!q || !D || q.claimed || q.prog < D.n) return fail("Chưa xong nhiệm vụ này");
+      q.claimed = true;
+      give(p, D.reward);
+      p.meta.weekly.points += POINTS.perWeekly;
+      return { ok: true, profile: p };
+    }
+    case "claimDayChest":
+      if (!dayChestReady(p.meta)) return fail("Chưa đủ điểm trong ngày");
+      p.meta.day.chest = true;
+      give(p, POINTS.day.reward);
+      return { ok: true, profile: p };
+    case "claimWeekChest": {
+      if (!weekChestReady(p.meta, cmd.i)) return fail("Chưa đủ điểm tuần");
+      const C = POINTS.week[cmd.i]!, r = emptyReport();
+      p.meta.weekly.chests.push(cmd.i);
+      give(p, C.reward);
+      addItem(p, dropItem(p, C.gear), r);
+      return { ok: true, profile: p, report: r };
+    }
+    case "marketBuy": {
+      if (!featureOpen(p, "market")) return fail(`Chợ trạm mở ở cấp thuyền trưởng ${featureLevel("market")}`);
+      const o = p.meta.market.stock[cmd.i];
+      if (!o || o.sold) return fail("Món này đã bán");
+      const r = emptyReport();
+      if (o.id === "gift") give(p, marketGift(p.meta, o.k));
+      else {
+        const D = OFFER_POOL.find((x) => x.id === o.id)!, { gear, ...res } = D.give(o.k);
+        if (!pay(p, D.price(o.k))) return fail("Chưa đủ tài nguyên");
+        give(p, res);
+        if (gear !== undefined) addItem(p, dropItem(p, gear), r);
+      }
+      o.sold = true;
+      return { ok: true, profile: p, report: r };
+    }
+    case "marketRefresh": {
+      if (!featureOpen(p, "market")) return fail(`Chợ trạm mở ở cấp thuyền trưởng ${featureLevel("market")}`);
+      const M = p.meta.market;
+      if (cmd.by === "ad") {
+        if (M.ads >= MARKET.adRefresh) return fail("Hôm nay đã làm mới bằng quảng cáo");
+        M.ads++;
+      } else if (!pay(p, { rubies: MARKET.refreshRubies })) return fail("Chưa đủ Hồng Ngọc");
+      M.rolls++;
+      rollMarket(p.meta, p.meta.daily.date, p.id, progressTier(p));
+      return { ok: true, profile: p };
+    }
+    case "extraRun": {
+      const X = p.meta.trials.extra;
+      if ((X[cmd.dungeon] ?? 0) >= 1) return fail("Hôm nay đã thêm lượt");
+      X[cmd.dungeon] = 1;
+      return { ok: true, profile: p };
+    }
+    case "claimArena": {
+      const T = p.meta.trials;
+      if (T.arenaClaimed || T.rank > ARENA.crews) return fail(T.arenaClaimed ? "Hôm nay đã nhận" : "Chưa có hạng");
+      T.arenaClaimed = true;
+      give(p, ARENA.daily(T.rank));
+      return { ok: true, profile: p };
+    }
+    case "finishTrial":
+      return finishTrial(p, cmd.result, cmd.score, cmd.wave, fail);
     case "claimLogin": {
       if (!loginReady(p.meta)) return fail("Hôm nay đã nhận quà");
       give(p, loginReward(p.meta));
@@ -752,6 +826,87 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       return { ok: true, profile: p };
     }
   }
+}
+
+const emptyReport = (): RunReport => ({ gold: 0, wood: 0, iron: 0, pearls: 0, shards: 0, captainXp: 0, captainLevels: 0, blueprints: [], duplicateShards: 0, best: false, gear: [], salvaged: 0 });
+
+/** Bậc tiến độ 1..4 (chương của màn đang tới): giá và hàng chợ, lực chiến phó bản theo bậc này. */
+export function progressTier(p: Profile): number {
+  return Math.max(1, Math.min(4, stageById(currentStage(p))?.chapter ?? 1));
+}
+
+/** Lực chiến của phó bản: theo màn xa nhất đang đánh, không dưới lực chiến màn đầu chương 2. */
+export function dungeonPower(p: Profile): number {
+  return Math.max(250, stageById(currentStage(p))?.power ?? 250);
+}
+
+export function dungeonRunsLeft(p: Profile, id: string): number {
+  const T = p.meta.trials;
+  return DUNGEON_RUNS + (T.extra[id] ?? 0) - (T.runs[id] ?? 0);
+}
+
+/** Hết một trận thử thách: phó bản, tháp, săn boss, đấu trường. */
+function finishTrial(p: Profile, R: StageResult, score: number, wave: number, fail: (why: string) => CommandResult): CommandResult {
+  const def = stageById(R.stage), T = p.meta.trials;
+  if (!def) return fail("Không có trận này");
+  const kind = R.stage.slice(0, 2);
+  const stats: Partial<Record<StatKey, number>> = { ...(R.meta ?? {}), trials: 1 };
+  const loot = (keep: number): RunResult => ({ ...R, blueprints: R.blueprints, gold: Math.floor(R.gold * keep), wood: Math.floor(R.wood * keep), iron: Math.floor(R.iron * keep) });
+  let r: RunReport, reward: Cost = {};
+  if (kind === "dg") {
+    if (!featureOpen(p, "dungeon")) return fail(`Phó bản mở ở cấp thuyền trưởng ${featureLevel("dungeon")}`);
+    const id = R.stage.slice(3).split(":")[0] as DungeonId;
+    if (dungeonRunsLeft(p, id) <= 0) return fail("Hết lượt hôm nay");
+    T.runs[id] = (T.runs[id] ?? 0) + 1;
+    r = collect(p, loot(1));
+    if (id === "gold") reward = DUNGEON_REWARD.gold(def.power, Math.max(0, score));
+    else {
+      reward = DUNGEON_REWARD.forge(def.power, Math.max(0, Math.min(5, R.won ? 5 : wave)));
+      if (R.won) addItem(p, dropItem(p, rollRarity(p.gear, dropTable(progressTier(p) + 1).odds, 1)), r);
+    }
+  } else if (kind === "tw") {
+    if (!featureOpen(p, "tower")) return fail(`Tháp mở ở cấp thuyền trưởng ${featureLevel("tower")}`);
+    const f = def.n;
+    if (f > T.tower + 1) return fail("Qua tầng trước đã");
+    r = collect(p, loot(R.won ? 0.5 : 0));
+    if (R.won && f === T.tower + 1) {
+      T.tower = f;
+      reward = towerReward(f);
+      const g = towerGear(f);
+      if (g !== null) addItem(p, dropItem(p, g), r);
+      stats.tower = f;
+    }
+  } else if (kind === "bh") {
+    if (!featureOpen(p, "bosshunt")) return fail(`Săn boss mở ở cấp thuyền trưởng ${featureLevel("bosshunt")}`);
+    const H = HUNTS.find((h) => R.stage.startsWith(`bh-${h.boss}-`))!, tier = HUNT_TIERS[Number(R.stage.slice(-1))]!;
+    if (!(p.campaign.stars[H.after] ?? 0)) return fail(`Thắng màn ${H.after} trước`);
+    r = collect(p, loot(R.won ? 1 : LOSE_KEEP));
+    if (R.won) {
+      stats.hunts = 1;
+      if (T.hunts < HUNT_REWARDS) {
+        T.hunts++;
+        reward = { gold: tier.gold, pearls: tier.pearls };
+        const open = GEAR_SLOTS.filter((s) => slotOpen(p, s.id));
+        addItem(p, makeItem(p.gear, open[Math.floor(gearPick(p, open.length))]!.id, rollRarity(p.gear, tier.odds, 1), H.set), r);
+      }
+    }
+  } else {
+    if (!featureOpen(p, "arena")) return fail(`Đấu trường mở ở cấp thuyền trưởng ${featureLevel("arena")}`);
+    if (T.fights >= ARENA.fights) return fail("Hết lượt đấu hôm nay");
+    T.fights++;
+    const rank = Number(R.stage.slice(3));
+    r = collect(p, loot(0));
+    if (R.won) {
+      stats.duels = 1;
+      reward = { ...ARENA.win };
+      if (rank < T.rank) T.rank = rank;
+      stats.rank = ARENA.crews + 1 - T.rank;
+    }
+  }
+  give(p, reward);
+  r.stage = { id: R.stage, won: R.won, reward, first: {}, starsBefore: 0, stars: R.won ? 1 : 0, kept: 1 };
+  p.adBonus = null;
+  return { ok: true, profile: p, report: r, ach: addStats(p.meta, stats) };
 }
 
 /** Cộng tài nguyên, bản vẽ, kinh nghiệm thuyền trưởng của một chuyến/màn vào hồ sơ (đã sao chép). */

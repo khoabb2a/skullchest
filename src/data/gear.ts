@@ -78,6 +78,21 @@ export const GEAR_PASSIVES: GearPassive[] = [
   { id: "ward", name: "Thần Hộ Mệnh", desc: "+8% máu, hồi 0,5% máu mỗi giây khi yên", mods: { maxHp: 0.08, regen: 0.005 } },
 ];
 
+/** Bộ trang bị (rơi khi săn boss): đủ 2, 4, 6 món cùng bộ thì cộng thêm. */
+export interface GearSetDef {
+  id: string;
+  name: string;
+  color: string;
+  bonus: { n: number; desc: string; mods?: Partial<Mods>; element?: { type: StatusEffectType; chance: number } }[];
+}
+
+export const GEAR_SETS: GearSetDef[] = [
+  { id: "iron", name: "Đô Đốc Sắt", color: "#ff8a6a", bonus: [{ n: 2, desc: "+12% máu", mods: { maxHp: 0.12 } }, { n: 4, desc: "+20 giáp", mods: { armor: 20 } }, { n: 6, desc: "+18% tốc độ bắn", mods: { reload: 0.18 } }] },
+  { id: "ghost", name: "U Linh", color: "#5fffb0", bonus: [{ n: 2, desc: "+8% chí mạng", mods: { crit: 0.08 } }, { n: 4, desc: "+8% tốc độ, kỹ năng hồi nhanh 10%", mods: { speed: 0.08, skillCd: 0.1 } }, { n: 6, desc: "+45% sát thương tuyệt kỹ", mods: { ultPower: 0.45 } }] },
+  { id: "abyss", name: "Vực Thẳm", color: "#b48aff", bonus: [{ n: 2, desc: "+18% nổ lan", mods: { aoe: 0.18 } }, { n: 4, desc: "hồi 0,7% máu mỗi giây khi yên", mods: { regen: 0.007 } }, { n: 6, desc: "+20% sát thương", mods: { damage: 0.2 } }] },
+  { id: "storm", name: "Bão Sấm", color: "#ffe45a", bonus: [{ n: 2, desc: "+10% tốc độ bắn", mods: { reload: 0.1 } }, { n: 4, desc: "mọi phát bắn có 8% gây Tê liệt", element: { type: "shock", chance: 0.08 } }, { n: 6, desc: "tuyệt kỹ nạp nhanh 45%", mods: { ultCharge: 0.45 } }] },
+];
+
 /** Cường hóa ô: mỗi cấp +8% chỉ số chính của món đang lắp; cấp tối đa = 5 × cấp thuyền trưởng. */
 export const ENHANCE = {
   perLevel: 0.08,

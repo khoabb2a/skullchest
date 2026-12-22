@@ -57,6 +57,12 @@ const side = (s: "port" | "starboard", z: number, i: number, x = 0.8): Hardpoint
 });
 
 export const FOES: Record<string, ShipClassDef> = {
+  /** Đoàn tàu vàng của phó bản Đột kích: không hạ được, chỉ tính sát thương. */
+  gold_convoy: {
+    id: "gold_convoy", name: "Đoàn tàu vàng", faction: "merchant", model: "goldship",
+    maxHp: 90000, armor: 10, maxSpeed: 4.7, turnDegPerSec: 60, acceleration: 2.4, cargoCapacity: 0, radius: 1.35,
+    hardpoints: [], loadout: {}, drops: [], xp: 0,
+  },
   ghost_skiff: {
     id: "ghost_skiff", name: "U Linh", faction: "navy", model: "ghostskiff", ai: "blink",
     maxHp: 210, armor: 8, maxSpeed: 6.2, turnDegPerSec: 110, acceleration: 4, cargoCapacity: 0, radius: 0.9,

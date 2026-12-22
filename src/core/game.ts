@@ -19,6 +19,8 @@ import { stepBoss } from "./bosses";
 import { stepEvoSkills, truceHeading, useEvoSkill } from "./evoskills";
 import { bindFire, stepBeams, stepFoe } from "./foes";
 import { foeScale } from "../data/foes";
+import { ARENA } from "../data/trials";
+import { stepAffix, stepRing, stepRival } from "./rivals";
 import { ZERO_MODS } from "../data/upgrades";
 import type { StageDef } from "../data/stages";
 
@@ -44,7 +46,13 @@ export function createGame(opts: NewGameOptions = {}): GameState {
   const layout = stage ? { ...stage.map, fort: stage.kind === "fort" } : OPEN_SEA;
   const islands = generateIslands(stage ? stage.seed : seed, layout);
   const home = islands[0]!;
-  const player = createShip(1, loadout.ship, home.dockX, home.dockZ + 1, 0, loadout.weapons, loadout.weaponLevel);
+  // đấu trường: không có trạm nhà giữa sân (dời ra ngoài tầm)
+  if (stage?.kind === "duel") {
+    home.x = home.dockX = 0;
+    home.z = 600;
+    home.dockZ = 610;
+  }
+  const player = createShip(1, loadout.ship, home.dockX, stage?.kind === "duel" ? 10 : home.dockZ + 1, stage?.kind === "duel" ? Math.PI : 0, loadout.weapons, loadout.weaponLevel);
   const state: GameState = {
     seed,
     radius: layout.radius,
@@ -81,7 +89,8 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     strikes: [],
     beams: [],
     boss: null,
-    foe: stage ? foeScale(stage.power) : { hp: 1, dmg: 1 },
+    ring: stage?.kind === "duel" ? { r: ARENA.ring.from, tick: 0, warned: false } : null,
+    foe: stage ? foeScale(stage.foePower ?? stage.power) : { hp: 1, dmg: 1 },
     hazard: { id: null, next: 0, storm: 0, warned: false, zones: [] },
     drones: [],
     extraLives: 0,
@@ -160,6 +169,7 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   stepDrones(state, dt);
   stepCarriers(state, dt);
   stepBoss(state, dt);
+  stepRing(state, dt);
   const onHit = hitter(state);
   stepUltimate(state, dt, onHit);
   stepProjectiles(state, dt, onHit);
@@ -169,6 +179,7 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   for (const s of state.ships) {
     stepShield(state, s, dt);
     stepStatuses(s, dt);
+    if (s.affix) stepAffix(s, dt);
     if (s.alive && s.sinking === 0 && s.hp <= 0) sinkShip(state, s);
   }
   stepSinking(state, dt);
@@ -516,7 +527,7 @@ function stepAi(state: GameState, s: Ship, dt: number): void {
   const dP = hypot(s.x - p.x, s.z - p.z);
 
   if (s.faction === "merchant") {
-    const gold = s.cls.id === "gold_ship";
+    const gold = s.cls.id === "gold_ship" || s.cls.id === "gold_convoy";
     if (playerUp && dP < (gold ? 11 : 7) && s.ai.flee <= 0) s.ai.flee = gold ? 5 : 4;
     if (s.ai.flee > 0) {
       s.ai.flee -= dt;
@@ -546,6 +557,11 @@ function stepAi(state: GameState, s: Ship, dt: number): void {
       autoFire(state, s, dt);
       return;
     }
+  }
+  // đối thủ đấu trường
+  if (s.faction === "rival") {
+    stepRival(state, s, p, playerUp, dt);
+    return;
   }
   // bị mua chuộc: ngừng bắn, lảng ra
   if (s.truce > 0) {

@@ -1,10 +1,11 @@
 import type { HazardId } from "./hazards";
 import type { Cost } from "./progression";
+import { trialStage } from "./trials";
 
 // Chương và màn chơi (GDD v2, mục "Màn chơi và chương"). Mỗi màn là một vùng biển kín, bản đồ cố định theo
 // seed của màn, dài 2–4 phút. Hàng xếp chồng trên boong ở mọi màn; hết màn hàng còn trên boong đổi thành thưởng.
 
-export type StageKind = "raid" | "fleet" | "chase" | "fort" | "boss" | "endless";
+export type StageKind = "raid" | "fleet" | "chase" | "fort" | "boss" | "endless" | "goldrush" | "duel";
 
 export const KIND_INFO: Record<StageKind, { name: string; icon: string; desc: string }> = {
   raid: { name: "Cướp hàng", icon: "chest", desc: "Gom hàng trên các trạm và tàu buôn, chở về cảng trước khi hết giờ." },
@@ -12,6 +13,8 @@ export const KIND_INFO: Record<StageKind, { name: string; icon: string; desc: st
   chase: { name: "Đuổi tàu", icon: "coin", desc: "Hạ thuyền vàng đang bỏ chạy, tàu hộ tống sẽ chặn đường." },
   fort: { name: "Chiếm trạm", icon: "b_lighthouse", desc: "Phá hết tháp pháo canh trạm. Né vòng đỏ đạn cối." },
   boss: { name: "Boss chương", icon: "star", desc: "Đánh bại kẻ cầm đầu vùng không gian." },
+  goldrush: { name: "Đột kích", icon: "coin", desc: "Gây càng nhiều sát thương lên đoàn tàu vàng càng tốt." },
+  duel: { name: "Đấu tay đôi", icon: "swords", desc: "Một chọi một với tàu của băng cướp khác." },
   endless: { name: "Vô tận", icon: "swords", desc: "Đợt địch mạnh dần không giới hạn, hiểm họa đổi theo đợt. Nổ tàu lần 3 là hết, tính điểm." },
 };
 
@@ -67,6 +70,10 @@ export interface StageDef {
   /** Sự kiện trong màn (giây): cá voi, tàu buôn lưu động. */
   whaleAt?: number;
   traderAt?: number;
+  /** Số lần được hồi sinh (mặc định STAGE_RESPAWNS). */
+  lives?: number;
+  /** Lực chiến dùng để nhân máu, sát thương địch (mặc định = power). */
+  foePower?: number;
   star3: Star3;
   /** Lực chiến gợi ý (giai đoạn A đợt 4 mới tính). */
   power: number;
@@ -476,7 +483,7 @@ export const CHAPTERS: ChapterDef[] = [
 ];
 
 export function stageById(id: string): StageDef | undefined {
-  return id === ENDLESS_STAGE.id ? ENDLESS_STAGE : STAGES.find((s) => s.id === id);
+  return id === ENDLESS_STAGE.id ? ENDLESS_STAGE : (STAGES.find((s) => s.id === id) ?? trialStage(id));
 }
 
 /** Chế độ vô tận: một "màn" riêng, không thuộc chương nào (số liệu đợt ở data/meta.ts ENDLESS). */

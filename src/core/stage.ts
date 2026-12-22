@@ -7,6 +7,9 @@ import { datan2, dcos, dsin, hypot, TAU } from "./math";
 import type { GameState, Ship, StageState } from "./state";
 import { freeSeaPoint, islandRadiusAt } from "./world";
 import { chargeUlt } from "./ultimate";
+import { ARENA } from "../data/trials";
+import { openChoice } from "./cards";
+import { spawnFoe, spawnRival } from "./rivals";
 import { startBoss } from "./bosses";
 import { spawnCarrier } from "./carrier";
 import { setupHazard } from "./hazard";
@@ -20,7 +23,7 @@ import { ULT } from "../data/ultimates";
 export function newStageState(def: StageDef): StageState {
   return {
     def, progress: 0, wave: -1, waveIds: [], nextWaveAt: def.waveDelay ?? 4, targets: [], delivered: 0,
-    result: "", reason: "", endT: 0, doneAt: 0, hpAtEnd: 0, swept: [], stars: [false, false, false], score: 0, revive: 0, reviveUsed: false,
+    result: "", reason: "", endT: 0, doneAt: 0, hpAtEnd: 0, swept: [], stars: [false, false, false], score: 0, revive: 0, reviveUsed: def.kind === "duel" || def.kind === "goldrush",
   };
 }
 
@@ -49,13 +52,28 @@ export function setupStage(state: GameState): void {
       S.targets.push(t.id);
     }
   }
+  if (D.kind === "goldrush") {
+    const g = spawnShip(state, SHIPS.gold_convoy!, [0, -14]);
+    S.targets.push(g.id);
+    for (let k = 0; k < (D.escorts ?? 0); k++) {
+      const e = spawnFoe(state, D.escort ?? "navy_patrol", [g.x + (k ? -4 : 4), g.z - 3]);
+      e.ai.guard = g.id;
+    }
+    // chọn hai thẻ ngay đầu trận cho đáng 45 giây
+    state.pendingLevels += 2;
+    openChoice(state);
+  }
+  if (D.kind === "duel") {
+    const s = spawnRival(state, Number(D.id.split("-")[1]) || ARENA.crews);
+    S.targets.push(s.id);
+  }
   if (D.kind === "chase") {
     const [x, z] = freeSeaPoint(state.rng, state.islands, state.radius * 0.45, state.radius - 14, 0, 0, 0);
     const g = spawnShip(state, SHIPS.gold_ship!, [x, z]);
     S.targets.push(g.id);
     for (let k = 0; k < (D.escorts ?? 0); k++) {
       const ang = (k / (D.escorts ?? 1)) * TAU + 0.6;
-      const e = spawnShip(state, SHIPS[D.escort ?? "navy_patrol"]!, [x + dcos(ang) * 3.6, z + dsin(ang) * 3.6]);
+      const e = spawnFoe(state, D.escort ?? "navy_patrol", [x + dcos(ang) * 3.6, z + dsin(ang) * 3.6]);
       e.ai.guard = g.id;
       e.ai.side = k % 2 ? -1 : 1;
     }
@@ -112,12 +130,12 @@ function spawnWave(state: GameState): void {
     state.events.push({ type: "wave", n: 1, total: S.def.waves?.length ?? 1 });
     return;
   }
-  const big = list.some((id) => (SHIPS[id]?.radius ?? 1) > 2);
+  const big = list.some((id) => (SHIPS[id.split("*")[0]!]?.radius ?? 1) > 2);
   const [cx, cz] = freeSeaPoint(state.rng, state.islands, state.radius * (big ? 0.5 : 0.55), state.radius - (big ? 16 : 10), p.x, p.z, state.radius * (big ? 0.45 : 0.6));
   S.waveIds = list.map((id, k) => {
     const a = (k / Math.max(1, list.length)) * TAU;
     const r = list.length > 4 && k > 3 ? 6.5 : 3.5;
-    const s = spawnShip(state, SHIPS[id]!, [cx + dcos(a) * r * Math.min(1, k), cz + dsin(a) * r * Math.min(1, k)]);
+    const s = spawnFoe(state, id, [cx + dcos(a) * r * Math.min(1, k), cz + dsin(a) * r * Math.min(1, k)]);
     s.a = datan2(p.x - s.x, p.z - s.z);
     if (s.cls.carrier) spawnCarrier(state, s);
     if (s.cls.boss) startBoss(state, s);
@@ -162,7 +180,7 @@ export function stageDelivered(state: GameState): void {
 export function stagePlayerSunk(state: GameState): boolean {
   const S = state.stage;
   if (!S || S.result) return false;
-  if (state.stats.timesSunk > STAGE_RESPAWNS + state.extraLives) {
+  if (state.stats.timesSunk > (S.def.lives ?? STAGE_RESPAWNS) + state.extraLives) {
     // lần chìm cuối: mời xem quảng cáo hồi sinh thêm một lần (mỗi màn một lần), hết giờ thì thua
     if (!S.reviveUsed) {
       S.reviveUsed = true;
@@ -337,7 +355,25 @@ export function stepStage(state: GameState, dt: number): void {
     win(state);
     return;
   }
-  if (state.t >= D.time) lose(state, "Hết giờ");
+  if (D.kind === "duel") {
+    const foe = state.ships.find((s) => s.id === S.targets[0]);
+    if (!alive(state, S.targets[0]!)) {
+      S.progress = 1;
+      win(state);
+      return;
+    }
+    // hết giờ: ai còn nhiều máu hơn (theo phần trăm) thì thắng
+    if (state.t >= D.time && foe) {
+      const p = state.player;
+      if (p.sinking === 0 && p.hp / p.cls.maxHp > foe.hp / foe.cls.maxHp) win(state);
+      else lose(state, "Hết giờ, đối thủ còn khoẻ hơn");
+      return;
+    }
+  }
+  if (state.t >= D.time) {
+    if (D.kind === "goldrush") win(state);
+    else lose(state, "Hết giờ");
+  }
 }
 
 function stepPatrols(state: GameState, dt: number): void {
@@ -360,7 +396,7 @@ function stepPatrols(state: GameState, dt: number): void {
   const gap = S.navyMinGap * Math.max(0.4, 1 - W.gapPerStar * stars);
   if (navy < want && state.t - state.lastNavySpawn > gap) {
     state.lastNavySpawn = state.t;
-    spawnShip(state, SHIPS[kind]!);
+    spawnFoe(state, kind);
     state.events.push({ type: "navy" });
   }
 }

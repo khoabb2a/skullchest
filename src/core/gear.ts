@@ -1,4 +1,4 @@
-import { ENHANCE, GEAR_PASSIVES, GEAR_SLOTS, RARITIES, SUB_BASE, type GearSlot } from "../data/gear";
+import { ENHANCE, GEAR_PASSIVES, GEAR_SETS, GEAR_SLOTS, RARITIES, SUB_BASE, type GearSlot } from "../data/gear";
 import type { StatusEffectType } from "../data/types";
 import { ZERO_MODS, type Mods } from "../data/upgrades";
 
@@ -14,6 +14,8 @@ export interface GearItem {
   subs: (keyof Mods)[];
   /** Dòng nội tại (từ Tím). */
   passive?: string;
+  /** Thuộc bộ nào (rơi khi săn boss). */
+  set?: string;
 }
 
 export interface GearState {
@@ -56,10 +58,21 @@ function fillSubs(g: GearState, it: GearItem): void {
 }
 
 /** Tạo một món mới ở một ô và phẩm chất cho trước. */
-export function makeItem(g: GearState, slot: GearSlot, rarity: number): GearItem {
+export function makeItem(g: GearState, slot: GearSlot, rarity: number, set?: string): GearItem {
   const it: GearItem = { uid: String(g.nextId++), slot, rarity: Math.max(0, Math.min(RARITIES.length - 1, rarity)), subs: [] };
+  if (set) it.set = set;
   fillSubs(g, it);
   return it;
+}
+
+/** Số món cùng bộ đang lắp (ở các ô đã mở). */
+export function setCounts(gear: GearState, open: (slot: GearSlot) => boolean): Record<string, number> {
+  const n: Record<string, number> = {};
+  for (const S of GEAR_SLOTS) {
+    const it = open(S.id) ? gear.items.find((x) => x.uid === gear.equipped[S.id]) : undefined;
+    if (it?.set) n[it.set] = (n[it.set] ?? 0) + 1;
+  }
+  return n;
 }
 
 /** Bốc phẩm chất theo bảng tỉ lệ, tối thiểu min. */
@@ -95,6 +108,13 @@ export function gearMods(gear: GearState, open: (slot: GearSlot) => boolean): { 
     if (P?.mods) for (const [k, v] of Object.entries(P.mods) as [keyof Mods, number][]) mods[k] += v;
     if (P?.element) elements[P.element.type] = (elements[P.element.type] ?? 0) + P.element.chance;
   }
+  const counts = setCounts(gear, open);
+  for (const S of GEAR_SETS)
+    for (const B of S.bonus) {
+      if ((counts[S.id] ?? 0) < B.n) continue;
+      if (B.mods) for (const [k, v] of Object.entries(B.mods) as [keyof Mods, number][]) mods[k] += v;
+      if (B.element) elements[B.element.type] = (elements[B.element.type] ?? 0) + B.element.chance;
+    }
   return { mods, elements };
 }
 
@@ -109,6 +129,9 @@ export function mergeItems(g: GearState, uids: string[]): GearItem | string {
   if (Object.values(g.equipped).some((u) => uids.includes(u!))) return "Tháo món đang lắp trước";
   g.items = g.items.filter((x) => !uids.includes(x.uid));
   const it: GearItem = { uid: String(g.nextId++), slot: a.slot, rarity: a.rarity + 1, subs: [...a.subs], passive: a.passive };
+  // ghép có món thuộc bộ thì giữ bộ (ưu tiên món đầu)
+  const set = a.set ?? b.set ?? c.set;
+  if (set) it.set = set;
   fillSubs(g, it);
   g.items.push(it);
   return it;

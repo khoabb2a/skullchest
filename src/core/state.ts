@@ -393,6 +393,9 @@ export type GameEvent =
   | { type: "bossPhase"; boss: string; phase: number }
   | { type: "pylons"; up: boolean }
   | { type: "reflect"; x: number; z: number }
+  | { type: "rivalHeal"; x: number; z: number }
+  | { type: "rivalUlt"; ult: UltId; x: number; z: number }
+  | { type: "ringShrink" }
   | { type: "holoEnd"; x: number; z: number; r: number }
   | { type: "bribed"; n: number; gold: number }
   | { type: "steal"; x: number; z: number; tx: number; tz: number }
@@ -518,6 +521,8 @@ export interface GameState {
   strikes: Strike[];
   beams: Beam[];
   boss: BossState | null;
+  /** Vòng bão đấu trường (null ngoài đấu trường). */
+  ring: { r: number; tick: number; warned: boolean } | null;
   /** Địch mạnh theo màn: nhân máu, nhân sát thương. */
   foe: { hp: number; dmg: number };
   hazard: HazardState;

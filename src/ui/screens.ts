@@ -714,6 +714,10 @@ export function goalText(d: StageDef): string {
       return "Sống sót càng lâu càng tốt, hạ càng nhiều tàu càng tốt";
     case "fort":
       return `Phá ${d.goal} tháp pháo`;
+    case "goldrush":
+      return "Gây càng nhiều sát thương lên đoàn tàu vàng càng tốt";
+    case "duel":
+      return "Hạ tàu đối thủ";
     case "boss":
       return `Hạ ${SHIPS[d.waves?.[0]?.[0] ?? ""]?.name ?? "boss"}`;
   }

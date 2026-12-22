@@ -9,6 +9,8 @@ import { stagePlayerSunk } from "./stage";
 import { chargeKill } from "./ultimate";
 import { carrierShielded } from "./carrier";
 import { bomberBlast, wardenMult } from "./foes";
+import { ARENA } from "../data/trials";
+import { affixSunk } from "./rivals";
 
 // Hành động dùng chung giữa vòng chơi chính và các sự kiện lớn: sinh tàu, gây sát thương, đánh chìm,
 // rơi đồ, Ngọc Biển, truy nã.
@@ -78,6 +80,7 @@ export function damageShip(state: GameState, s: Ship, dmg: number): void {
     state.events.push({ type: "shield", shipId: s.id, x: s.x, z: s.z, what: "hit" });
   }
   dmg *= wardenMult(state, s);
+  if (state.ring) dmg *= ARENA.damage;
   // kỹ năng tiến hóa: Khiên đồng, Thả neo
   if (s === state.player) {
     if (state.bulwark > 0) dmg *= BALANCE.skills.bulwark.mult;
@@ -98,6 +101,11 @@ export function damageShip(state: GameState, s: Ship, dmg: number): void {
       if (s === state.player) state.calm = 0;
       return;
     }
+  }
+  // Đoàn tàu vàng: không chìm, chỉ cộng sát thương (đã chia hệ số máu địch) thành điểm
+  if (s.cls.id === "gold_convoy" && state.stage) {
+    state.stage.score += dmg / state.foe.hp;
+    dmg = 0;
   }
   s.hp -= dmg;
   s.hitFlash = 0.12;
@@ -142,6 +150,7 @@ export function sinkShip(state: GameState, s: Ship): void {
     return;
   }
   if (s.cls.ai === "charge") bomberBlast(state, s);
+  if (s.affix) affixSunk(state, s);
   chargeKill(state, s);
   const drops: LootKind[] = [...s.cls.drops];
   const E = BALANCE.events;

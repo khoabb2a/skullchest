@@ -6,10 +6,10 @@ import type { Cost } from "./progression";
 
 export type StatKey =
   | "plays" | "wins" | "stars" | "merchants" | "navy" | "bosses" | "ults" | "delivered" | "gold" | "chests" | "cards"
-  | "fighters" | "kraken" | "dailies" | "streak" | "endless" | "wave";
-export const STAT_KEYS: StatKey[] = ["plays", "wins", "stars", "merchants", "navy", "bosses", "ults", "delivered", "gold", "chests", "cards", "fighters", "kraken", "dailies", "streak", "endless", "wave"];
+  | "fighters" | "kraken" | "dailies" | "streak" | "endless" | "wave" | "trials" | "tower" | "hunts" | "duels" | "rank";
+export const STAT_KEYS: StatKey[] = ["plays", "wins", "stars", "merchants", "navy", "bosses", "ults", "delivered", "gold", "chests", "cards", "fighters", "kraken", "dailies", "streak", "endless", "wave", "trials", "tower", "hunts", "duels", "rank"];
 /** Chỉ số lấy giá trị lớn nhất (kỷ lục) thay vì cộng dồn. */
-export const STAT_MAX: StatKey[] = ["streak", "endless", "wave"];
+export const STAT_MAX: StatKey[] = ["streak", "endless", "wave", "tower", "rank"];
 
 export interface DailyDef {
   id: string;
@@ -31,6 +31,30 @@ export const DAILY_POOL: DailyDef[] = [
   { id: "d_fighters", text: "Bắn hạ {n} tiêm kích", stat: "fighters", n: 8, reward: { gold: 150, iron: 6 } },
 ];
 export const DAILY_COUNT = 3;
+
+/** Nhiệm vụ tuần (bốn cái, đổi mỗi thứ Hai) và điểm: mỗi nhiệm vụ ngày/tuần nhận xong cộng điểm, đủ mốc mở rương. */
+export const WEEKLY_POOL: DailyDef[] = [
+  { id: "w_navy", text: "Hạ {n} tàu địch", stat: "navy", n: 60, reward: { gold: 600, iron: 30 } },
+  { id: "w_merchants", text: "Cướp {n} tàu buôn", stat: "merchants", n: 35, reward: { gold: 600, wood: 30 } },
+  { id: "w_delivered", text: "Chở {n} món về cảng", stat: "delivered", n: 80, reward: { gold: 800 } },
+  { id: "w_wins", text: "Thắng {n} màn", stat: "wins", n: 15, reward: { gold: 700, pearls: 1 } },
+  { id: "w_stars", text: "Lấy {n} sao", stat: "stars", n: 35, reward: { pearls: 2 } },
+  { id: "w_boss", text: "Thắng {n} màn boss", stat: "bosses", n: 3, reward: { pearls: 2, gold: 300 } },
+  { id: "w_ults", text: "Dùng tuyệt kỹ {n} lần", stat: "ults", n: 25, reward: { gold: 500, shards: 3 } },
+  { id: "w_trials", text: "Chơi {n} lượt thử thách", stat: "trials", n: 10, reward: { pearls: 2, iron: 30 } },
+];
+export const WEEKLY_COUNT = 4;
+export const POINTS = {
+  perDaily: 10,
+  perWeekly: 25,
+  /** Rương ngày khi đủ điểm trong ngày; rương tuần theo mốc điểm trong tuần (gear: phẩm chất món kèm theo). */
+  day: { need: 30, reward: { gold: 250, rubies: 3 } as Cost },
+  week: [
+    { need: 60, reward: { gold: 500, iron: 25, rubies: 5 } as Cost, gear: 2 },
+    { need: 130, reward: { gold: 900, pearls: 2, rubies: 10 } as Cost, gear: 3 },
+    { need: 220, reward: { gold: 1500, pearls: 4, rubies: 25 } as Cost, gear: 3 },
+  ],
+};
 
 /** Quà đăng nhập theo chuỗi ngày liền (ngày 1..7, hết 7 ngày quay lại ngày 1). */
 export const LOGIN_REWARDS: Cost[] = [
@@ -84,6 +108,16 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: "a_end10", name: "Đợt thứ mười", desc: "Chế độ vô tận: tới đợt 10", stat: "wave", n: 10, reward: { gold: 300 } },
   { id: "a_end20", name: "Sống sót", desc: "Chế độ vô tận: tới đợt 20", stat: "wave", n: 20, reward: { rubies: 30 }, title: "Kẻ Sống Sót Vô Tận" },
   { id: "a_end5k", name: "Năm nghìn điểm", desc: "Chế độ vô tận: 5.000 điểm", stat: "endless", n: 5000, reward: { gold: 400 } },
+  { id: "a_boss15", name: "Săn boss chuyên nghiệp", desc: "Thắng 15 màn boss", stat: "bosses", n: 15, reward: { rubies: 40 }, title: "Khắc Tinh Boss" },
+  { id: "a_tower10", name: "Leo tháp", desc: "Qua tầng 10 Tháp Vực Thẳm", stat: "tower", n: 10, reward: { pearls: 2 } },
+  { id: "a_tower30", name: "Kẻ leo tháp", desc: "Qua tầng 30 Tháp Vực Thẳm", stat: "tower", n: 30, reward: { rubies: 30 }, title: "Kẻ Leo Tháp" },
+  { id: "a_tower60", name: "Chạm đỉnh mây", desc: "Qua tầng 60 Tháp Vực Thẳm", stat: "tower", n: 60, reward: { rubies: 60 }, title: "Chúa Tháp Vực Thẳm" },
+  { id: "a_hunt10", name: "Thợ săn", desc: "Săn boss thành công 10 lần", stat: "hunts", n: 10, reward: { pearls: 3 }, title: "Thợ Săn Hố Đen" },
+  { id: "a_duel1", name: "Trận đầu", desc: "Thắng 1 trận đấu trường", stat: "duels", n: 1, reward: { gold: 300 } },
+  { id: "a_duel25", name: "Võ sĩ", desc: "Thắng 25 trận đấu trường", stat: "duels", n: 25, reward: { rubies: 30 }, title: "Võ Sĩ Tinh Hà" },
+  { id: "a_rank50", name: "Nửa bảng trên", desc: "Đạt hạng 50 đấu trường", stat: "rank", n: 51, reward: { pearls: 3 } },
+  { id: "a_rank10", name: "Mười băng đầu", desc: "Đạt hạng 10 đấu trường", stat: "rank", n: 91, reward: { rubies: 40 }, title: "Thuyền Trưởng Huyền Thoại" },
+  { id: "a_rank1", name: "Vua cướp biển không gian", desc: "Đạt hạng 1 đấu trường", stat: "rank", n: 100, reward: { rubies: 100 }, title: "Chúa Tể Tinh Lộ" },
   { id: "a_kraken", name: "Thuần phục xúc tu", desc: "Hạ Quái Xúc Tu Vực Thẳm", stat: "kraken", n: 1, reward: { rubies: 20 }, title: "Kẻ Thuần Phục Xúc Tu" },
 ];
 
