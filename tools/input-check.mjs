@@ -45,7 +45,7 @@ try {
   p.on("pageerror", (e) => errs.push(String(e)));
   p.on("console", (m) => m.type() === "error" && errs.push(m.text()));
   await openSea(p);
-  const sinP = await p.evaluate(() => 60 / Math.hypot(60, 40));
+  const sinP = await p.evaluate(() => -window.__rdl.view.camF.y); // độ cúi thật của camera
   check("máy cảm ứng nhận ra", await p.evaluate(() => matchMedia("(pointer: coarse)").matches), "pointer: coarse");
   check("cần lái hiện sẵn lúc nghỉ", await p.evaluate(() => document.getElementById("joy")?.className.includes("rest")), "#joy.rest");
   const cdp = await ctx.newCDPSession(p);
