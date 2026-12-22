@@ -5,7 +5,7 @@ export const ADS = {
   /** Giây chờ người chơi chọn xem quảng cáo hồi sinh khi chìm lần cuối (hết giờ thì thua). */
   reviveOffer: 8,
   /** Số lần nhận thưởng quảng cáo nhân đôi phần thưởng mỗi ngày. */
-  dailyLimit: 10,
+  dailyLimit: 5,
   /** Quảng cáo mẫu bản web: giây đếm ngược trước khi nhận thưởng. */
   webSeconds: 5,
   /** Gói bỏ quảng cáo: mã sản phẩm trên cửa hàng, giá hiện (cửa hàng quyết định giá thật). */

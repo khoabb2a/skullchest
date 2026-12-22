@@ -17,7 +17,14 @@ export type QuestKind =
   | "enhance" // cường hóa ô trang bị
   | "blueprint" // học bản vẽ
   | "ships" // có n tàu
-  | "merge"; // ghép đồ
+  | "merge" // ghép đồ
+  | "crew" // có sĩ quan trên tàu
+  | "market" // nhận hoặc mua hàng ở Chợ trạm
+  | "dungeon" // đánh phó bản ngày
+  | "evolve" // tiến hóa một con tàu
+  | "tower" // leo tới tầng n của Tháp Vực Thẳm
+  | "hunts" // thắng Săn boss
+  | "duels"; // thắng Đấu trường
 
 export interface QuestDef {
   id: string;
@@ -27,7 +34,7 @@ export interface QuestDef {
   stage?: string;
   text: string;
   /** Gợi ý nơi làm (hiện dưới dòng nhiệm vụ ở đảo). */
-  where: "sea" | "shipyard" | "gear" | "forge" | "map";
+  where: "sea" | "shipyard" | "gear" | "forge" | "map" | "tavern" | "market" | "dungeon" | "tower" | "bosshunt" | "arena";
   reward: Cost;
   /** Thưởng thêm một món trang bị phẩm chất này. */
   gear?: number;
@@ -51,4 +58,16 @@ export const QUESTS: QuestDef[] = [
   { id: "q_ship2", kind: "ships", n: 2, text: "Đóng con tàu thứ hai ở Xưởng", where: "shipyard", reward: { pearls: 1 } },
   { id: "q_merge", kind: "merge", n: 1, text: "Ghép đồ lần đầu (mở ở cấp 5)", where: "gear", reward: { gold: 100 }, gear: 2 },
   { id: "q_win10", kind: "win", n: 1, stage: "1-10", text: "Hạ Đô đốc Sắt (1-10)", where: "map", reward: { rubies: 30 } },
+  // từ đây: giới thiệu các tính năng mở theo cấp thuyền trưởng, xen với boss từng chương
+  { id: "q_crew", kind: "crew", n: 1, text: "Thuê một sĩ quan ở Quán rượu (mở ở cấp 7)", where: "tavern", reward: { gold: 200 } },
+  { id: "q_market", kind: "market", n: 1, text: "Nhận quà miễn phí ở Chợ trạm (mở ở cấp 7)", where: "market", reward: { shards: 3 } },
+  { id: "q_win25", kind: "win", n: 1, stage: "2-5", text: "Thắng màn 2-5 Tháp Trên Xác Tàu", where: "map", reward: { gold: 300 }, gear: 2 },
+  { id: "q_dungeon", kind: "dungeon", n: 1, text: "Đánh một phó bản ngày (Thử thách, mở ở cấp 10)", where: "dungeon", reward: { iron: 30, wood: 30 } },
+  { id: "q_win210", kind: "win", n: 1, stage: "2-10", text: "Hạ Tàu Ma Vô Chủ (2-10)", where: "map", reward: { rubies: 30 } },
+  { id: "q_evolve", kind: "evolve", n: 1, text: "Tiến hóa một tàu cấp 4 ở Xưởng tàu (mở ở cấp 12)", where: "shipyard", reward: { pearls: 2 } },
+  { id: "q_tower", kind: "tower", n: 3, text: "Leo tới tầng 3 Tháp Vực Thẳm (mở ở cấp 15)", where: "tower", reward: { shards: 4 } },
+  { id: "q_hunt", kind: "hunts", n: 1, text: "Thắng một trận Săn boss (mở ở cấp 15)", where: "bosshunt", reward: { pearls: 2 } },
+  { id: "q_win310", kind: "win", n: 1, stage: "3-10", text: "Hạ Quái Xúc Tu (3-10)", where: "map", reward: { rubies: 30 } },
+  { id: "q_duel", kind: "duels", n: 1, text: "Thắng một trận Đấu trường (mở ở cấp 20)", where: "arena", reward: { rubies: 20 } },
+  { id: "q_win410", kind: "win", n: 1, stage: "4-10", text: "Hạ Pháo Đài Sấm (4-10)", where: "map", reward: { rubies: 50 }, gear: 3 },
 ];

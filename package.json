@@ -20,7 +20,9 @@
     "art": "node tools/art.mjs",
     "coop-check": "tsx tools/coop-check.ts",
     "art3d": "node tools/art3d.mjs",
-    "trial-sim": "tsx tools/trial-sim.ts"
+    "trial-sim": "tsx tools/trial-sim.ts",
+    "life-sim": "tsx tools/life-sim.ts",
+    "ship-balance": "tsx tools/ship-balance.ts"
   },
   "dependencies": {
     "@fontsource/vt323": "^5.3.1",

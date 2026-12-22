@@ -1,7 +1,8 @@
 // Kiểm tra giao diện và sự kiện M1–M3 trên bản build: đảo nhà (6 công trình mở trang Xưởng tàu, Kho báu, Lò rèn,
 // Quán rượu, Chợ; hải đồ → bản đồ chương), mua tàu, xây công trình, thẻ lên cấp,
-// tàu buôn lưu động, cá voi, kho báu, Đô đốc Sắt, Kraken hai giai đoạn, kiểu đạn mới, báo cáo cuối chuyến.
-// Chụp ảnh vào .tmp/ui/ và báo lỗi console. Chạy: npm run ui-check
+// tàu buôn lưu động, cá voi, kho báu, Đô đốc Sắt, Kraken hai giai đoạn, kiểu đạn mới, báo cáo cuối chuyến; hằng ngày,
+// nhiệm vụ tuần, thành tựu, trang phục, tiến hóa tàu, chợ trạm, thử thách (vô tận, phó bản, tháp, săn boss, đấu trường), chơi chung.
+// Chụp ảnh vào .tmp/ui/ và báo lỗi console. Chạy: npm run ui-check (ONLY=desktop|mobile|iphone13mini, PART=sea|meta để chạy một phần)
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -16,6 +17,7 @@ const browser = await chromium.launch({
   args: ["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"],
   executablePath: process.env.CHROME_PATH || undefined,
 });
+const { ONLY, PART } = process.env;
 let failed = false;
 const check = (ok, msg) => {
   console.log(`${ok ? "  OK " : "  LỖI"} ${msg}`);
@@ -40,6 +42,10 @@ async function run(name, width, height, touch) {
   const ev = (f, a) => page.evaluate(f, a);
   const wait = (ms) => page.waitForTimeout(ms);
 
+  if (!PART || PART === "sea") await sea();
+  if (!PART || PART === "meta") await meta();
+
+  async function sea() {
   // ---- Hang ổ ----
   await page.click("#hubB");
   await wait(600);
@@ -117,7 +123,7 @@ async function run(name, width, height, touch) {
   // ---- ra khơi ----
   await bld("lighthouse");
   check(await ev(() => window.__rdl.mode === "world") && (await page.locator("#worldO").isVisible()), "chạm Hải đăng: mở hải đồ thế giới");
-  check((await page.locator("#worldMarks .rmark").count()) === 6 && (await page.locator("#worldMarks .rmark.locked").count()) === 5, "hải đồ: 6 vùng, 5 vùng sắp mở");
+  check((await page.locator("#worldMarks .rmark").count()) === 6 && (await page.locator("#worldMarks .rmark.locked").count()) === 4, "tinh đồ: 6 vùng, 4 vùng sắp mở");
   await shot("world");
   await page.click("#worldGoB");
   await wait(400);
@@ -125,7 +131,7 @@ async function run(name, width, height, touch) {
   await shot("map");
   await page.click('#mapChaps button[data-ch="2"]');
   await wait(200);
-  check(await page.locator("#mapLock").isVisible(), "chương 2: tranh bản đồ, nhãn sắp mở");
+  check((await page.locator("#mapPath .node.locked").count()) === 10, "chương 2: 10 màn, còn khóa khi chưa hạ boss chương 1");
   await shot("map-ch2");
   // các sự kiện lớn (cá voi, tàu buôn lưu động, kho báu, Kraken) kiểm trên chuyến biển mở
   await ev(() => window.__rdl.start(false));
@@ -336,8 +342,8 @@ async function run(name, width, height, touch) {
   check(await ev(() => window.__rdl.mode === "play" && window.__rdl.state.stage?.def.id === "1-1"), "ra khơi màn 1-1");
   check(await page.locator("#obj").isVisible(), "dòng mục tiêu màn trên HUD");
   await shot("stage-play");
-  await ev(() => { const S = window.__rdl.state.stage; S.progress = S.def.goal; });
-  await wait(3600);
+  await ev(() => { const S = window.__rdl.state.stage; S.progress = S.def.goal; window.__rdl.fast(6); });
+  await wait(600);
   check(await ev(() => window.__rdl.mode === "end" && !document.getElementById("stageEndO").hidden), "bảng kết quả màn");
   check(await ev(() => (window.__rdl.profile.campaign.stars["1-1"] ?? 0) >= 1), "lưu sao màn 1-1");
   check(await ev(() => window.__rdl.profile.gear.items.length >= 1), "thắng màn rơi trang bị");
@@ -347,8 +353,8 @@ async function run(name, width, height, touch) {
   check(await ev(() => window.__rdl.mode === "map") && (await page.locator("#stageP").isVisible()), "màn tiếp: bản đồ mở sẵn bảng 1-2");
   await page.click("#sailStageB");
   await wait(700);
-  await ev(() => { const st = window.__rdl.state; st.t = st.stage.def.time - 0.2; });
-  await wait(3600);
+  await ev(() => { const R = window.__rdl; R.state.t = R.state.stage.def.time - 0.2; R.state.player.hp = R.state.player.cls.maxHp; R.fast(8); });
+  await wait(600);
   check(await ev(() => window.__rdl.mode === "end" && window.__rdl.state.stage.result === "lost"), "hết giờ: thua màn");
   check(await ev(() => !(window.__rdl.profile.campaign.stars["1-2"] ?? 0)), "thua không có sao");
   await shot("stage-lose");
@@ -416,16 +422,205 @@ async function run(name, width, height, touch) {
   await page.click("#seHomeB");
   await wait(400);
 
-  console.log(`  lỗi console: ${errors.length}`);
-  for (const e of errors.slice(0, 8)) console.log("    " + e);
-  if (errors.length) failed = true;
+  }
+
+  // ---- hằng ngày, tuần, chợ, thử thách, tiến hóa, trang phục, chơi chung (hồ sơ dựng sẵn ở chương 4) ----
+  async function meta() {
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.waitForTimeout(1500);
+    await ev(() => {
+      const R = window.__rdl;
+      R.choose("brig");
+      R.unlock("4-1");
+      R.hub();
+      R.grant(20000, 900, 900, 30, 30);
+      const P = R.profile;
+      P.captain.level = 22;
+      P.res.rubies = 80;
+      P.ships.brig.level = 4;
+      P.buildings.shipyard = 3;
+      R.hub();
+    });
+    await wait(500);
+    const inView = (sel) => page.locator(sel).evaluateAll((els) => els.every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; }));
+    check((await inView(".homeSide button")) && (await inView(".homeFoot button")), "nút bên phải và đáy trạm nằm trọn màn hình");
+    await shot("home-late");
+    const home = async () => { if (await page.locator("#hubO").isVisible()) { await page.click("#hubHomeB"); await wait(150); } };
+    const nav = async (id) => { await home(); await page.click(`.homeSide button[data-nav="${id}"]`); await wait(250); };
+    const act = (a, id) => page.locator(`#hubBody button[data-act="${a}"]${id === undefined ? "" : `[data-id="${id}"]`}`);
+    const P = (f, a) => ev(f, a);
+
+    // hằng ngày: quà đăng nhập, bốn nhiệm vụ tuần, rương điểm
+    await nav("daily");
+    const gold0 = await P(() => window.__rdl.profile.res.gold);
+    await act("claimLogin").click();
+    await wait(150);
+    check(await P((g) => window.__rdl.profile.res.gold > g, gold0), "nhận quà đăng nhập");
+    check((await act("claimWeekly").count()) === 4, "bốn nhiệm vụ tuần");
+    await ev(() => { const M = window.__rdl.profile.meta; M.weekly.quests[0].prog = 9999; M.weekly.points = 60; M.day.points = 30; window.__rdl.hub(); });
+    await nav("daily");
+    await act("claimWeekly", 0).click();
+    await wait(150);
+    check(await P(() => window.__rdl.profile.meta.weekly.quests[0].claimed && window.__rdl.profile.meta.weekly.points === 85), "nhận thưởng nhiệm vụ tuần, cộng 25 điểm");
+    await act("claimDayChest").click();
+    await wait(150);
+    await act("claimWeekChest", 0).click();
+    await wait(150);
+    check(await P(() => window.__rdl.profile.meta.day.chest && window.__rdl.profile.meta.weekly.chests.includes(0)), "mở rương ngày và rương tuần 60 điểm");
+    await shot("daily");
+    await nav("ach");
+    check((await page.locator("#hubBody .item").count()) >= 20, "trang thành tựu có danh sách");
+    await shot("ach");
+
+    // chợ: quà miễn phí, làm mới bằng Hồng Ngọc, mua một món
+    await home();
+    await page.click('#homeBlds .bld[data-b="market"]');
+    await wait(250);
+    check((await page.locator("#hubBody .offer").count()) === 6, "chợ có 6 món");
+    const gift = page.locator("#hubBody .offer.cur button");
+    await gift.click();
+    await wait(150);
+    check(await P(() => window.__rdl.profile.meta.market.stock.find((o) => o.id === "gift").sold), "nhận quà miễn phí ở chợ");
+    const rub = await P(() => window.__rdl.profile.res.rubies);
+    await act("marketRefresh").click();
+    await wait(150);
+    check(await P((r) => window.__rdl.profile.res.rubies === r - 10 && window.__rdl.profile.meta.market.rolls === 1, rub), "làm mới chợ tốn 10 Hồng Ngọc");
+    await page.locator('#hubBody .offer button[data-act="marketBuy"]:not([disabled]):not(.pri)').first().click();
+    await wait(150);
+    check(await P(() => window.__rdl.profile.meta.market.stock.filter((o) => o.sold && o.id !== "gift").length === 1), "mua một món ở chợ");
+    await shot("market");
+
+    // trang phục và tiến hóa
+    await home();
+    await page.click('#homeBlds .bld[data-b="shipyard"]');
+    await wait(250);
+    check((await act("evolve", "brig").count()) === 2, "tàu cấp 4: hiện hai hướng tiến hóa");
+    await shot("evolve");
+    await act("evolve", "brig").first().click();
+    await wait(200);
+    check(await P(() => window.__rdl.profile.ships.brig.branch === "a" && window.__rdl.profile.ships.brig.level === 5), "tiến hóa hướng A, lên cấp 5");
+    await act("level", "brig").click();
+    await wait(200);
+    check(await P(() => window.__rdl.profile.ships.brig.level === 6), "nâng tàu tiến hóa lên cấp 6");
+    const skin = page.locator('#hubBody button[data-act="buySkin"]:not([disabled])');
+    if (await skin.count()) {
+      const id = await skin.first().getAttribute("data-id");
+      await skin.first().click();
+      await wait(150);
+      await act("setSkin", id).click();
+      await wait(150);
+      check(await P((k) => window.__rdl.profile.meta.skins.on === k, id), `mua và mặc trang phục ${id}`);
+    } else check(false, "có trang phục mua được");
+    await shot("skins");
+
+    // thử thách: mở đủ năm tab, chơi mỗi loại một trận bằng nút thật
+    const tab = async (id) => { await nav("trial"); await page.click(`.segs button[data-id="${id}"]`); await wait(250); };
+    const god = () => ev(() => { const st = window.__rdl.state; st.player.cls = { ...st.player.cls, maxHp: 1e7 }; st.player.hp = 1e7; st.player.invuln = 999; });
+    const win = () => ev(() => { const R = window.__rdl; for (let k = 0; k < 80 && !R.state.stage.result; k++) { const st = R.state; for (const s of st.ships) if (s !== st.player && s.faction !== "merchant" && s.cls.id !== "gold_convoy" && !s.hidden) { s.shield = 0; s.hp = Math.min(s.hp, 1); s.hp = 0; } if (st.choice) R.pick(0); R.fast(2, (q) => q.stage.result); } return R.state.stage.result; });
+    const endCard = async (msg) => { await ev(() => window.__rdl.fast(5)); await wait(500); check(await page.locator("#stageEndO").isVisible(), msg); };
+    let maxDraw = 0;
+    const draw = async () => { maxDraw = Math.max(maxDraw, await ev(() => window.__rdl.drawCalls)); };
+    await tab("endless");
+    check((await act("playEndless").count()) === 1 && (await page.locator("#lbBox").count()) === 1, "tab Vô tận: nút chơi, bảng xếp hạng");
+    await shot("trial-endless");
+    await tab("dungeon");
+    check((await act("playTrial").count()) === 2, "hai phó bản ngày");
+    await shot("trial-dungeon");
+    await act("playTrial").first().click();
+    await wait(900);
+    check(await ev(() => window.__rdl.state.stage?.def.kind === "goldrush"), "vào phó bản Đột kích đoàn tàu vàng");
+    await god();
+    await ev(() => { const R = window.__rdl; for (let k = 0; k < 40 && R.state.stage.score < 400; k++) { const st = R.state, g = st.ships.find((s) => s.cls.id === "gold_convoy"); if (st.choice) R.pick(0); st.player.x = g.x - Math.cos(g.a) * 4.5; st.player.z = g.z + Math.sin(g.a) * 4.5; st.player.a = g.a; R.fast(0.5); } });
+    await wait(400);
+    await draw();
+    await shot("play-goldrush");
+    await ev(() => window.__rdl.fast(60, (s) => s.stage.result));
+    await endCard("hết giờ: bảng kết quả phó bản");
+    check(await P(() => window.__rdl.profile.meta.trials.runs.gold === 1), "trừ một lượt phó bản vàng");
+    await shot("end-dungeon");
+    await page.click("#seTrialB");
+    await wait(400);
+    check(await ev(() => window.__rdl.mode === "hub" && !!document.querySelector('.segs button.on[data-id="dungeon"]')), "Về Thử thách: đúng tab Phó bản");
+    await tab("tower");
+    await shot("trial-tower");
+    await act("playTrial", "tw-1").click();
+    await wait(700);
+    await god();
+    check((await win()) === "won", "thắng tầng 1 của tháp");
+    await endCard("bảng kết quả tháp");
+    check(await P(() => window.__rdl.profile.meta.trials.tower === 1) && (await page.locator("#seNextB").innerText()).includes("tầng 2"), "lên tầng 2");
+    await page.click("#seNextB");
+    await wait(700);
+    check(await ev(() => window.__rdl.state.stage?.def.id === "tw-2" && window.__rdl.mode === "play"), "nút Lên tầng 2 vào thẳng trận");
+    await ev(() => window.__rdl.hub());
+    await wait(300);
+    await tab("bosshunt");
+    check((await act("playTrial").count()) === 9 && (await page.locator("#hubBody .hunt.dim").count()) === 1, "ba boss đã hạ mở ba độ khó, boss chương 4 còn khóa");
+    await shot("trial-hunt");
+    const items = await P(() => window.__rdl.profile.gear.items.length);
+    await act("playTrial", "bh-mothership-0").click();
+    await wait(700);
+    await god();
+    await ev(() => window.__rdl.fast(30, (s) => s.ships.some((q) => q.cls.carrier)));
+    await wait(400);
+    await draw();
+    await shot("play-hunt");
+    check((await win()) === "won", "hạ Mẫu hạm ở Săn boss");
+    await endCard("bảng kết quả săn boss");
+    check(await P((n) => window.__rdl.profile.gear.items.length === n + 1 && window.__rdl.profile.gear.items.at(-1).set === "iron", items), "rơi trang bị bộ Đô Đốc Sắt");
+    await shot("end-hunt");
+    await ev(() => window.__rdl.hub());
+    await wait(300);
+    await tab("arena");
+    check((await act("playTrial").count()) >= 1, "đấu trường có đối thủ");
+    await shot("trial-arena");
+    await act("playTrial").first().click();
+    await wait(700);
+    await god();
+    await ev(() => { const s = window.__rdl.state.ships.find((x) => x.faction === "rival"); s.cls = { ...s.cls, maxHp: 1e7 }; s.hp = 1e7; window.__rdl.fast(46); });
+    await ev(() => { const st = window.__rdl.state; st.player.x = 0; st.player.z = 9; });
+    await wait(500);
+    await draw();
+    check(await ev(() => !!window.__rdl.state.ring?.warned), "vòng bão thu hẹp sau 40 giây");
+    await shot("play-arena");
+    check((await win()) === "won", "hạ đối thủ đấu trường");
+    await endCard("bảng kết quả đấu trường");
+    check(await P(() => window.__rdl.profile.meta.trials.rank <= 100 && window.__rdl.profile.meta.trials.fights === 1), "vào bảng xếp hạng đấu trường");
+    await shot("end-arena");
+    await page.click("#seTrialB");
+    await wait(300);
+    await act("claimArena").click();
+    await wait(150);
+    check(await P(() => window.__rdl.profile.meta.trials.arenaClaimed), "nhận thưởng hạng trong ngày");
+    check(maxDraw <= 80, `draw call cao nhất ở thử thách: ${maxDraw}`);
+
+    // chơi chung: mở phòng chờ rồi đóng
+    await home();
+    await page.click("#coopSideB");
+    await wait(300);
+    check(await page.locator("#coopO").isVisible(), "mở phòng Chơi chung");
+    await shot("coop");
+    await page.click("#coopCloseB");
+    await wait(200);
+    check(await page.locator("#coopO").isHidden(), "đóng phòng Chơi chung");
+    // hồ sơ mới lưu và đọc lại nguyên vẹn
+    const a = await ev(() => JSON.stringify(window.__rdl.profile.meta));
+    await page.reload();
+    await page.waitForTimeout(1500);
+    check(await ev((m) => { const x = JSON.parse(m), y = window.__rdl.profile.meta; return x.trials.tower === y.trials.tower && x.trials.rank === y.trials.rank && y.market.stock.length === 6 && y.weekly.quests.length === 4 && y.skins.on === x.skins.on; }, a), "tải lại trang: hồ sơ thử thách, chợ, tuần còn nguyên");
+  }
+
+  // máy kiểm thử không ra được máy chủ xếp hạng: bỏ qua đúng lỗi mạng đó
+  const real = errors.filter((e) => !/ERR_TUNNEL|ERR_INTERNET|ERR_NAME_NOT_RESOLVED|Failed to fetch/.test(e));
+  console.log(`  lỗi console: ${real.length}`);
+  for (const e of real.slice(0, 8)) console.log("    " + e);
+  if (real.length) failed = true;
   await page.close();
 }
 
 try {
-  await run("desktop", 1280, 720, false);
-  await run("mobile", 844, 390, true);
-  await run("iphone13mini", 812, 375, true);
+  for (const [n, w, h, t] of [["desktop", 1280, 720, false], ["mobile", 844, 390, true], ["iphone13mini", 812, 375, true]]) if (!ONLY || ONLY === n) await run(n, w, h, t);
 } finally {
   await browser.close();
   server.kill();

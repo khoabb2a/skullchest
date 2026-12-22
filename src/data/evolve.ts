@@ -25,17 +25,17 @@ export interface BranchDef {
 export const BRANCHES: BranchDef[] = [
   {
     ship: "sloop", branch: "a", name: "Cánh Én", role: "Né tránh", model: "sloopA", skill: "decoy",
-    start: { speed: 0.06, crit: 0.05, damage: 0.08 }, perLevel: { speed: 0.02, crit: 0.02, damage: 0.07, maxHp: 0.05, reload: 0.03 },
+    start: { speed: 0.05, crit: 0.05, damage: 0.05 }, perLevel: { speed: 0.02, crit: 0.02, damage: 0.05, maxHp: 0.04, reload: 0.02 },
     desc: "Nhanh nhất tinh hệ. Thả ảo ảnh cho địch bắn vào rồi vòng ra sau lưng chúng.",
   },
   {
     ship: "sloop", branch: "b", name: "Ong Lửa", role: "Đốt phá", model: "sloopB", skill: "fireraft",
-    start: { damage: 0.1, statusDur: 0.2, maxHp: 0.05 }, perLevel: { damage: 0.09, statusDur: 0.08, maxHp: 0.07, aoe: 0.05 },
+    start: { damage: 0.1, statusDur: 0.2, maxHp: 0.05 }, perLevel: { damage: 0.08, statusDur: 0.08, maxHp: 0.06, aoe: 0.05 },
     desc: "Mũi bọc thép, bụng đầy plasma cháy. Lướt qua trước mặt địch rồi để lại biển lửa.",
   },
   {
     ship: "brig", branch: "a", name: "Tinh Ưng", role: "Cướp hàng", model: "brigA", skill: "hook",
-    start: { speed: 0.05, pickup: 0.3, cargo: 1, damage: 0.06 }, perLevel: { speed: 0.02, damage: 0.06, maxHp: 0.06, bankGold: 0.04, reload: 0.03 },
+    start: { speed: 0.05, pickup: 0.3, cargo: 1, damage: 0.16, maxHp: 0.12 }, perLevel: { speed: 0.02, damage: 0.09, maxHp: 0.09, bankGold: 0.04, reload: 0.03 },
     desc: "Tia kéo hai bên cánh giật hàng khỏi tàu buôn mà không cần bắn hạ.",
   },
   {
@@ -45,17 +45,17 @@ export const BRANCHES: BranchDef[] = [
   },
   {
     ship: "frigate", branch: "a", name: "Thành Nổi", role: "Pháo đài", model: "frigateA", skill: "anchor",
-    start: { maxHp: 0.12, armorPct: 0.2, damage: 0.06 }, perLevel: { maxHp: 0.1, armorPct: 0.07, damage: 0.05, reload: 0.03 }, shield: 0.2,
+    start: { maxHp: 0.06, armorPct: 0.12, damage: 0.03 }, perLevel: { maxHp: 0.07, armorPct: 0.06, damage: 0.05, reload: 0.02 }, shield: 0.5,
     desc: "Thêm một tầng pháo và giáp thép. Neo lại một chỗ rồi bắn như bão.",
   },
   {
     ship: "frigate", branch: "b", name: "Long Pháo", role: "Bắn tỉa", model: "frigateB", skill: "lance",
-    start: { range: 0.08, damage: 0.1, crit: 0.04 }, perLevel: { damage: 0.08, range: 0.02, crit: 0.02, maxHp: 0.05 },
+    start: { range: 0.08, damage: 0.12, crit: 0.04 }, perLevel: { damage: 0.09, range: 0.02, crit: 0.02, maxHp: 0.06 },
     desc: "Nòng đại pháo chạy suốt thân, đầu rồng ở mũi. Một phát xuyên cả hàng địch.",
   },
   {
     ship: "junk", branch: "a", name: "Phú Thương", role: "Kinh tế", model: "junkA", skill: "bribe",
-    start: { bankGold: 0.1, cargo: 2, maxHp: 0.08 }, perLevel: { bankGold: 0.05, cargo: 0.5, maxHp: 0.08, damage: 0.05, regen: 0.001 }, shield: 0.15,
+    start: { bankGold: 0.1, cargo: 2, maxHp: 0.08 }, perLevel: { bankGold: 0.05, cargo: 0.5, maxHp: 0.09, damage: 0.07, regen: 0.001 }, shield: 0.2,
     desc: "Ba buồm vàng, đèn lồng rực rỡ. Tiền nói chuyện thay cho đại bác.",
   },
   {

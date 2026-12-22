@@ -77,19 +77,19 @@ export const BALANCE = {
     /** Cánh Én: ảo ảnh bay thẳng kéo mọi hỏa lực, tan vỡ thì làm tê liệt địch sát nó. */
     decoy: { cooldown: 13, duration: 3.2, speed: 3.4, shockRadius: 4.5, shock: 1.3 },
     /** Ong Lửa: ba thùng plasma cháy thả sau đuôi. */
-    fireraft: { cooldown: 12, count: 3, damage: 95, aoe: 2.9, trigger: 2.0, life: 10, armorPen: 15, burn: 5 },
-    /** Tinh Ưng: tia kéo hàng trôi, giật hàng tàu buôn gần nhất. */
-    hook: { cooldown: 11, duration: 1.7, radius: 17, pull: 15, merchant: 13, steal: 2 },
+    fireraft: { cooldown: 12, count: 3, damage: 88, aoe: 2.9, trigger: 2.0, life: 10, armorPen: 15, burn: 5 },
+    /** Tinh Ưng: tia kéo hàng trôi, giật hàng tàu buôn gần nhất, khóa chặt vài tàu địch gần nhất (tê liệt, vỏ hở). */
+    hook: { cooldown: 11, duration: 1.7, radius: 17, pull: 15, merchant: 13, steal: 2, grab: { range: 11, n: 2, stun: 1.8, breach: 5 } },
     /** Khiên Đồng: giảm sát thương nhận vào, bật một phần đạn. */
-    bulwark: { cooldown: 17, duration: 4.2, mult: 0.38, reflect: 0.6, reflectDamage: 1.4 },
+    bulwark: { cooldown: 14, duration: 4.2, mult: 0.38, reflect: 0.6, reflectDamage: 1.4 },
     /** Thành Nổi: đứng yên, giáp dày, bắn nhanh. */
-    anchor: { cooldown: 18, duration: 5, mult: 0.62, rate: 2.0, speed: 0.12 },
+    anchor: { cooldown: 20, duration: 5, mult: 0.62, rate: 2.0, speed: 0.12 },
     /** Long Pháo: một phát siêu xa xuyên thẳng hàng. */
     lance: { cooldown: 13, warn: 0.28, damage: 300, length: 30, width: 1.1, armorPen: 34 },
     /** Phú Thương: trả vàng, đội tuần tra gần đó ngừng bắn một lúc, bớt một sao truy nã. */
     bribe: { cooldown: 20, gold: 30, radius: 15, truce: 6.5 },
     /** Mành Hỏa Tiễn: loạt hỏa tiễn tự dẫn xòe quạt. */
-    rockets: { cooldown: 14, count: 12, damage: 34, aoe: 1.3, speed: 11, turn: 3.2, life: 2.6, armorPen: 10, spreadDeg: 150 },
+    rockets: { cooldown: 13, count: 12, damage: 42, aoe: 1.3, speed: 11, turn: 3.2, life: 2.6, armorPen: 10, spreadDeg: 150 },
   },
 
   spawn: {

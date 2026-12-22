@@ -180,9 +180,14 @@ export function playStage(def: StageDef, seed: number, loadout: Loadout, rec?: R
       // kỹ năng riêng khi có địch gần; Vá tàu khi yếu. Lướt sóng chỉ để thoát thân (máu dưới nửa, phía trước trống),
       // không dùng khi đánh boss: lướt ra xa là mất nhịp bắn.
       const sig = st.loadout.signature;
-      const evoOk = sig === "hook" ? st.loot.length > 0 || st.ships.some((s) => s.faction === "merchant" && Math.hypot(s.x - p.x, s.z - p.z) < 12) : sig === "lance" ? !!near && Math.abs(angDiff(p.a, heading(near.x - p.x, near.z - p.z))) < 0.2 : true;
+      const evoOk = sig === "hook" ? !!hostile.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 10) || st.loot.length > 0 || st.ships.some((s) => s.faction === "merchant" && Math.hypot(s.x - p.x, s.z - p.z) < 12) : sig === "lance" ? !!near && Math.abs(angDiff(p.a, heading(near.x - p.x, near.z - p.z))) < 0.2 : true;
       if (evoOk && (near || sig === "hook") && (sig !== "dash" || (def.kind !== "boss" && p.hp < p.cls.maxHp * 0.5 && clearAhead(st, 12)))) input.skills = [sig];
       if (p.hp < p.cls.maxHp * 0.35 && st.cargo.length) input.skills = [...input.skills, "patch"];
+    }
+    // Pháo Đầu Lâu đang bắn: ghì mũi vào tàu địch gần nhất cho tia quét trúng (người chơi cũng làm vậy)
+    if (st.ult.time > 0 && st.baseCls.ultimate === "beam") {
+      const foe = st.ships.filter((o) => o !== p && o.sinking === 0 && !o.hidden && !o.ghost && (o.faction === "navy" || o.faction === "monster" || o.faction === "rival")).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      if (foe && Math.hypot(foe.x - p.x, foe.z - p.z) < 14) input = { ...input, move: null, target: { x: foe.x, z: foe.z } };
     }
     const q = quantize(input);
     rec?.input(q);

@@ -186,7 +186,7 @@ const SHEET_TITLE: Record<HubNav, string> = { yard: "Xưởng tàu", crew: "Quá
 const TAB_TITLE: Record<HubTab, string> = { ships: "Xưởng tàu", gear: "Kho báu", forge: "Lò rèn", build: "Công trình" };
 
 /** Nhãn nút "Đi" của nhiệm vụ theo nơi làm. */
-const QUEST_GO: Record<QuestDef["where"], string> = { sea: "Xuất kích", map: "Hành trình", shipyard: "Xưởng tàu", gear: "Trang bị", forge: "Vũ khí" };
+const QUEST_GO: Record<QuestDef["where"], string> = { sea: "Xuất kích", map: "Hành trình", shipyard: "Xưởng tàu", gear: "Trang bị", forge: "Vũ khí", tavern: "Quán rượu", market: "Chợ trạm", dungeon: "Phó bản", tower: "Tháp", bosshunt: "Săn boss", arena: "Đấu trường" };
 
 /** Trang khóa: tính năng mở ở cấp nào, có gì. */
 function lockHtml(p: Profile, title: string, ids: FeatureId[]): string {
@@ -474,6 +474,12 @@ export class HubScreen {
       const q = currentQuest(p);
       if (q?.where === "sea") return this.go("sail");
       if (q?.where === "map") return this.go("map");
+      if (q?.where === "tavern") return this.open("crew");
+      if (q?.where === "market") return this.open("market");
+      if (q?.where === "dungeon" || q?.where === "tower" || q?.where === "bosshunt" || q?.where === "arena") {
+        this.trialTab = q.where;
+        return this.open("trial");
+      }
       return this.open("yard", q?.where === "gear" ? "gear" : q?.where === "forge" ? "forge" : "ships");
     }
     this.render();

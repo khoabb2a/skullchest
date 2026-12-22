@@ -1,7 +1,48 @@
 # GDD — tóm tắt cho repo
 
 Bản đầy đủ (cập nhật liên tục): https://claude.ai/artifact/32UW7aC24kpnjpwTGmS1CK — thẻ "v2 — Hải trình (hiện hành)".
-Từ 09/12/2026 game đi theo GDD v2: chương → màn 2–4 phút. Các mục M0–M3 bên dưới là lịch sử bản chuyến 10 phút.
+Từ 09/12/2026 game đi theo GDD v2: chương → màn 2–4 phút. Từ 17/12/2026 đổi bối cảnh sang **không gian** ở nhánh `space`; khung chơi,
+kinh tế, lộ trình của GDD giữ nguyên. Phần "Bản biển" ở cuối là lịch sử.
+
+## Bản không gian (nhánh `space`) — trạng thái 22/12/2026
+
+Đổi chữ khi đọc GDD: biển → không gian · đảo → tiểu hành tinh, trạm bỏ hoang · đảo nhà → trạm nhà · hải đồ → tinh đồ · Ngọc Biển → Ngọc Sao ·
+gỗ → sợi carbon · chìm → nổ · bến → cảng trạm · hải quân → đội tuần tra · cá voi giữ tên, bơi trong tinh vân.
+
+Đã có, theo giai đoạn của GDD:
+
+- [x] **A · Bản chơi thử**: đủ như bản biển, dựng lại hình: 4 phi thuyền, địch, mẫu hạm, tiểu hành tinh, trạm, thiên thạch, lửa động cơ thay
+  bọt sóng, tháp pháo xoay theo mục tiêu, đạn theo loại, quầng sáng phe ta xanh, địch đỏ
+- [x] **B · Vòng ngày**: chương 2; nhiệm vụ ngày và tuần, rương điểm; 2 phó bản ngày; tiến hóa tàu 8 hướng; Chợ trạm; trang phục;
+  quảng cáo thưởng và gói bỏ quảng cáo ở chế độ thử. Cổng B (sim 14 ngày): `npm run life-sim`
+- [x] **C · Nội dung dài hạn**: chương 3–4, Tàu Ma Vô Chủ, Tháp Vực Thẳm 100 tầng, Săn boss, 4 bộ trang bị
+- [x] **D (một phần)**: Đấu trường với 100 băng cướp máy, vòng bão thu hẹp sau 45 giây
+- [x] **E (một phần)**: chơi chung hai người (lockstep), bảng xếp hạng vô tận theo tuần (Supabase)
+
+Thêm ngoài GDD, Khoa duyệt ngày 18/12/2026: tuyệt kỹ 4 loại, khiên năng lượng, hiểm họa 6 vùng, drone, chế độ Vô tận, quà đăng nhập
+7 ngày, 40 thành tựu và danh hiệu, nhạc nền sinh bằng code, mẫu hạm có khoang phóng.
+
+| Chương | Tên | Lực chiến gợi ý | Boss |
+| --- | --- | --- | --- |
+| 1 | Tinh Vân Ngọc Bích | 110 → 240 | Mẫu hạm Đô đốc Sắt |
+| 2 | Bãi Xác Tàu | 250 → 395 | Tàu Ma Vô Chủ |
+| 3 | Hành Tinh Sọ Khỉ | 415 → 640 | Quái Xúc Tu Vực Thẳm |
+| 4 | Cổng Bão | 665 → 1000 | Pháo Đài Sấm |
+
+Khác GDD, cần nhớ khi đọc:
+
+- Chìm tàu và rơi hàng giữ nguyên, thêm lớp khiên: khiên còn thì trúng đạn không rơi hàng.
+- Khiên là chỗ cân bốn tàu: Xuồng 220, Tàu Lướt 200, Thuyền Mành 130, Tàu Pháo 60 (thân mỏng khiên dày, thân dày khiên mỏng). Trước đó Tàu
+  Pháo mạnh gấp rưỡi Xuồng ở cùng công sức; giờ cấp 1 chênh dưới 10% đúng luật của GDD (`npm run ship-balance`).
+- Xưởng đúc bị nguyền trả carbon, thép, vàng và một món trang bị; chưa có "đá cường hóa" vì cường hóa ô đang dùng vàng và thép.
+- Sĩ quan giữ như bản v1 (7 người, thuê bằng vàng), chưa làm lại.
+
+Còn lại:
+
+- [ ] Chơi thử trên điện thoại thật, chốt số liệu (mọi con số chương 2–4, tiến hóa, thử thách, chợ là của bot mô phỏng)
+- [ ] Bản tiếng Anh · làm lại sĩ quan · chương 5–6 (Mắt Bão, Ngai Sấm Sét) · thẻ ngày/tuần/tháng, vé mùa
+- [ ] Lên store: gói Capacitor, mã AdMob, sản phẩm mua trong app, chính sách bảo mật
+- [ ] Máy chủ: đồng bộ hồ sơ, kiểm nhật ký trận trước khi nhận điểm (bảng xếp hạng hiện tin điểm máy gửi lên), đấu trường người thật
 
 ## Trụ cột (v2)
 
@@ -12,6 +53,8 @@ Từ 09/12/2026 game đi theo GDD v2: chương → màn 2–4 phút. Các mục 
    trận (đảo nhà, hải đồ, bản đồ chương, vật phẩm, tàu nhìn ngang) là tranh AI hạ về lưới pixel, phần chuyển động vẽ bằng code.
 5. Sẵn sàng chơi mạng — hồ sơ đổi bằng lệnh JSON, trận ghi được đầu vào và chạy lại khớp, mọi thứ gọi theo id dữ liệu.
 6. Miễn phí, không trả tiền để thắng — quảng cáo có thưởng và gói (trang phục, bỏ quảng cáo, quyền lợi ngày/tuần/tháng).
+
+# Bản biển (lịch sử, nhánh `main`)
 
 ## Giai đoạn A (v2) — trạng thái 09/12/2026
 

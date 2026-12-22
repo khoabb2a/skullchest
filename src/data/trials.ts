@@ -99,7 +99,7 @@ export function towerStage(f: number): StageDef {
   if (m === 2) return base({ ...common, name: `Tầng ${f} · Truy đuổi`, kind: "chase", time: 110, escorts: 2, escort: pick(0), tip: "Hạ thuyền vàng trước khi hết giờ." });
   if (m === 4) return base({ ...common, name: `Tầng ${f} · Pháo đài`, kind: "fort", time: 140, goal: 3, map: { ...common.map, towers: 3, islands: 1 }, patrols: [{ at: 20, count: 1 }], patrol: pick(1), tip: "Ba tháp pháo, tuần tra tới sau 20 giây." });
   const n = Math.min(4, 2 + Math.floor(f / 18)), waves = [0, 1].map((w) => Array.from({ length: n + (w && f > 30 ? 1 : 0) }, (_, i) => tag(pick(w * 3 + i), i)));
-  return base({ ...common, name: `Tầng ${f} · Vây hãm`, kind: "fleet", time: 130, goal: 2, waves, waveDelay: 3, tip: "Hai đợt, một mạng." });
+  return base({ ...common, foePower: Math.round(foePower * (f > 40 ? 0.92 : 1)), name: `Tầng ${f} · Vây hãm`, kind: "fleet", time: 130, goal: 2, waves, waveDelay: 3, tip: "Hai đợt, một mạng." });
 }
 
 // ---------------- săn boss ----------------
@@ -145,7 +145,7 @@ export const ARENA = {
   crews: 100,
   fights: 5,
   /** Vòng bão bắt đầu thu hẹp, bán kính đầu và cuối, tốc độ thu, sát thương mỗi giây ngoài vòng (phần máu). */
-  ring: { at: 40, from: 34, to: 7, speed: 0.75, dps: 0.07 },
+  ring: { at: 45, from: 34, to: 7, speed: 0.75, dps: 0.07 },
   /** Lực chiến của băng hạng k (1 mạnh nhất). */
   power: (rank: number): number => Math.round(200 + 1900 * ((ARENA.crews - rank) / (ARENA.crews - 1)) ** 1.35),
   /** Thưởng mỗi ngày theo hạng cao nhất đang giữ. */
@@ -186,7 +186,7 @@ function arenaStage(rank: number): StageDef {
   return base({
     id: `ar-${rank}`, name: `Hạng ${rank} · ${C.name}`, kind: "duel", power: C.power, seed: 9500 + (rank % 9), time: 120, tone: (rank % 4) + 1, lives: 0, merchants: 0,
     map: { radius: 40, islands: 0, chests: 0, dist: [30, 34], rocks: 7 },
-    tip: "Một chọi một, một mạng. Sau 40 giây vòng bão thu hẹp: ở ngoài vòng là mất máu.",
+    tip: "Một chọi một, một mạng. Sau 45 giây vòng bão thu hẹp: ở ngoài vòng là mất máu.",
   });
 }
 

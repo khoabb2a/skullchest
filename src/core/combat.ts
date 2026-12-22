@@ -98,9 +98,10 @@ export function fireParams(state: GameState, s: Ship, wpn: Weapon, crowd = false
   };
   if (s.faction !== "player") return base;
   const m = state.mods, T = state.tags, lv = wpn.level - 1;
-  let damage = W.damage * (1 + m.damage) * (1 + WEAPON_LEVEL.damage * lv);
+  const inn = s.cls.mods;
+  let damage = W.damage * (1 + (inn?.damage ?? 0)) * (1 + m.damage) * (1 + WEAPON_LEVEL.damage * lv);
   if (T.blackpowder >= 4 && W.tags.includes("blackpowder")) damage *= 1 + SYNERGY.blackpowder.four.damage;
-  let rate = (1 + m.reload) * (1 + WEAPON_LEVEL.reload * lv);
+  let rate = (1 + (inn?.reload ?? 0)) * (1 + m.reload) * (1 + WEAPON_LEVEL.reload * lv);
   if (T.rapid >= 2) rate *= 1 + SYNERGY.rapid.two.reload;
   if (crowd) rate *= 1.15;
   const range = W.range * (1 + m.range + (s.cls.passive === "longRange" ? 0.15 : 0)) * fog;

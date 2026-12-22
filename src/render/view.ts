@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { fwdX, fwdZ, rightX, rightZ } from "../core/math";
 import type { GameState, Ship } from "../core/state";
 import { BALANCE } from "../data/balance";
@@ -19,6 +20,7 @@ import { UltFx } from "./ultfx";
 import { FoeFx } from "./foefx";
 import { HazardFx } from "./hazardfx";
 import { StormRing } from "./stormring";
+import { ArcLayer, TeleLayer, type ArcDef } from "./flatlayers";
 import { arenaCrew } from "../data/trials";
 import type { UltId } from "../data/ultimates";
 import { Wake } from "./wake";
@@ -130,6 +132,7 @@ export class GameView {
   private water: WaterMesh | null = null;
   private world = new THREE.Group();
   private islandModels = new Map<number, IslandModel>();
+  private rocks: THREE.Mesh | null = null;
   private homeModel: IslandModel | null = null;
   private ships = new Map<number, ShipView>();
   private turrets: TurretLayer;
@@ -153,7 +156,7 @@ export class GameView {
   private mineMesh: THREE.InstancedMesh;
   private raftMesh: THREE.InstancedMesh;
   private lootMeshes = new Map<number, THREE.Mesh>();
-  private teles: { ring: FlatMesh; fill: FlatMesh; prog: FlatMesh }[] = [];
+  private readonly tele = new TeleLayer();
   private pulses: Pulse[] = [];
   private whale = makeWhale();
   private whaleT = 0;
@@ -178,7 +181,7 @@ export class GameView {
   private upAxis = new THREE.Vector3(0, 1, 0);
   private one = new THREE.Vector3(1, 1, 1);
   private arcs = new THREE.Group();
-  private arcMeshes = new Map<string, { fill: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; edge: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; range: number }>();
+  private readonly arcLayer = new ArcLayer();
   private t = 0;
   private raycaster = new THREE.Raycaster();
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -220,7 +223,8 @@ export class GameView {
     this.scene.background = new THREE.Color(PAL.deep);
 
     this.overlay = this.fx.scene;
-    this.overlay.add(this.arcs);
+    this.arcs.add(this.arcLayer.mesh);
+    this.overlay.add(this.arcs, this.tele.mesh);
 
     for (const look of PROJ_LOOKS)
       for (const side of SIDES) {
@@ -289,10 +293,12 @@ export class GameView {
 
   /** Dựng cảnh cho một chuyến mới. */
   setWorld(state: GameState, home: HomeLevels = {}): void {
-    for (const m of this.islandModels.values()) this.world.remove(m.group);
+    for (const m of this.islandModels.values()) this.drop(m.group);
+    if (this.rocks) this.drop(this.rocks);
+    this.rocks = null;
     this.islandModels.clear();
     this.homeModel = null;
-    for (const v of this.ships.values()) this.world.remove(v.model.group);
+    for (const v of this.ships.values()) this.drop(v.model.group);
     this.ships.clear();
     for (const g of this.lootMeshes.values()) this.world.remove(g);
     this.lootMeshes.clear();
@@ -301,11 +307,23 @@ export class GameView {
     this.deepCol = SPACE_TONES[tone]?.[0] ?? PAL.deep;
     this.water = makeWater(state.islands, tone);
     this.scene.add(this.water);
+    // cụm thiên thạch đứng yên và không có phần động: gộp hết vào một lưới
+    const lumps: THREE.BufferGeometry[] = [];
     for (const I of state.islands) {
       const m = makeIsland(I, I.kind === "home" ? home : {});
+      if (I.kind === "rock") {
+        lumps.push((m.group.children[0] as THREE.Mesh).geometry.translate(I.x, 0, I.z));
+        continue;
+      }
       this.world.add(m.group);
       this.islandModels.set(I.id, m);
       if (I.kind === "home") this.homeModel = m;
+    }
+    if (lumps.length) {
+      this.rocks = new THREE.Mesh(mergeGeometries(lumps, false)!, litMaterial());
+      this.rocks.castShadow = this.rocks.receiveShadow = true;
+      this.world.add(this.rocks);
+      for (const g of lumps) g.dispose();
     }
     this.wake.clear();
     this.sparks.clear();
@@ -318,6 +336,12 @@ export class GameView {
     this.whaleT = 0;
     this.lairK = 0;
     this.camTarget.copy(this.lookAt(state.player.x, state.player.z, 0, 0));
+  }
+
+  /** Bỏ một mô hình khỏi cảnh và trả bộ nhớ GPU của hình (mỗi mô hình có hình riêng, vật liệu dùng chung). */
+  private drop(o: THREE.Object3D): void {
+    this.world.remove(o);
+    o.traverse((c) => (c as THREE.Mesh).geometry?.dispose());
   }
 
   private lookAt(px: number, pz: number, a: number, v: number): THREE.Vector3 {
@@ -336,33 +360,16 @@ export class GameView {
     const key = p.weapons.map((w) => `${w.hardpointId}:${w.weaponId}`).join(",") + `|${rk.toFixed(3)}`;
     if (key === this.arcKey) return;
     this.arcKey = key;
-    for (const a of this.arcMeshes.values()) {
-      this.arcs.remove(a.fill, a.edge);
-      a.fill.geometry.dispose();
-      a.edge.geometry.dispose();
-    }
-    this.arcMeshes.clear();
+    const arcs: ArcDef[] = [];
     for (const wpn of p.weapons) {
       const h = p.cls.hardpoints.find((hp) => hp.id === wpn.hardpointId);
-      const w0 = WEAPONS[wpn.weaponId];
-      if (!h || !w0 || h.arcDeg >= 360) continue;
-      const w = { range: w0.range * rk };
-      // trong khung tàu: mũi = +z cục bộ, mạn phải = -x cục bộ; góc của RingGeometry đo từ +x
+      const w = WEAPONS[wpn.weaponId];
+      if (!h || !w || h.arcDeg >= 360) continue;
+      // trong khung tàu: mũi = +z cục bộ, mạn phải = -x cục bộ; góc đo từ +x
       const arc = (h.arcDeg * Math.PI) / 180;
-      const start = -((h.bearingDeg * Math.PI) / 180) - Math.PI / 2 - arc / 2;
-      const mk = (r0: number, r1: number): THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> => {
-        const m = new THREE.Mesh(
-          new THREE.RingGeometry(r0, r1, 32, 1, start, arc),
-          new THREE.MeshBasicMaterial({ color: 0xa8e6ff, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide }),
-        );
-        m.rotation.x = -Math.PI / 2;
-        m.position.set(-h.offset[0], 0.05, h.offset[1]);
-        m.renderOrder = 1;
-        this.arcs.add(m);
-        return m;
-      };
-      this.arcMeshes.set(wpn.hardpointId, { fill: mk(1.4, w.range - 0.25), edge: mk(w.range - 0.25, w.range), range: w.range });
+      arcs.push({ id: wpn.hardpointId, x: -h.offset[0], z: h.offset[1], start: -((h.bearingDeg * Math.PI) / 180) - Math.PI / 2 - arc / 2, arc, range: w.range * rk });
     }
+    this.arcLayer.rebuild(arcs);
   }
 
   private get dprEff(): number {
@@ -711,19 +718,8 @@ export class GameView {
     this.arcs.visible = p.sinking === 0 && !state.over;
     // GDD: góc bắn chỉ hiện mờ khi có địch ở gần, góc nào sắp bắn thì sáng lên
     const near = state.ships.some((s) => s !== p && s.sinking === 0 && s.faction !== "player" && Math.hypot(s.x - p.x, s.z - p.z) < 16);
-    for (const wpn of p.weapons) {
-      const a = this.arcMeshes.get(wpn.hardpointId);
-      if (!a) continue;
-      const on = wpn.hasTarget;
-      const k = Math.min(1, dt * 8);
-      // nền góc bắn luôn xanh nhạt (vàng pha trong không gian tuyến tính thành mảng xám); chỉ viền đổi vàng
-      a.fill.material.color.setHex(0xa8e6ff);
-      a.edge.material.color.setHex(on ? 0xffd166 : 0xa8e6ff);
-      a.fill.material.opacity += ((on ? 0.035 : near ? 0.012 : 0) - a.fill.material.opacity) * k;
-      a.edge.material.opacity += ((on ? 0.75 : near ? 0.3 : 0) - a.edge.material.opacity) * k;
-      a.fill.visible = a.fill.material.opacity > 0.01;
-      a.edge.visible = a.edge.material.opacity > 0.01;
-    }
+    // nền góc bắn luôn xanh nhạt (vàng pha trong không gian tuyến tính thành mảng xám); chỉ viền đổi vàng
+    for (const wpn of p.weapons) this.arcLayer.set(wpn.hardpointId, wpn.hasTarget, near, Math.min(1, dt * 8));
 
     // camera theo tàu, nhìn trước theo hướng chạy, khoá theo lưới pixel để không rung hình
     const look = this.lookAt(pv?.model.group.position.x ?? p.x, pv?.model.group.position.z ?? p.z, p.a, p.v);
@@ -861,30 +857,7 @@ export class GameView {
   /** Vùng đỏ báo trước, cá voi và sóng lớn, Vực Thẳm, dấu X kho báu. */
   private updateHappenings(state: GameState, dt: number): void {
     const t = this.t;
-    // vùng đỏ: viền, nền nhấp nháy, đĩa đỏ đậm lớn dần tới viền là lúc đập
-    while (this.teles.length < state.telegraphs.length) {
-      const T = {
-        ring: flat(new THREE.RingGeometry(0.86, 1, 36), 0xff3b3b),
-        fill: flat(new THREE.CircleGeometry(1, 36), 0xff3b3b),
-        prog: flat(new THREE.CircleGeometry(1, 36), 0xff6a3b),
-      };
-      this.overlay.add(T.fill, T.prog, T.ring);
-      this.teles.push(T);
-    }
-    this.teles.forEach((T, i) => {
-      const g = state.telegraphs[i];
-      const on = !!g && g.t > 0;
-      T.ring.visible = T.fill.visible = T.prog.visible = on;
-      if (!g || !on) return;
-      const k = 1 - g.t / g.total;
-      for (const m of [T.ring, T.fill, T.prog]) m.position.set(g.x, 0.06, g.z);
-      T.ring.scale.setScalar(g.r);
-      T.fill.scale.setScalar(g.r);
-      T.prog.scale.setScalar(Math.max(0.01, g.r * k));
-      T.ring.material.opacity = 0.85;
-      T.fill.material.opacity = 0.1 + 0.08 * Math.sin(t * 18);
-      T.prog.material.opacity = 0.32;
-    });
+    this.tele.update(state.telegraphs, t);
     // vòng loang
     for (let i = this.pulses.length - 1; i >= 0; i--) {
       const P = this.pulses[i]!;

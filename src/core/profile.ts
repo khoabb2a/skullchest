@@ -257,7 +257,9 @@ export function levelBlock(p: Profile, id: string): string | null {
 export function shipMods(id: string, level: number, branch = ""): { mods: Mods; armorPct: number } {
   const mods: Mods = { ...ZERO_MODS };
   const S = SHIPS[id];
-  for (const [k, v] of Object.entries(S?.mods ?? {}) as [keyof Mods, number][]) mods[k] += v;
+  // sát thương và tốc độ bắn bẩm sinh của dòng tàu nhân riêng lúc bắn (combat.ts, power.ts): cộng chung với trang bị thì
+  // tàu nạp chậm được lợi gấp đôi từ mỗi phần trăm tốc độ bắn
+  for (const [k, v] of Object.entries(S?.mods ?? {}) as [keyof Mods, number][]) if (k !== "damage" && k !== "reload") mods[k] += v;
   const G = SHIP_GROWTH[id] ?? {};
   let armorPct = 0;
   for (let l = 1; l < level; l++) {
@@ -704,6 +706,7 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
         if (gear !== undefined) addItem(p, dropItem(p, gear), r);
       }
       o.sold = true;
+      p.quest.counters.market++;
       return { ok: true, profile: p, report: r };
     }
     case "marketRefresh": {
@@ -858,6 +861,7 @@ function finishTrial(p: Profile, R: StageResult, score: number, wave: number, fa
     const id = R.stage.slice(3).split(":")[0] as DungeonId;
     if (dungeonRunsLeft(p, id) <= 0) return fail("Hết lượt hôm nay");
     T.runs[id] = (T.runs[id] ?? 0) + 1;
+    p.quest.counters.dungeon++;
     r = collect(p, loot(1));
     if (id === "gold") reward = DUNGEON_REWARD.gold(def.power, Math.max(0, score));
     else {

@@ -65,7 +65,7 @@ export function spawnRival(state: GameState, rank: number): Ship {
   cls.xp = 10;
   const p = state.player, a = state.rng.range(0, TAU);
   const s = spawnShip(state, cls, [dcos(a) * 20, dsin(a) * 20]);
-  s.dmg = k * (1 + mods.damage) * (1 + mods.reload * 0.8);
+  s.dmg = k * (1 + (cls.mods?.damage ?? 0)) * (1 + (cls.mods?.reload ?? 0) * 0.8) * (1 + mods.damage) * (1 + mods.reload * 0.8);
   s.shield = s.shieldMax = Math.round((cls.shield ?? 0) * Math.max(1, k * 0.7));
   s.a = heading(p.x - s.x, p.z - s.z);
   s.ai.t = RIVAL.volley;

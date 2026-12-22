@@ -6,8 +6,8 @@ import { hypot } from "./math";
 // Nhật ký thuyền trưởng: tiến độ nhiệm vụ dẫn dắt. Nhiệm vụ trong trận đếm dồn qua các màn (bộ đếm trong hồ sơ,
 // cộng khi hết màn); khi đang chơi thì cộng thêm phần của màn hiện tại (live) để HUD báo ngay.
 
-export type CounterKind = "play" | "chests" | "merchants" | "cards" | "delivered" | "skills" | "merge";
-export const COUNTERS: readonly CounterKind[] = ["play", "chests", "merchants", "cards", "delivered", "skills", "merge"];
+export type CounterKind = "play" | "chests" | "merchants" | "cards" | "delivered" | "skills" | "merge" | "market" | "dungeon";
+export const COUNTERS: readonly CounterKind[] = ["play", "chests", "merchants", "cards", "delivered", "skills", "merge", "market", "dungeon"];
 
 export interface QuestState {
   /** Nhiệm vụ đang làm (chỉ số trong QUESTS); hết danh sách = xong nhật ký. */
@@ -48,6 +48,16 @@ export function questProgress(p: Profile, q: QuestDef, live?: Partial<Record<Cou
       return p.blueprints.length;
     case "ships":
       return Object.keys(p.ships).length;
+    case "crew":
+      return p.crew.length;
+    case "evolve":
+      return Object.values(p.ships).filter((s) => s.branch).length;
+    case "tower":
+      return p.meta.trials.tower;
+    case "hunts":
+      return p.meta.stats.hunts;
+    case "duels":
+      return p.meta.stats.duels;
     default:
       return 0;
   }

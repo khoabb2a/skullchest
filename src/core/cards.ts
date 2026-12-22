@@ -147,7 +147,8 @@ export function refreshPlayer(state: GameState): void {
     maxSpeed: b.maxSpeed * (1 + m.speed),
     cargoCapacity: b.cargoCapacity + Math.round(m.cargo),
   };
-  const sMax = Math.round((b.shield ?? 0) * (1 + m.shield));
+  // khiên lớn theo cả +máu (cấp tàu, trang bị) để tàu khiên dày không bị tụt lại ở chương sau
+  const sMax = Math.round((b.shield ?? 0) * (1 + m.shield) * (1 + Math.max(0, m.maxHp)));
   p.shield = p.shieldMax > 0 ? Math.min(sMax, p.shield + Math.max(0, sMax - p.shieldMax)) : sMax;
   p.shieldMax = sMax;
   // thêm máu tối đa thì phần thêm được hồi luôn

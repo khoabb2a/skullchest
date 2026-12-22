@@ -48,12 +48,22 @@ export function useEvoSkill(state: GameState, sk: SkillId): boolean | null {
           best = o;
         }
       }
+      // tia còn khóa chặt vài tàu địch gần nhất: tê liệt và hở vỏ
+      const G = S.hook.grab;
+      const foes = state.ships
+        .filter((o) => targetable(o) && hostile(state, p, o) && o.faction !== "merchant" && hypot(o.x - p.x, o.z - p.z) < G.range + o.cls.radius)
+        .sort((a, b) => hypot(a.x - p.x, a.z - p.z) - hypot(b.x - p.x, b.z - p.z))
+        .slice(0, G.n);
+      for (const o of foes) {
+        applyStatuses(state, o, [{ type: "shock", chance: 1, duration: G.stun, power: 1 }, { type: "breach", chance: 1, duration: G.breach, power: 1 }], "player", false);
+        state.events.push({ type: "steal", x: p.x, z: p.z, tx: o.x, tz: o.z });
+      }
       if (best) {
         best.ai.step += S.hook.steal;
         const kinds = best.cls.drops.slice(0, S.hook.steal);
         dropLoot(state, best.x, best.z, kinds.length ? kinds : ["crate"], 0.1, 0.6);
         state.events.push({ type: "steal", x: p.x, z: p.z, tx: best.x, tz: best.z });
-      } else if (!state.loot.some((L) => hypot(L.x - p.x, L.z - p.z) < S.hook.radius)) {
+      } else if (!foes.length && !state.loot.some((L) => hypot(L.x - p.x, L.z - p.z) < S.hook.radius)) {
         state.hook = 0;
         return false;
       }
