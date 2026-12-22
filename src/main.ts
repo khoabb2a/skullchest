@@ -7,7 +7,7 @@ import { musicEnabled, playMusic, setMusic, type Mood } from "./audio/music";
 import { chooseCard, openChoice } from "./core/cards";
 import { createGame, endRun, spawnShip, step, useSkill } from "./core/game";
 import { buyOffer, robTrader } from "./core/happen";
-import { applyCommand, currentStage, defaultLoadout, loadoutFromProfile, parseProfile, runResult, stageResult, stageUnlocked, type Command, type CommandResult, type RunReport } from "./core/profile";
+import { applyCommand, dungeonRunsLeft, featureOpen, currentStage, defaultLoadout, loadoutFromProfile, parseProfile, runResult, stageResult, stageUnlocked, type Command, type CommandResult, type RunReport } from "./core/profile";
 import { STAGES, nextStage, stageById } from "./data/stages";
 import { currentQuest, questDone, questProgress, questTarget } from "./core/quests";
 import { stageCounts } from "./core/result";
@@ -17,6 +17,7 @@ import { BALANCE } from "./data/balance";
 import { ULT, ULT_INFO } from "./data/ultimates";
 import { HAZARD_INFO } from "./data/hazards";
 import { ACHIEVEMENTS, ENDLESS } from "./data/meta";
+import { ARENA, arenaCrew, HUNTS, TOWER_FLOORS } from "./data/trials";
 import { submitScore } from "./platform/leaderboard";
 import { buyNoAds, showRewarded } from "./platform/ads";
 import { ADS } from "./data/ads";
@@ -35,7 +36,8 @@ import { loadNumber, loadText, saveText } from "./platform/storage";
 import { GameView, type Snapshot } from "./render/view";
 import { Hud } from "./ui/hud";
 import { ICONS } from "./ui/icons";
-import { goalText, currentChapter, endReport, HubScreen, MapScreen, showChoice, showStarter, showTrade, stageEndHtml, WorldScreen } from "./ui/screens";
+import { goalText, currentChapter, endReport, gearDropHtml, HubScreen, KIT, MapScreen, showChoice, showStarter, showTrade, stageEndHtml, WorldScreen } from "./ui/screens";
+import { trialEndHtml, type TrialTab } from "./ui/trialScreens";
 import { mountScene } from "./ui/maps";
 import { canInstall, enterFullscreen, fullscreenAvailable, initPwa, isStandalone, showInstall } from "./ui/pwa";
 import { REGIONS } from "./data/regions";
@@ -133,8 +135,35 @@ const hub = new HubScreen(
   () => profile,
   runCommand,
   say,
-  (where) => (where === "world" ? toWorld() : where === "map" ? toMap() : where === "endless" ? startStage("endless") : sail(currentStage(profile))),
+  (where, id) => {
+    if (where === "world") toWorld();
+    else if (where === "map") toMap();
+    else if (where === "endless") sail("endless");
+    else if (where === "trial") sail(id ?? "");
+    else if (where === "extraRun") void adThen("extra", { t: "extraRun", dungeon: id as "gold" | "forge" }, "Thêm một lượt phó bản");
+    else if (where === "marketAd") void adThen("market", { t: "marketRefresh", by: "ad" }, "Hàng mới về");
+    else sail(currentStage(profile));
+  },
 );
+
+/** Xem quảng cáo (hoặc bỏ qua nếu có gói) rồi chạy một lệnh hồ sơ ở trang đang mở. */
+async function adThen(place: "extra" | "market", cmd: Command, ok: string): Promise<void> {
+  if (!profile.noAds && !(await showRewarded(place))) return;
+  runCommand(cmd, ok);
+  hub.render();
+}
+
+/** Trận thử thách (phó bản, tháp, săn boss, đấu trường) nhận theo đầu id màn. */
+const isTrial = (id: string): boolean => /^(dg|tw|bh|ar)-/.test(id);
+
+/** Còn được vào trận thử thách này không (đã mở, còn lượt, đúng tầng). */
+function trialBlock(id: string): string | null {
+  const T = profile.meta.trials;
+  if (id.startsWith("dg-")) return !featureOpen(profile, "dungeon") ? "Phó bản chưa mở" : dungeonRunsLeft(profile, id.slice(3).split(":")[0]!) > 0 ? null : "Hết lượt hôm nay";
+  if (id.startsWith("tw-")) return !featureOpen(profile, "tower") ? "Tháp chưa mở" : Number(id.slice(3)) <= T.tower + 1 ? null : "Qua tầng trước đã";
+  if (id.startsWith("bh-")) return !featureOpen(profile, "bosshunt") ? "Săn boss chưa mở" : (profile.campaign.stars[HUNTS.find((h) => id.startsWith(`bh-${h.boss}-`))?.after ?? ""] ?? 0) > 0 ? null : "Chưa hạ boss này ở chiến dịch";
+  return !featureOpen(profile, "arena") ? "Đấu trường chưa mở" : T.fights < ARENA.fights ? null : "Hết lượt đấu hôm nay";
+}
 
 /** Nhiệm vụ dẫn dắt trên HUD: dòng tiến độ (cả phần đếm của màn đang chơi) và nhãn chỉ mục tiêu, 4 lần mỗi giây. */
 let questT = 0;
@@ -443,7 +472,14 @@ function localDate(): string {
 
 function startStage(id: string): void {
   const def = stageById(id);
-  if (!def || (def.kind === "endless" ? profile.captain.level < ENDLESS.unlock : !stageUnlocked(profile, id))) return;
+  if (!def) return;
+  if (isTrial(id)) {
+    const why = trialBlock(id);
+    if (why) {
+      say(why);
+      return;
+    }
+  } else if (def.kind === "endless" ? profile.captain.level < ENDLESS.unlock : !stageUnlocked(profile, id)) return;
   const seed = (Math.random() * 1e9) | 0;
   const loadout = loadoutFromProfile(profile);
   recorder = new Recorder(seed, id, loadout);
@@ -461,7 +497,7 @@ function startStage(id: string): void {
   hud.setUltimate(state.baseCls.ultimate ?? null);
   input.signature = state.loadout.signature;
   const hz = state.hazard.id ? HAZARD_INFO[state.hazard.id] : null;
-  hud.toast(`${def.id} ${def.name}: ${goalLine(id)}${hz ? ` · Hiểm họa: ${hz.name.toLowerCase()}` : ""}`, 3.4, true);
+  hud.toast(`${isTrial(id) || id === "endless" ? "" : `${def.id} `}${def.name}: ${goalLine(id)}${hz ? ` · Hiểm họa: ${hz.name.toLowerCase()}` : ""}`, 3.4, true);
   sfx.bell();
   const q = currentQuest(profile);
   questDoneId = q && questDone(profile, q) ? q.id : "";
@@ -509,13 +545,24 @@ function showEndlessEnd(): void {
   $("seStars").innerHTML = "";
   $("seWhy").textContent = `Tới đợt ${wave} · kỷ lục ${profile.meta.endless.best} điểm`;
   $("seBody").innerHTML = stageEndHtml(S.def, [false, false, false], false, r.report ?? null);
-  $("seNextB").hidden = true;
+  trialBackButton("endless");
   $("seAgainB").onclick = () => startStage("endless");
   $("stageEndO").hidden = false;
   if (best) sfx.level();
   else sfx.horn(0.8);
   const name = profile.meta.name || `Thuyền trưởng ${profile.id.slice(-4)}`;
   void submitScore(profile.id, { name, score, wave, ship: profile.ship });
+}
+
+/** Nút "Về Thử thách" ở bảng kết quả: mở lại đúng tab vừa chơi. */
+function trialBackButton(tab: TrialTab): void {
+  const b = $("seTrialB");
+  b.hidden = false;
+  b.onclick = () => {
+    toHub();
+    hub.trialTab = tab;
+    hub.open("trial");
+  };
 }
 
 /** Kết thúc màn: cộng thưởng qua lệnh finishStage, hiện sao và phần thưởng. */
@@ -527,8 +574,15 @@ function showStageEnd(): void {
   const won = S.result === "won";
   lastReplay = recorder?.finish(state) ?? null;
   recorder = null;
+  // bốn nút của bảng kết quả về mặc định; từng chế độ ẩn bớt hoặc đổi việc
+  for (const id of ["seNextB", "seAdB", "seTrialB"]) $(id).hidden = true;
+  $("seAgainB").hidden = $("seHomeB").hidden = false;
   if (S.def.kind === "endless") {
     showEndlessEnd();
+    return;
+  }
+  if (isTrial(S.def.id)) {
+    showTrialEnd();
     return;
   }
   const r = runCommand({ t: "finishStage", result: stageResult(state) });
@@ -540,6 +594,7 @@ function showStageEnd(): void {
   const nx = nextStage(S.def.id);
   const canNext = won && !!nx;
   $("seNextB").hidden = !canNext;
+  $("seNextB").textContent = "Màn tiếp";
   $("seNextB").onclick = () => nx && toMap(nx.id);
   $("seAgainB").onclick = () => startStage(S.def.id);
   const adB = $("seAdB") as HTMLButtonElement;
@@ -551,7 +606,7 @@ function showStageEnd(): void {
     if (ok) {
       const B = profile.adBonus;
       const r = runCommand({ t: "adBonus" });
-      if (r.ok && B) hud.toast(`Nhân đôi: +${B.gold} vàng${B.wood ? ` +${B.wood} linh kiện` : ""}${B.iron ? ` +${B.iron} thép` : ""}`, 2);
+      if (r.ok && B) hud.toast(`Nhân đôi: +${B.gold} vàng${B.wood ? ` +${B.wood} carbon` : ""}${B.iron ? ` +${B.iron} thép` : ""}`, 2);
       adB.hidden = true;
     }
     adB.disabled = false;
@@ -566,6 +621,30 @@ function showStageEnd(): void {
       setTimeout(() => mode === "end" && showInstall(), 1600);
     }
   } else sfx.horn(0.8);
+}
+
+/** Hết trận thử thách: cộng thưởng qua lệnh finishTrial, nút đánh tiếp theo từng chế độ. */
+function showTrialEnd(): void {
+  const S = state.stage!, won = S.result === "won", id = S.def.id, before = profile.meta.trials.rank;
+  const r = runCommand({ t: "finishTrial", result: stageResult(state), score: S.score, wave: S.progress });
+  const T = profile.meta.trials;
+  $("seH").textContent = id.startsWith("dg-gold") ? "Hết giờ!" : won ? `Thắng! ${S.def.name}` : `Thua: ${S.def.name}`;
+  $("stageEndO").classList.toggle("won", won);
+  $("seStars").innerHTML = "";
+  $("seWhy").textContent = won ? "" : S.reason;
+  $("seBody").innerHTML = trialEndHtml(state, r.report ?? null, before, T.rank, KIT) + gearDropHtml(r.report ?? null);
+  const next = $("seNextB"), again = $("seAgainB");
+  trialBackButton(id.startsWith("dg-") ? "dungeon" : id.startsWith("tw-") ? "tower" : id.startsWith("bh-") ? "bosshunt" : "arena");
+  const f = Number(id.slice(3));
+  next.hidden = !(id.startsWith("tw-") && won && f < TOWER_FLOORS);
+  next.textContent = `Lên tầng ${f + 1}`;
+  next.onclick = () => startStage(`tw-${f + 1}`);
+  // đấu trường thắng rồi thì về bảng chọn đối thủ mới; còn lại cho đánh lại nếu còn lượt
+  again.hidden = (id.startsWith("ar-") && won) || (id.startsWith("tw-") && won) || !!trialBlock(id);
+  again.onclick = () => startStage(id);
+  $("stageEndO").hidden = false;
+  if (won) sfx.level();
+  else sfx.horn(0.8);
 }
 
 function newRun(endless: boolean): void {
@@ -776,6 +855,20 @@ function handleEvents(events: GameEvent[]): void {
           view.ultImpact(e.x, e.z, e.r);
           sfx.boom(0.6);
         }
+        break;
+      case "rivalHeal":
+        view.pulse(e.x, e.z, 3, 0x7fe39a, 0.6);
+        hud.toast("Đối thủ tự vá tàu!", 1.6, true);
+        break;
+      case "rivalUlt":
+        view.pulse(e.x, e.z, 4, 0xff5a3c, 0.6);
+        hud.toast(`Đối thủ dùng ${ULT_INFO[e.ult].name}!`, 1.6, true);
+        sfx.horn(0.6);
+        break;
+      case "ringShrink":
+        hud.toast("Vòng bão bắt đầu thu hẹp, vào phía trong!", 2.4, true);
+        sfx.thunder();
+        view.addShake(0.2);
         break;
       case "aim":
         if (Math.hypot(e.x - p.x, e.z - p.z) < 26) sfx.tick(true);
@@ -1022,7 +1115,8 @@ function handleEvents(events: GameEvent[]): void {
         if (state.stage?.def.kind === "boss") {
           const id = state.stage.def.waves?.[e.n - 1]?.[0] ?? "";
           hud.toast(e.n === 1 ? `${SHIPS[id]?.name ?? "Boss"} xuất hiện!` : "Viện binh tới!", 2.6, true);
-        } else hud.toast(e.n === e.total ? `Đợt cuối ${e.n}/${e.total}!` : e.total ? `Đợt ${e.n}/${e.total} tới!` : `Đợt ${e.n} tới!`, 2.4, true);
+        } else if (state.stage?.def.kind === "duel" || state.stage?.def.kind === "goldrush") break;
+        else hud.toast(e.n === e.total ? `Đợt cuối ${e.n}/${e.total}!` : e.total ? `Đợt ${e.n}/${e.total} tới!` : `Đợt ${e.n} tới!`, 2.4, true);
         break;
       case "towerDown":
         view.addShake(0.35);

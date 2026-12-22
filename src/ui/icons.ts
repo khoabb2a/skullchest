@@ -166,6 +166,7 @@ export const ICONS = {
   xp: svg(["........", "...bb...", "..bWbb..", ".bbbbbb.", ".bbbbbb.", "..bbbb..", "...bb...", "........"]),
   lock: svg(["..GGGG..", ".G....G.", ".G....G.", "yyyyyyyy", "yddddddy", "yddkkddy", "ydddkddy", "yyyyyyyy"]),
   log: svg(["OOOOOOO.", "OwwwwwwO", ".wkkkkw.", ".wwwwww.", ".wkkkkw.", ".wkkwww.", "OwwwwwwO", ".OOOOOOO"]),
+  trophy: svg(["yyyyyyyyyy", "yYyyyyyYdy", "y.yyyyyd.y", "y.yYyyyd.y", ".yyyyyydd.", "...yyyd...", "....yd....", "....yd....", "..OOOOOO..", ".OoooooOO."]),
   swords: svg(["W......W", ".l....l.", "..l..l..", "...ll...", "..lyyl..", ".yo..oy.", "o......o", "........"]),
   sack: svg(["...kk...", "..oyyo..", "...oo...", "..oOOo..", ".oOOOOo.", ".OOyyOO.", ".OOOOOO.", "..oooo.."]),
 

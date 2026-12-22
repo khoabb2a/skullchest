@@ -1,3 +1,4 @@
+import { DUNGEON_REWARD } from "../data/trials";
 import { skillMax } from "../core/game";
 import type { Ship, GameState, SkillId } from "../core/state";
 import { sfx } from "../audio/sfx";
@@ -190,7 +191,7 @@ export class Hud {
     }
     const rem = Math.max(0, runLength(state) - state.t);
     const mmss = `${Math.floor(rem / 60)}:${String(Math.floor(rem % 60)).padStart(2, "0")}`;
-    const clock = state.endless ? "Vùng lặng" : state.stage ? `${state.stage.def.id} · còn ${mmss}` : `${mmss} tới nửa đêm`;
+    const clock = state.endless ? "Vùng lặng" : state.stage ? `${state.stage.def.chapter ? `${state.stage.def.id} · còn` : "Còn"} ${mmss}` : `${mmss} tới nửa đêm`;
     const p = me;
     const n = state.cargo.length, cap = state.player.cls.cargoCapacity;
     const load = n === 0 ? "Khoang trống" : `${n}/${cap} món · ${n < 3 ? "nhẹ tênh" : n < cap - 1 ? "hơi nặng" : n < cap ? "nặng, chạy chậm" : "đầy lưng tàu"}`;
@@ -251,16 +252,21 @@ export class Hud {
       $("pocket").hidden = !parts.length;
     }
     // thanh máu boss: Kraken đã trồi đầu, hoặc Đô đốc Sắt
-    const tgt = state.stage && (state.stage.def.kind === "chase" || state.stage.def.kind === "boss") ? state.stage.targets[0] : undefined;
+    const kind = state.stage?.def.kind;
+    const tgt = kind === "chase" || kind === "boss" || kind === "duel" || kind === "goldrush" ? state.stage!.targets[0] : undefined;
     const boss = state.ships.find((s) => s.sinking === 0 && ((s.cls.id === "kraken" && !s.hidden) || s.cls.id === "navy_admiral" || s.cls.id === "navy_captain" || s.id === tgt));
     const bays = boss?.cls.carrier ? state.ships.filter((b) => b.attach?.to === boss.id && b.alive && b.sinking === 0).length : 0;
-    const bk = boss ? `${boss.id}|${Math.ceil((boss.hp / boss.cls.maxHp) * 100)}|${bays}` : "";
+    // đoàn tàu vàng không nổ: thanh đầy dần theo số vàng đã bắn ra so với mức tối đa
+    const rush = kind === "goldrush" ? DUNGEON_REWARD.gold(state.stage!.def.power, state.stage!.score).gold! / DUNGEON_REWARD.gold(state.stage!.def.power, 1e9).gold! : -1;
+    const fill = boss ? (rush >= 0 && boss.id === tgt ? rush : boss.hp / boss.cls.maxHp) : 0;
+    const bk = boss ? `${boss.id}|${Math.ceil(fill * 200)}|${bays}` : "";
     if (bk !== this.bossKey) {
       this.bossKey = bk;
       $("boss").hidden = !boss;
       if (boss) {
         $("bossN").textContent = bays ? `${boss.cls.name} · khiên: còn ${bays} ${boss.cls.boss === "storm" ? "trụ" : "khoang phóng"}` : boss.cls.name;
-        $("bossB").style.width = `${Math.max(0, (boss.hp / boss.cls.maxHp) * 100)}%`;
+        $("bossB").style.width = `${Math.max(0, fill * 100)}%`;
+        $("boss").classList.toggle("rush", rush >= 0);
       }
     }
     if (this.ultId) {
@@ -323,6 +329,8 @@ export class Hud {
       text = S.wave < 0 ? `Đợt 1/${D.goal} sắp tới` : left ? `Đợt ${S.wave + 1}/${D.goal} · còn ${left} tàu` : S.progress >= D.goal ? "Sạch bóng địch!" : `Đợt ${S.wave + 2}/${D.goal} sắp tới`;
     } else if (D.kind === "chase") text = "Hạ thuyền vàng";
     else if (D.kind === "fort") text = `Phá tháp pháo ${S.progress}/${D.goal}`;
+    else if (D.kind === "goldrush") text = `Bắn đoàn tàu vàng · +${DUNGEON_REWARD.gold(D.power, S.score).gold!.toLocaleString("vi-VN")} vàng`;
+    else if (D.kind === "duel") text = state.ring?.warned ? "Vòng bão đang thu hẹp!" : `Đấu tay đôi · ${D.name}`;
     else if (D.kind === "endless") text = S.wave < 0 ? `Vô tận · đợt 1 sắp tới · ${S.score} điểm` : `Vô tận · đợt ${S.wave + 1} · ${S.score} điểm`;
     else {
       const id = D.waves?.[0]?.[0] ?? "", nm = SHIPS[id]?.name ?? "boss";
@@ -335,7 +343,7 @@ export class Hud {
     this.objKey = key;
     box.hidden = false;
     $("objT").textContent = text;
-    $("objS").innerHTML = st.map((on, i) => `<i class="ic" title="${["Thắng màn", "Không nổ tàu", "Mục tiêu riêng"][i]}">${on ? ICONS.star : ICONS.starOff}</i>`).join("");
+    $("objS").innerHTML = D.chapter === 0 ? "" : st.map((on, i) => `<i class="ic" title="${["Thắng màn", "Không nổ tàu", "Mục tiêu riêng"][i]}">${on ? ICONS.star : ICONS.starOff}</i>`).join("");
     if (grew) {
       box.classList.remove("up");
       void box.offsetWidth;
@@ -362,7 +370,7 @@ export class Hud {
     const n = state.cargo.length;
     const homeName = state.stage ? "Cảng" : "Hang ổ";
     const raid = state.stage?.def.kind === "raid";
-    marks.push({ id: "home", x: state.home.dockX, z: state.home.dockZ, text: n ? `${homeName} · ${raid ? "chở hàng về" : "cất vàng"}` : homeName, cls: n ? "gold" : "" });
+    if (state.stage?.def.kind !== "duel") marks.push({ id: "home", x: state.home.dockX, z: state.home.dockZ, text: n ? `${homeName} · ${raid ? "chở hàng về" : "cất vàng"}` : homeName, cls: n ? "gold" : "" });
     for (const s of state.ships) {
       if (s.sinking > 0 || s.hidden || s.ghost) continue;
       if (s.attach || s.cls.id === "fighter" || s.cls.id === "ghost_decoy") {
@@ -372,6 +380,8 @@ export class Hud {
       if (s.cls.boss || s.cls.carrier) marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: s.cls.name, cls: "nav" });
       else if (s.cls.id === "navy_admiral") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Đô đốc Sắt", cls: "nav" });
       else if (s.cls.id === "navy_captain") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Tàu chỉ huy", cls: "nav" });
+      else if (s.faction === "rival") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: s.cls.name, cls: "nav" });
+      else if (s.cls.id === "gold_convoy") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Đoàn tàu vàng", cls: "gold" });
       else if (s.cls.id === "gold_ship") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Thuyền vàng", cls: "gold" });
       else if (s.cls.id === "fort_tower") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Tháp pháo", cls: "nav", offOnly: state.focusId !== s.id });
       else if (s.faction === "navy") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: s.cls.name, cls: "nav", offOnly: state.focusId !== s.id });

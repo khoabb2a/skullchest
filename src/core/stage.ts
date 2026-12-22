@@ -194,8 +194,15 @@ export function stagePlayerSunk(state: GameState): boolean {
   return false;
 }
 
+/** Màn đã ngã ngũ: bỏ thẻ lên cấp đang chờ (chọn lúc này không còn ích gì, lại làm chậm bảng kết quả). */
+function dropChoice(state: GameState): void {
+  state.choice = null;
+  state.pendingLevels = 0;
+}
+
 function lose(state: GameState, reason: string): void {
   const S = state.stage!;
+  dropChoice(state);
   S.result = "lost";
   S.reason = reason;
   S.doneAt = state.t;
@@ -206,6 +213,7 @@ function lose(state: GameState, reason: string): void {
 function win(state: GameState): void {
   const S = state.stage!;
   const p = state.player;
+  dropChoice(state);
   S.result = "won";
   S.doneAt = state.t;
   S.endT = state.t + 2.2;

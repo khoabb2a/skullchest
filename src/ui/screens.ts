@@ -25,6 +25,9 @@ import { ART } from "./art";
 import { artImg, CHEST_ART, gearArt } from "./itemArt";
 import { CHAPTER_MAPS, HOME_BUILDINGS, mountScene, widthPct, WORLD_LAYOUT } from "./maps";
 import { mountShips, shipArtHtml, shipArtName } from "./shipArt";
+import { marketHtml, trialDots, trialHtml, trialOpen, weeklyHtml, type TrialTab, type UiKit } from "./trialScreens";
+import { setCounts } from "../core/gear";
+import { GEAR_SETS } from "../data/gear";
 import { shipOutline, shipTopColor } from "../render/ships";
 import { CHAPTER_NAMES, REGIONS, regionOfChapter } from "../data/regions";
 
@@ -177,9 +180,9 @@ export function showStarter(onHover: (id: string) => void, onPick: (id: string) 
 /** Thẻ con của Xưởng tàu. */
 export type HubTab = "ships" | "gear" | "forge" | "build";
 /** Trang mở từ đảo: Xưởng tàu (4 thẻ), Quán rượu, Thử thách, Chợ. Hải đồ là màn riêng. */
-export type HubNav = "yard" | "crew" | "trial" | "market" | "daily" | "ach" | "endless";
+export type HubNav = "yard" | "crew" | "trial" | "market" | "daily" | "ach";
 
-const SHEET_TITLE: Record<HubNav, string> = { yard: "Xưởng tàu", crew: "Quán rượu", trial: "Thử thách", market: "Chợ trạm", daily: "Hằng ngày", ach: "Thành tựu", endless: "Vô tận" };
+const SHEET_TITLE: Record<HubNav, string> = { yard: "Xưởng tàu", crew: "Quán rượu", trial: "Thử thách", market: "Chợ trạm", daily: "Hằng ngày", ach: "Thành tựu" };
 const TAB_TITLE: Record<HubTab, string> = { ships: "Xưởng tàu", gear: "Kho báu", forge: "Lò rèn", build: "Công trình" };
 
 /** Nhãn nút "Đi" của nhiệm vụ theo nơi làm. */
@@ -224,7 +227,8 @@ export function powerOf(p: Profile): number {
 const pct = (v: number, stat: string): string => (stat === "armor" ? `+${Math.round(v)}` : stat === "regen" ? `+${(v * 100).toFixed(2).replace(".", ",")}%` : `+${(v * 100).toFixed(1).replace(".", ",").replace(",0", "")}%`);
 
 export function itemName(it: GearItem): string {
-  return `${slotDef(it.slot).name} ${RARITIES[it.rarity]!.name}`;
+  const B = GEAR_SETS.find((x) => x.id === it.set);
+  return `${slotDef(it.slot).name} ${B ? `${B.name} · ` : ""}${RARITIES[it.rarity]!.name}`;
 }
 
 /** Các dòng chỉ số của một món (ở cấp cường hóa ô đang có). */
@@ -233,11 +237,14 @@ export function itemLines(it: GearItem, slotLv: number): string {
   const lines = [`<b>${pct(mainValue(it, slotLv), S.main)} ${STAT_NAME[S.main]}</b>`, ...it.subs.map((st) => `${pct(subValue(it, st), st)} ${STAT_NAME[st]}`)];
   const P = GEAR_PASSIVES.find((x) => x.id === it.passive);
   if (P) lines.push(`<span class="gold">${esc(P.name)}: ${esc(P.desc)}</span>`);
+  const B = GEAR_SETS.find((x) => x.id === it.set);
+  if (B) lines.push(`<span style="color:${B.color}">Bộ ${esc(B.name)}: ${B.bonus.map((b) => `${b.n} món ${esc(b.desc)}`).join(" · ")}</span>`);
   return lines.join("<br>");
 }
 
 function itemTile(it: GearItem, sel: boolean, worn: boolean): string {
-  return `<button class="gtile${sel ? " sel" : ""}" data-act="pickGear" data-id="${it.uid}" style="--rc:${RARITIES[it.rarity]!.color}" title="${esc(itemName(it))}" aria-label="${esc(itemName(it))}${worn ? ", đang lắp" : ""}">${artImg(gearArt(it.slot, it.rarity))}${worn ? `<span class="worn">${ic("check")}</span>` : ""}</button>`;
+  const set = GEAR_SETS.find((x) => x.id === it.set);
+  return `<button class="gtile${sel ? " sel" : ""}${set ? " set" : ""}" data-act="pickGear" data-id="${it.uid}" style="--rc:${RARITIES[it.rarity]!.color}${set ? `;--sc:${set.color}` : ""}" title="${esc(itemName(it))}" aria-label="${esc(itemName(it))}${worn ? ", đang lắp" : ""}">${artImg(gearArt(it.slot, it.rarity))}${worn ? `<span class="worn">${ic("check")}</span>` : ""}</button>`;
 }
 
 /** Phần cộng thêm khi lên một cấp tàu (tăng trưởng dòng tàu + hướng tiến hóa). */
@@ -250,6 +257,9 @@ function growthText(id: string, to: number, branch: string): string {
   if (B.armorPct > A.armorPct) out.push(`+${Math.round((B.armorPct - A.armorPct) * 100)}% giáp`);
   return out.join(", ");
 }
+
+/** Bộ đồ nghề HTML dùng chung cho các trang ở trialScreens.ts. */
+export const KIT: UiKit = { esc, ic, cost: (c, have) => costHtml(c, have) };
 
 /** Gắn hành động cho các nút data-act trong một khối HTML (select thì theo onchange). */
 function bindActs(box: HTMLElement, f: (act: string, id: string, value: string) => void): void {
@@ -265,6 +275,8 @@ export class HubScreen {
   tab: HubTab = "ships";
   /** Trang đang mở đè lên đảo (null: chỉ thấy đảo). */
   sheet: HubNav | null = null;
+  /** Tab đang mở ở trang Thử thách. */
+  trialTab: TrialTab = "endless";
   /** Món đang xem trong túi đồ. */
   private sel = "";
   /** Ổ vũ khí đang chọn trên sơ đồ ở Xưởng. */
@@ -276,7 +288,7 @@ export class HubScreen {
     /** Báo một dòng ở góc Hang ổ. */
     private say: (msg: string) => void = () => {},
     /** Rời đảo: mở hải đồ (world), bản đồ chương đang đi (map) hoặc ra khơi ngay màn kế tiếp (sail). */
-    private go: (where: "world" | "map" | "sail" | "endless") => void = () => {},
+    private go: (where: "world" | "map" | "sail" | "endless" | "trial" | "extraRun" | "marketAd", id?: string) => void = () => {},
   ) {
     $("hubTabs").querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => {
       b.onclick = () => {
@@ -332,7 +344,7 @@ export class HubScreen {
     $("hubCap").innerHTML = `<span class="lvl" title="Cấp thuyền trưởng"><small>Cấp</small><b>${p.captain.level}</b></span><span class="capInfo">${p.meta.ach.title ? `<small class="title">${esc(p.meta.ach.title)}</small>` : ""}<span class="power" title="Lực chiến">${ic("volley")}${powerOf(p)}</span><span class="meter xp" title="${Math.floor(p.captain.xp)}/${need} kinh nghiệm${next ? ` · ${esc(next)}` : ""}"><b style="width:${Math.min(100, (p.captain.xp / need) * 100)}%"></b></span></span>`;
     const D = hubDots(p);
     // công trình: chấm đỏ chỗ có việc làm được, khóa theo cấp thuyền trưởng
-    const bDot: Record<string, boolean> = { lighthouse: !!D.voyage, forge: !!D.forge, vault: !!D.gear, shipyard: !!(D.ships || D.build), market: false, tavern: !!D.crew };
+    const bDot: Record<string, boolean> = { lighthouse: !!D.voyage, forge: !!D.forge, vault: !!D.gear, shipyard: !!(D.ships || D.build), market: featureOpen(p, "market") && !!p.meta.market.stock.find((o) => o.id === "gift" && !o.sold), tavern: !!D.crew };
     $("homeBlds").querySelectorAll<HTMLButtonElement>(".bld").forEach((b) => {
       const B = HOME_BUILDINGS.find((x) => x.id === b.dataset.b)!;
       const locked = !!B.feature && (!featureOpen(p, B.feature) || !FEATURES.find((f) => f.id === B.feature)!.ready);
@@ -346,8 +358,8 @@ export class HubScreen {
     });
     document.querySelectorAll<HTMLButtonElement>(".homeSide button[data-nav]").forEach((b) => {
       const nav = b.dataset.nav;
-      b.classList.toggle("lock", nav === "trial" || (nav === "endless" && p.captain.level < ENDLESS.unlock));
-      b.classList.toggle("dot", (nav === "daily" && (loginReady(p.meta) || dailyReady(p.meta))) || (nav === "ach" && achReady(p.meta)));
+      b.classList.toggle("lock", nav === "trial" && !trialOpen(p, "endless"));
+      b.classList.toggle("dot", (nav === "daily" && (loginReady(p.meta) || dailyReady(p.meta))) || (nav === "ach" && achReady(p.meta)) || (nav === "trial" && Object.values(trialDots(p)).some(Boolean)));
     });
     // nút Ra khơi: màn kế tiếp, lực chiến so với đề xuất
     const sd = stageById(currentStage(p));
@@ -372,14 +384,13 @@ export class HubScreen {
       });
       const body = $("hubBody");
       if (this.nav === "crew") body.innerHTML = featureOpen(p, "tavern") ? this.tavern(p) : lockHtml(p, "Quán rượu", ["tavern"]);
-      else if (this.nav === "trial") body.innerHTML = lockHtml(p, "Thử thách", ["dungeon", "tower", "bosshunt", "arena"]);
-      else if (this.nav === "market") body.innerHTML = lockHtml(p, "Chợ trạm", ["market"]);
+      else if (this.nav === "trial") {
+        body.innerHTML = trialHtml(p, this.trialTab, KIT, this.trialTab === "endless" ? this.endless(p) : "");
+        if (this.trialTab === "endless" && trialOpen(p, "endless")) void fillLeaderboard(p.meta.name || `Thuyền trưởng ${p.id.slice(-4)}`);
+      }
+      else if (this.nav === "market") body.innerHTML = featureOpen(p, "market") ? marketHtml(p, KIT) : lockHtml(p, "Chợ trạm", ["market"]);
       else if (this.nav === "daily") body.innerHTML = this.daily(p);
       else if (this.nav === "ach") body.innerHTML = this.achievements(p);
-      else if (this.nav === "endless") {
-        body.innerHTML = this.endless(p);
-        void fillLeaderboard(p.meta.name || `Thuyền trưởng ${p.id.slice(-4)}`);
-      }
       else if (this.tab === "forge" && !featureOpen(p, "forge")) body.innerHTML = lockHtml(p, "Lò rèn", ["forge"]);
       else body.innerHTML = this.tab === "ships" ? this.ships(p) : this.tab === "gear" ? this.gear(p) : this.tab === "forge" ? this.forge(p) : this.build(p);
       bindActs(body, (a, id, v) => this.act(a, id, v));
@@ -411,6 +422,20 @@ export class HubScreen {
     else if (act === "respec") this.run({ t: "respec", ship: id }, "Đã đổi hướng tiến hóa");
     else if (act === "learn") this.run({ t: "learnBlueprint", weapon: id }, `Đã học bản vẽ ${WEAPONS[id]!.name}`);
     else if (act === "claimDaily") this.run({ t: "claimDaily", i: Number(id) }, "Đã nhận thưởng nhiệm vụ ngày");
+    else if (act === "claimWeekly") this.run({ t: "claimWeekly", i: Number(id) }, "Đã nhận thưởng nhiệm vụ tuần");
+    else if (act === "claimDayChest") this.run({ t: "claimDayChest" }, "Mở rương ngày!");
+    else if (act === "claimWeekChest") {
+      const r = this.run({ t: "claimWeekChest", i: Number(id) }, "Mở rương tuần!");
+      if (r.report?.gear[0]) this.say(`Rương tuần: ${itemName(r.report.gear[0])}`);
+    } else if (act === "marketBuy") {
+      const r = this.run({ t: "marketBuy", i: Number(id) }, "Đã nhận hàng");
+      if (r.report?.gear[0]) this.say(`Nhận ${itemName(r.report.gear[0])}`);
+    } else if (act === "marketRefresh") this.run({ t: "marketRefresh", by: "rubies" }, "Hàng mới về");
+    else if (act === "marketAd") return this.go("marketAd");
+    else if (act === "extraRun") return this.go("extraRun", id);
+    else if (act === "claimArena") this.run({ t: "claimArena" }, "Đã nhận thưởng đấu trường");
+    else if (act === "trialTab") this.trialTab = id as TrialTab;
+    else if (act === "playTrial") return this.go("trial", id);
     else if (act === "claimLogin") this.run({ t: "claimLogin" }, "Đã nhận quà đăng nhập");
     else if (act === "claimAch") this.run({ t: "claimAch", id }, "Đã nhận thưởng thành tựu");
     else if (act === "setTitle") this.run({ t: "setTitle", title: value }, value ? `Danh hiệu: ${value}` : "Bỏ danh hiệu");
@@ -510,7 +535,7 @@ export class HubScreen {
     }).join("");
     return `<div class="sect">Quà đăng nhập · chuỗi ${D.streak} ngày liền</div><div class="logins">${row}</div>
       <div class="row2">${loginReady(p.meta) ? `<button class="pri glow" data-act="claimLogin">Nhận quà ngày ${day}</button>` : `<span class="note">Hôm nay đã nhận. Mai quay lại để giữ chuỗi.</span>`}</div>
-      <div class="sect">Nhiệm vụ hôm nay</div><div class="items">${qs || `<p class="note">Mở lại trạm để nhận nhiệm vụ hôm nay.</p>`}</div>`;
+      <div class="sect">Nhiệm vụ hôm nay</div><div class="items">${qs || `<p class="note">Mở lại trạm để nhận nhiệm vụ hôm nay.</p>`}</div>${weeklyHtml(p, KIT)}`;
   }
 
   /** Thành tựu: tiến độ, nút nhận thưởng, danh hiệu đang mang. */
@@ -527,7 +552,6 @@ export class HubScreen {
 
   /** Vô tận: kỷ lục, nút chơi, bảng xếp hạng tuần. */
   private endless(p: Profile): string {
-    if (p.captain.level < ENDLESS.unlock) return `<p class="note">Chế độ vô tận mở ở cấp thuyền trưởng ${ENDLESS.unlock}.</p>`;
     const E = p.meta.endless;
     return `<div class="item cur"><h3>${ic("swords")}Vô tận</h3><p>${esc(KIND_INFO.endless.desc)}</p><p class="stats">Kỷ lục ${E.best} điểm · xa nhất đợt ${E.wave} · đã chơi ${E.runs} lần</p>
       <div class="row2"><button class="pri glow" data-act="playEndless">Xuất kích vô tận</button></div></div>
@@ -619,7 +643,12 @@ export class HubScreen {
         <div class="row2">${isWorn ? `<span class="badge">Đang lắp</span>` : `<button class="pri" data-act="equipGear" data-id="${sel.uid}" ${slotOpen(p, sel.slot) ? "" : "disabled"}>Lắp</button><button data-act="salvage" data-id="${sel.uid}">Phân rã ${costHtml(SALVAGE[sel.rarity] ?? {})}</button>`}</div></div>`;
     }
     const canMerge = p.captain.level >= MERGE_LEVEL;
-    return `<div class="items gslots">${slots}</div>
+    // bộ trang bị đang có món nào thì hiện mốc 2/4/6, mốc đạt sáng màu bộ
+    const cnt = setCounts(G, (s) => slotOpen(p, s));
+    const sets = GEAR_SETS.filter((S) => cnt[S.id])
+      .map((S) => `<p class="setL"><b style="color:${S.color}">Bộ ${esc(S.name)} (${cnt[S.id]}/6)</b> ${S.bonus.map((b) => `<span class="${cnt[S.id]! >= b.n ? "on" : ""}" style="--sc:${S.color}">${b.n}: ${esc(b.desc)}</span>`).join("")}</p>`)
+      .join("");
+    return `<div class="items gslots">${slots}</div>${sets}
       <div class="sect">Túi đồ (${G.items.length}) <button data-act="mergeAll" ${canMerge ? "" : "disabled"} title="Ghép 3 món cùng ô, cùng phẩm chất thành 1 món cao hơn">Ghép hết</button>${canMerge ? "" : ` <span class="note">Ghép đồ mở ở cấp thuyền trưởng ${MERGE_LEVEL}</span>`}</div>
       ${detail}
       <div class="bag">${bag.map((it) => itemTile(it, it.uid === this.sel, worn.has(it.uid))).join("") || `<p class="note">Chưa có món nào. Thắng màn để nhận trang bị.</p>`}</div>
@@ -968,6 +997,12 @@ export class MapScreen {
 
 // ---------------- kết quả màn ----------------
 
+/** Trang bị rơi trong trận vừa xong (bảng kết quả). */
+export function gearDropHtml(r: RunReport | null): string {
+  if (!r) return "";
+  return r.gear.length ? `<h3>Trang bị</h3><p class="gearDrop">${r.gear.map((it) => `<span class="drop" style="--rc:${RARITIES[it.rarity]!.color}">${artImg(gearArt(it.slot, it.rarity))}<span>${esc(itemName(it))}</span></span>`).join("")}</p>` : "";
+}
+
 export function stageEndHtml(d: StageDef, stars: [boolean, boolean, boolean], won: boolean, r: RunReport | null): string {
   const starRow = (on: boolean, text: string): string => `<span><i class="ic">${icon(on ? "star" : "starOff")}</i>${esc(text)}</span>`;
   const list = `<div class="starsL">${starRow(won && stars[0], "Thắng màn")}${starRow(won && stars[1], "Không nổ tàu lần nào")}${starRow(won && stars[2], star3Text(d.star3))}</div>`;
@@ -977,7 +1012,7 @@ export function stageEndHtml(d: StageDef, stars: [boolean, boolean, boolean], wo
   const keep = S && !S.won ? `<p class="note">Thua màn: giữ lại ${Math.round(S.kept * 100)}% số đã cất về cảng.</p>` : "";
   const rw = S && S.won ? `<h3>Thưởng màn</h3><p>${costHtml(S.reward)}${Object.keys(S.first).length ? ` · <b class="gold">Lần đầu:</b> ${costHtml(S.first)}` : ""}</p>` : "";
   const cap = `<p>Thuyền trưởng +${r.captainXp} kinh nghiệm${r.captainLevels ? ` · <b class="gold">lên cấp!</b>` : ""}</p>`;
-  const gear = r.gear.length ? `<h3>Trang bị</h3><p class="gearDrop">${r.gear.map((it) => `<span class="drop" style="--rc:${RARITIES[it.rarity]!.color}">${artImg(gearArt(it.slot, it.rarity))}<span>${esc(itemName(it))}</span></span>`).join("")}</p>` : "";
+  const gear = gearDropHtml(r);
   const bps = r.blueprints.length ? `<p>Bản vẽ mới: ${r.blueprints.map((w) => esc(WEAPONS[w]?.name ?? w)).join(", ")}</p>` : "";
   return `${list}<h3>Mang về</h3><p>${got}</p>${keep}${rw}${gear}${cap}${bps}`;
 }

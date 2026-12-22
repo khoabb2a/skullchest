@@ -91,7 +91,7 @@ export function rollCards(state: GameState): CardOffer[] {
 
 /** Mở lượt chọn thẻ nếu đang có lần lên cấp chờ. */
 export function openChoice(state: GameState): void {
-  if (state.choice || state.pendingLevels <= 0) return;
+  if (state.choice || state.pendingLevels <= 0 || state.stage?.result) return;
   state.pendingLevels--;
   state.choice = rollCards(state);
   if (!state.choice.length) state.choice = null;

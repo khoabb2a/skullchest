@@ -4,7 +4,15 @@ import { ADS } from "../data/ads";
 // @capacitor-community/admob); chưa điền mã đơn vị thì dùng mã quảng cáo thử công khai của Google.
 // Bản web: hiện một khung quảng cáo mẫu có ghi rõ là mẫu, đếm ngược rồi cho nhận thưởng.
 
-export type AdPlace = "revive" | "double";
+export type AdPlace = "revive" | "double" | "extra" | "market";
+
+/** Dòng ghi phần thưởng trên khung quảng cáo mẫu của bản web. */
+const REWARD_TEXT: Record<AdPlace, string> = {
+  revive: "Thưởng: hồi sinh thêm một lần",
+  double: "Thưởng: nhân đôi phần thưởng màn này",
+  extra: "Thưởng: thêm một lượt phó bản",
+  market: "Thưởng: làm mới hàng ở chợ",
+};
 
 const TEST_IDS = { android: "ca-app-pub-3940256099942544/5224354917", ios: "ca-app-pub-3940256099942544/1712485313" };
 
@@ -47,7 +55,7 @@ export async function showRewarded(place: AdPlace): Promise<boolean> {
 function webAd(place: AdPlace): Promise<boolean> {
   const O = document.getElementById("adO")!, btn = document.getElementById("adOkB") as HTMLButtonElement, skip = document.getElementById("adSkipB") as HTMLButtonElement;
   const left = document.getElementById("adLeft")!;
-  document.getElementById("adWhat")!.textContent = place === "revive" ? "Thưởng: hồi sinh thêm một lần" : "Thưởng: nhân đôi phần thưởng màn";
+  document.getElementById("adWhat")!.textContent = REWARD_TEXT[place];
   O.hidden = false;
   btn.disabled = true;
   let n = ADS.webSeconds;

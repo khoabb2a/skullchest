@@ -59,7 +59,7 @@ const side = (s: "port" | "starboard", z: number, i: number, x = 0.8): Hardpoint
 export const FOES: Record<string, ShipClassDef> = {
   /** Đoàn tàu vàng của phó bản Đột kích: không hạ được, chỉ tính sát thương. */
   gold_convoy: {
-    id: "gold_convoy", name: "Đoàn tàu vàng", faction: "merchant", model: "goldship",
+    id: "gold_convoy", name: "Đoàn tàu vàng", faction: "merchant", model: "goldtrain",
     maxHp: 90000, armor: 10, maxSpeed: 4.7, turnDegPerSec: 60, acceleration: 2.4, cargoCapacity: 0, radius: 1.35,
     hardpoints: [], loadout: {}, drops: [], xp: 0,
   },

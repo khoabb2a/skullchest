@@ -494,3 +494,57 @@ export const GEAR: Record<string, Mk> = {
   "g-wheel-brass": globe(0xc89a30, 0xffe08a, 0xb070ff, true),
   "g-anchor": gravAnchor,
 };
+
+// ---------------- thử thách ----------------
+
+/** Tháp Vực Thẳm: chồng vòng trạm nhỏ dần lên cao, sàn sáng, đầu lâu và ngọn sáng ở đỉnh, xúc tu ôm chân tháp. */
+export function abyssTower(): THREE.Mesh {
+  const b = new Builder();
+  b.cyl(2.6, 3.3, 0.9, 12, 0x3a3260, { y: -0.4 });
+  for (let i = 0; i < 9; i++) {
+    const r = 2.1 - i * 0.16, y = 0.5 + i * 1.12;
+    b.cyl(r * 0.86, r * 0.94, 0.8, 10, i % 2 ? 0x4c4478 : 0x5a5288, { y });
+    b.cyl(r * 1.08, r * 1.14, 0.2, 12, 0x2a2448, { y: y + 0.8 });
+    b.add(new THREE.TorusGeometry(r * 1.08, 0.07, 5, 26), i % 3 === 2 ? 0xffe45a : 0x9a6cff, { y: y + 0.92, rx: Math.PI / 2 }, 2.0);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + i * 0.4;
+      b.box(0.24, 0.34, 0.12, (k + i) % 3 ? 0xffd48a : 0x5ff0ff, { x: Math.sin(a) * r * 0.9, y: y + 0.4, z: Math.cos(a) * r * 0.9, ry: a }, 1.9);
+    }
+  }
+  skullRockAt(b, 0, 10.5, 0, 0.62);
+  b.cone(0.26, 1.3, 6, 0xb48aff, { y: 11.75 }, 2.4);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + 0.3;
+    let px = Math.sin(a) * 3.0, py = -0.3, pz = Math.cos(a) * 3.0;
+    for (let j = 1; j <= 7; j++) {
+      const t = j / 7, aa = a + t * 1.1, rr = 3.0 - t * 1.1;
+      const nx = Math.sin(aa) * rr, ny = -0.3 + t * 3.1, nz = Math.cos(aa) * rr;
+      b.beam([px, py, pz], [nx, ny, nz], 0.3 * (1 - t) + 0.07, 0x7a4fb0, 6);
+      px = nx;
+      py = ny;
+      pz = nz;
+    }
+  }
+  return mesh(b);
+}
+
+function skullRockAt(b: Builder, x: number, y: number, z: number, s: number): void {
+  b.push({ x, y, z });
+  b.ico(1.1 * s, 0xe8dcc0, { y: 1.1 * s, sy: 0.94, sz: 0.9 }, 1);
+  b.box(1.1 * s, 0.5 * s, 0.9 * s, 0xd8caa8, { y: 0.2 * s, z: 0.18 * s });
+  for (const q of [-1, 1]) b.ico(0.32 * s, 0x5fffd0, { x: q * 0.42 * s, y: 1.05 * s, z: 0.86 * s, sz: 0.5 }, 1, 2.2);
+  b.pop();
+}
+
+/** Quái Xúc Tu: đầu và ba xúc tu quây trước mặt. */
+export function krakenGroup(head: THREE.Object3D, arms: THREE.Object3D[]): THREE.Group {
+  const g = new THREE.Group();
+  g.add(head);
+  arms.forEach((a, i) => {
+    const t = [-0.95, 0.95, 2.5, -2.5][i]!;
+    a.position.set(Math.sin(t) * 4.1, 0, Math.cos(t) * 3.4);
+    a.rotation.y = t + 0.6;
+    g.add(a);
+  });
+  return g;
+}

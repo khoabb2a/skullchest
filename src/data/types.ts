@@ -16,7 +16,7 @@ export type Rarity = "common" | "rare" | "epic";
 /** Hình dạng mô hình để phần vẽ dựng đúng con tàu / quái. */
 export type ModelKind = "sloop" | "brig" | "frigate" | "junk" | "merchant" | "navy" | "captain" | "admiral" | "goldship" | "trader" | "tower" | "kraken" | "tentacle" | "mothership" | "bay" | "fighter"
   | "sloopA" | "sloopB" | "brigA" | "brigB" | "frigateA" | "frigateB" | "junkA" | "junkB"
-  | "ghostskiff" | "bomber" | "sniper" | "mender" | "warden" | "arc" | "ghostship" | "stormfort" | "pylon";
+  | "ghostskiff" | "bomber" | "sniper" | "mender" | "warden" | "arc" | "ghostship" | "stormfort" | "pylon" | "goldtrain";
 /** Lối đánh của địch (mặc định: giữ ngang mạn mà bắn). */
 export type FoeAi = "blink" | "charge" | "sniper" | "mender" | "warden";
 /** Nội tại riêng của từng dòng tàu (GDD v2, mục "Tàu"). */

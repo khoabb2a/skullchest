@@ -6,6 +6,11 @@ import bMarket from "../art/b-market.png";
 import bShipyard from "../art/b-shipyard.png";
 import bTavern from "../art/b-tavern.png";
 import bVault from "../art/b-vault.png";
+import bossGhost_ship from "../art/boss-ghost_ship.png";
+import bossKraken from "../art/boss-kraken.png";
+import bossMothership from "../art/boss-mothership.png";
+import bossNavy_admiral from "../art/boss-navy_admiral.png";
+import bossStorm_fort from "../art/boss-storm_fort.png";
 import crewCarpenter from "../art/crew-carpenter.png";
 import crewCook from "../art/crew-cook.png";
 import crewGunner from "../art/crew-gunner.png";
@@ -160,6 +165,8 @@ import shipSloopBIce from "../art/ship-sloopB-ice.png";
 import shipSloopBNeon from "../art/ship-sloopB-neon.png";
 import shipSloopBNight from "../art/ship-sloopB-night.png";
 import splash from "../art/splash.png";
+import tConvoy from "../art/t-convoy.png";
+import tTower from "../art/t-tower.png";
 import world from "../art/world.png";
 
 export interface ArtInfo {
@@ -176,6 +183,11 @@ export const ART = {
   "b-shipyard": { src: bShipyard, w: 68, h: 68 },
   "b-tavern": { src: bTavern, w: 62, h: 66 },
   "b-vault": { src: bVault, w: 62, h: 66 },
+  "boss-ghost_ship": { src: bossGhost_ship, w: 125, h: 83 },
+  "boss-kraken": { src: bossKraken, w: 111, h: 93 },
+  "boss-mothership": { src: bossMothership, w: 142, h: 73 },
+  "boss-navy_admiral": { src: bossNavy_admiral, w: 143, h: 80 },
+  "boss-storm_fort": { src: bossStorm_fort, w: 150, h: 99 },
   "crew-carpenter": { src: crewCarpenter, w: 109, h: 105 },
   "crew-cook": { src: crewCook, w: 107, h: 105 },
   "crew-gunner": { src: crewGunner, w: 109, h: 105 },
@@ -330,6 +342,8 @@ export const ART = {
   "ship-sloopB-neon": { src: shipSloopBNeon, w: 176, h: 116 },
   "ship-sloopB-night": { src: shipSloopBNight, w: 176, h: 116 },
   "splash": { src: splash, w: 615, h: 283 },
+  "t-convoy": { src: tConvoy, w: 137, h: 62 },
+  "t-tower": { src: tTower, w: 76, h: 159 },
   "world": { src: world, w: 591, h: 295 },
 } satisfies Record<string, ArtInfo>;
 

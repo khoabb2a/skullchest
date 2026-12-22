@@ -155,7 +155,13 @@ export const marketGift = (m: MetaState, k: number): Cost => FREE_GIFT(k, hashDa
 
 /** Sang ngày mới: rút nhiệm vụ ngày và tuần, tính chuỗi đăng nhập, trả lượt phó bản, đổi hàng chợ. */
 export function dailyCheck(m: MetaState, date: string, who = "", k = 1): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || m.daily.date === date) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  if (m.daily.date === date) {
+    // hồ sơ cũ đã điểm danh hôm nay trước khi có chợ và nhiệm vụ tuần: bù phần còn trống
+    if (!m.market.stock.length) rollMarket(m, date, who, k);
+    rollWeek(m, date);
+    return false;
+  }
   const D = m.daily;
   D.streak = D.last === prevDay(date) ? (D.streak % LOGIN_REWARDS.length) + 1 : 1;
   D.last = date;
@@ -173,19 +179,23 @@ export function dailyCheck(m: MetaState, date: string, who = "", k = 1): boolean
   m.market.rolls = 0;
   m.market.ads = 0;
   rollMarket(m, date, who, k);
-  const week = weekOf(date);
-  if (m.weekly.week !== week) {
-    const wp = WEEKLY_POOL.map((d) => d.id), quests = [];
-    let w = hashDate(week);
-    for (let i = 0; i < WEEKLY_COUNT && wp.length; i++) {
-      w = Math.imul(w ^ (w >>> 15), 2246822507) >>> 0;
-      quests.push({ id: wp.splice(w % wp.length, 1)[0]!, prog: 0, claimed: false });
-    }
-    m.weekly = { week, quests, points: 0, chests: [] };
-  }
+  rollWeek(m, date);
   m.stats.streak = Math.max(m.stats.streak, D.streak);
   checkAch(m);
   return true;
+}
+
+/** Sang tuần mới (thứ Hai) thì phát bốn nhiệm vụ tuần theo ngày đầu tuần, điểm tuần về 0. */
+function rollWeek(m: MetaState, date: string): void {
+  const week = weekOf(date);
+  if (m.weekly.week === week) return;
+  const pool = WEEKLY_POOL.map((d) => d.id), quests = [];
+  let w = hashDate(week);
+  for (let i = 0; i < WEEKLY_COUNT && pool.length; i++) {
+    w = Math.imul(w ^ (w >>> 15), 2246822507) >>> 0;
+    quests.push({ id: pool.splice(w % pool.length, 1)[0]!, prog: 0, claimed: false });
+  }
+  m.weekly = { week, quests, points: 0, chests: [] };
 }
 
 export const loginReward = (m: MetaState): Cost => LOGIN_REWARDS[Math.max(0, m.daily.streak - 1) % LOGIN_REWARDS.length]!;

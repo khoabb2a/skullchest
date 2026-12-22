@@ -175,6 +175,46 @@ const GHOSTLY = { glow: 0x5fffb0, glass: 0xb8ffd8, accent: 0x2fae86, trim: 0x8fd
 const MERC = { glow: 0xff5a4a, glass: 0xff9a7a, accent: 0xd8742a, trim: PAL.hazard };
 const STORM = { glow: 0xffe45a, glass: 0xfff3b0, accent: 0x8a5cff, trim: 0xb48aff };
 
+// Đoàn tàu vàng (phó bản Đột kích): đầu kéo bọc vàng, ba khoang hở chất đầy tiền và rương nối nhau bằng khớp sáng, đuôi ba động cơ.
+function buildGoldTrain(b: Builder, C: Scheme): void {
+  slab(b, [[0, 4.3], [0.42, 3.75], [0.72, 2.9], [0.7, 2.15], [-0.7, 2.15], [-0.72, 2.9], [-0.42, 3.75]], -0.26, 0.04, 0.36, C.top, { dt: 0.14, db: 0.16, side: C.hull, low: C.dark });
+  slab(b, [[0, 3.7], [0.2, 3.35], [0.24, 2.85], [-0.24, 2.85], [-0.2, 3.35]], 0.34, 0.46, 0.56, C.glass, { dt: 0.06, emit: 1.6 });
+  for (const s of [1, -1]) {
+    fin(b, s * 0.66, 0.1, [[2.9, 0], [2.3, 0.55], [2.0, 0.55], [2.15, 0]], 0.08, C.hull);
+    strip(b, [s * 0.46, 3.35], [s * 0.56, 2.35], 0.37, 0.07, C.glow, 1.5);
+  }
+  for (let k = 0; k < 3; k++) {
+    const z = 1.05 - k * 1.85, w = 1.02;
+    // khớp nối
+    b.cyl(0.16, 0.16, 0.5, 8, C.dark, { y: 0.06, z: z + 1.16, rx: Math.PI / 2 });
+    b.add(new THREE.TorusGeometry(0.2, 0.05, 5, 12), C.glow, { y: 0.06, z: z + 0.98 }, 2.0);
+    // thùng khoang: đáy, bốn thành
+    slab(b, rect(0, z, w * 2, 1.6), -0.3, -0.05, 0.08, C.hull, { dt: 0.04, db: 0.18, low: C.dark });
+    for (const s of [1, -1]) {
+      b.box(0.14, 0.34, 1.6, C.top, { x: s * (w - 0.07), y: 0.24, z });
+      b.box(w * 2, 0.34, 0.14, C.top, { y: 0.24, z: z + s * 0.73 });
+      strip(b, [s * (w - 0.07), z - 0.62], [s * (w - 0.07), z + 0.62], 0.415, 0.06, C.glow, 1.4);
+      // chân lơ lửng hai bên
+      b.cyl(0.12, 0.16, 0.7, 7, C.dark, { x: s * (w + 0.12), y: -0.06, z, rx: Math.PI / 2 });
+      b.box(0.1, 0.08, 0.5, C.glow, { x: s * (w + 0.12), y: -0.2, z }, 1.9);
+    }
+    // đống vàng, thỏi, rương
+    b.ico(0.72, PAL.gold, { y: 0.24, z, sx: 1.12, sy: 0.62, sz: 0.88 }, 1, 1.12);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4 + k, r = 0.18 + ((i * 37) % 10) * 0.05;
+      b.box(0.2, 0.1, 0.12, i % 3 ? 0xffe27a : 0xfff4c0, { x: Math.sin(a) * r, y: 0.72 - r * 0.42, z: z + Math.cos(a) * r * 0.8, ry: a, rx: 0.3 }, 1.35);
+    }
+    if (k === 1) {
+      b.box(0.5, 0.26, 0.34, 0x8a5a2a, { x: 0.3, y: 0.62, z: z - 0.24, ry: 0.4 });
+      b.box(0.52, 0.12, 0.36, 0xa8743a, { x: 0.3, y: 0.8, z: z - 0.24, ry: 0.4 });
+      b.box(0.1, 0.14, 0.38, PAL.gold, { x: 0.3, y: 0.72, z: z - 0.24, ry: 0.4 }, 1.2);
+    } else b.ico(0.14, k ? 0xff5a7a : 0x6ff0ff, { x: -0.22, y: 0.7, z: z + 0.2 }, 0, 2.2);
+  }
+  // đuôi: bệ động cơ và mão vàng
+  slab(b, [[0.8, -3.35], [0.66, -4.1], [-0.66, -4.1], [-0.8, -3.35]], -0.24, 0.04, 0.32, C.top, { dt: 0.1, db: 0.12, side: C.hull, low: C.dark });
+  for (const x of [-0.3, 0, 0.3]) b.cone(0.1, x ? 0.34 : 0.48, 5, PAL.gold, { x, y: x ? 0.48 : 0.55, z: -3.62 }, 1.3);
+}
+
 export const FOE_SPECS: Record<string, Spec> = {
   ghostskiff: {
     kind: "navy", len: 3.4, flame: 0x5fffb0, scheme: { top: 0x3f5a58, hull: 0x2c4442, dark: 0x162624, ...GHOSTLY },
@@ -207,6 +247,10 @@ export const FOE_SPECS: Record<string, Spec> = {
   stormfort: {
     kind: "admiral", len: 8, scheme: { top: 0x4a4072, hull: 0x352c58, dark: 0x1a1430, ...STORM },
     engines: [], cargoZ: 0, cargoY: 0.6, mount: { deck: 0.6 }, build: buildStormFort,
+  },
+  goldtrain: {
+    kind: "merchant", len: 8.2, flame: 0xffc23a, scheme: { top: 0xf0d27a, hull: 0xd8a838, dark: 0x8a6420, glow: 0xffb43a, glass: 0xffe6a0, accent: 0xff8a2a, trim: PAL.cream },
+    engines: [{ x: 0.42, y: 0.04, z: -4.3, r: 0.22 }, { x: 0, y: 0.08, z: -4.35, r: 0.24 }, { x: -0.42, y: 0.04, z: -4.3, r: 0.22 }], cargoZ: 0, cargoY: 0.4, mount: {}, build: buildGoldTrain,
   },
   pylon: {
     kind: "admiral", len: 1.4, scheme: { top: 0x4a4072, hull: 0x453a70, dark: 0x1a1430, glow: 0x6ab8ff, glass: 0xc0e4ff, accent: 0x8a5cff, trim: 0xffe45a },

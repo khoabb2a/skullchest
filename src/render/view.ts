@@ -18,6 +18,8 @@ import { TurretLayer } from "./turrets";
 import { UltFx } from "./ultfx";
 import { FoeFx } from "./foefx";
 import { HazardFx } from "./hazardfx";
+import { StormRing } from "./stormring";
+import { arenaCrew } from "../data/trials";
 import type { UltId } from "../data/ultimates";
 import { Wake } from "./wake";
 import { makeWater, SPACE_TONES, type WaterMesh } from "./water";
@@ -134,6 +136,7 @@ export class GameView {
   private ultFx: UltFx;
   private allyUltFx: UltFx;
   private hazardFx: HazardFx;
+  private readonly stormRing: StormRing;
   private foeFx: FoeFx;
   private deepCol: number = PAL.deep;
   /** Drone hộ tống: một InstancedMesh, vị trí vẽ đuổi theo vị trí lõi cho mượt. */
@@ -236,6 +239,7 @@ export class GameView {
     this.ultFx = new UltFx(this.world, this.overlay, this.sparks, this);
     this.allyUltFx = new UltFx(this.world, this.overlay, this.sparks, this, true);
     this.hazardFx = new HazardFx(this.world, this.overlay, this.sparks, this);
+    this.stormRing = new StormRing(this.overlay, this.sparks);
     this.foeFx = new FoeFx(this.world, this.overlay, this.sparks, this);
     const db = new Builder();
     db.cyl(0.26, 0.2, 0.1, 8, 0x5c6a8e);
@@ -479,10 +483,12 @@ export class GameView {
         const mk = s.cls.model;
         const monster = mk === "kraken" || mk === "tentacle" ? mk : "";
         // tàu người chơi (và đồng đội) theo cấp tàu và trang phục của từng người
-        const crewL = s === pl || s.id === state.decoyId ? state.loadout : s === state.ally ? state.allyLoadout : null;
+        // đối thủ ở đấu trường: tàu, cấp, trang phục của băng cướp ở hạng đó, lửa động cơ đỏ như phe địch
+        const rival = s.faction === "rival" ? arenaCrew(Number(state.stage?.def.id.slice(3)) || 1) : null;
+        const crewL = s === pl || s.id === state.decoyId ? state.loadout : s === state.ally ? state.allyLoadout : rival;
         const model =
           mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : mk === "tower" ? monsterModel(makeTower()) : makeShip(s.cls, crewL?.level ?? 1, crewL?.skin ?? "base");
-        const ec = crewL ? playerFlame(mk, crewL.skin ?? "base") : engineColor(mk);
+        const ec = rival ? PAL.engineFoe : crewL ? playerFlame(mk, crewL.skin ?? "base") : engineColor(mk);
         v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z), fixed: mk === "tower" || mk === "stormfort" || mk === "pylon", ghost: false, engines: monster || mk === "tower" ? [] : engineMounts(mk), engineCol: ec, engineHot: ec === PAL.plasma ? PAL.plasmaHot : 0xffe2b8 };
         model.group.rotation.order = "YXZ";
         // khoang phóng dập dềnh cùng nhịp với mẫu hạm
@@ -592,6 +598,7 @@ export class GameView {
     this.ultFx.update(state, this.ships.get(state.player.id)?.model.group ?? null, t, dt);
     if (state.ally) this.allyUltFx.update(state, this.ships.get(state.ally.id)?.model.group ?? null, t, dt);
     this.hazardFx.update(state, t, dt);
+    this.stormRing.update(state, t, dt);
     this.foeFx.update(state, (id) => this.ships.get(id)?.model.group ?? null, t, dt);
     let dn = 0;
     for (const d of state.drones) {

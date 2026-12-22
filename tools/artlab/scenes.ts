@@ -612,4 +612,23 @@ function appIcon(): Record<string, Out> {
   return { "app-icon": out(L) };
 }
 
-export const ALL: Record<string, () => Record<string, Out>> = { buildings, home, ships, world, regions, splash, gear, appIcon };
+// ---------------- thử thách: boss, tháp, đoàn tàu vàng ----------------
+
+function trials(): Record<string, Out> {
+  const r: Record<string, Out> = {};
+  const shot = (name: string, g: THREE.Object3D, o: { yaw: number; width: number; y?: number; pitch?: number; w?: number; h?: number }): void => {
+    g.rotation.y = o.yaw;
+    const W = o.w ?? 176, H = o.h ?? 116;
+    r[name] = out(trim(S.shot([g], { pitch: o.pitch ?? 34, yaw: 0, width: o.width, at: [0, o.y ?? 0.4, 0] }, W, H, { lamps: 1, hemi: 1.2 })).L);
+  };
+  shot("boss-mothership", K.foeShip("mothership"), { yaw: 1.05, width: 9.2 });
+  shot("boss-ghost_ship", K.foeShip("ghost_ship"), { yaw: -1.0, width: 8.0, y: 1.0 });
+  shot("boss-storm_fort", K.foeShip("storm_fort"), { yaw: 0.5, width: 12.4, y: 0.5 });
+  shot("boss-navy_admiral", K.foeShip("navy_admiral"), { yaw: 1.05, width: 6.4 });
+  shot("boss-kraken", K.krakenGroup(makeKrakenHead(), [makeTentacle(1), makeTentacle(2), makeTentacle(3), makeTentacle(4)]), { yaw: 0.25, width: 13.5, y: 1.6 });
+  shot("t-convoy", K.foeShip("gold_convoy"), { yaw: -0.98, width: 9.6, y: 0.3 });
+  shot("t-tower", K.abyssTower(), { yaw: 0.35, width: 9.4, y: 6.2, pitch: 14, w: 110, h: 176 });
+  return r;
+}
+
+export const ALL: Record<string, () => Record<string, Out>> = { buildings, home, ships, world, regions, splash, gear, appIcon, trials };
