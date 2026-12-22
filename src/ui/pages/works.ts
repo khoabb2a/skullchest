@@ -1,9 +1,10 @@
 import { blueprintBlock, buildingBlock, canAfford, crewSlots, type Profile } from "../../core/profile";
+import { STAT_NAME } from "../../data/gear";
 import { BLUEPRINT_COST, BUILDINGS, OFFICERS, type BuildingId } from "../../data/progression";
 import type { Rarity } from "../../data/types";
 import { ENEMY_WEAPONS, WEAPONS } from "../../data/weapons";
 import { portrait } from "../icons";
-import { chips, costHtml, esc, ic, modChips, pips } from "../kit";
+import { chips, costHtml, esc, ic, modChips, modText, pips } from "../kit";
 import type { PopRender } from "./types";
 import { allowedText, weaponChips, whyHtml } from "./yard";
 
@@ -74,8 +75,10 @@ const officerPop: PopRender = (p, _ui, id) => {
   const o = OFFICERS.find((x) => x.id === id);
   if (!o) return null;
   const own = p.officers.includes(id), on = p.crew.includes(id), full = !on && p.crew.length >= crewSlots(p);
+  // câu mô tả chỉ nhắc lại con số thì khỏi viết
+  const same = (Object.entries(o.stats) as [keyof typeof STAT_NAME, number][]).every(([k, v]) => o.desc.startsWith(modText(v, k)));
   return {
-    pic: `<span class="portrait">${portrait(o.portrait)}</span>`, title: o.name, sub: `<span class="gold">${esc(o.role)}</span>`, body: `${chips(modChips(o.stats, "main"))}<p>${esc(o.desc)}</p>`,
+    pic: `<span class="portrait">${portrait(o.portrait)}</span>`, title: o.name, sub: `<span class="gold">${esc(o.role)}</span>`, body: `${chips(modChips(o.stats, "main"))}${same ? "" : `<p>${esc(o.desc)}</p>`}`,
     foot: own
       ? `${full ? whyHtml("Hết chỗ: nâng Quán rượu hoặc cho người khác nghỉ") : ""}<button class="${on ? "" : "pri"}" data-act="crew" data-id="${id}" ${full ? "disabled" : ""}>${on ? "Cho ở lại quán" : `${ic("ship")}Đưa lên tàu`}</button>`
       : `${costHtml(o.cost, p.res)}<button class="pri" data-act="hire" data-id="${id}" ${canAfford(p, o.cost) ? "" : "disabled"}>Thuê</button>`,

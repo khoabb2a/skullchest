@@ -2,7 +2,7 @@ import { enhanceBlock, enhanceMax, slotOpen, type Profile } from "../../core/pro
 import { mainValue, mergeGroups, setCounts, slotDef, subValue, type GearItem } from "../../core/gear";
 import { BAG_SIZE, ENHANCE, GEAR_PASSIVES, GEAR_SETS, GEAR_SLOTS, MERGE_LEVEL, RARITIES, SALVAGE, type GearSlot } from "../../data/gear";
 import { artImg, gearArt } from "../itemArt";
-import { chip, chips, costHtml, esc, ic, modChip, modChips, STATUS_ICON } from "../kit";
+import { chip, chips, costHtml, esc, ic, modChip, modChips, setBonus, STATUS_ICON } from "../kit";
 import type { PopView } from "../pop";
 import type { HubUi, PopRender } from "./types";
 import { whyHtml } from "./yard";
@@ -18,9 +18,9 @@ export function itemName(it: GearItem): string {
 function itemBody(it: GearItem, slotLv: number, worn = 0): string {
   const S = slotDef(it.slot), P = GEAR_PASSIVES.find((x) => x.id === it.passive), B = GEAR_SETS.find((x) => x.id === it.set);
   const passive = P
-    ? `<div class="passL">${P.element ? chip(STATUS_ICON[P.element.type][0], `${Math.round(P.element.chance * 100)}%`, STATUS_ICON[P.element.type][1], "gold") : modChips(P.mods ?? {}, "gold")}<p><b class="gold">${esc(P.name)}</b> ${esc(P.desc)}</p></div>`
+    ? `<div class="passL" title="${esc(P.desc)}"><b class="gold">${esc(P.name)}</b>${P.element ? chip(STATUS_ICON[P.element.type][0], `${Math.round(P.element.chance * 100)}%`, STATUS_ICON[P.element.type][1], "gold") : modChips(P.mods ?? {}, "gold")}</div>`
     : "";
-  const set = B ? `<div class="setL" style="--sc:${B.color}"><b>Bộ ${esc(B.name)}</b>${B.bonus.map((b) => `<span class="${worn >= b.n ? "on" : ""}">${b.n} món: ${esc(b.desc)}</span>`).join("")}</div>` : "";
+  const set = B ? setBonus(B, worn) : "";
   return `${chips(modChip(mainValue(it, slotLv), S.main, "main"), ...it.subs.map((s) => modChip(subValue(it, s), s)))}${passive}${set}`;
 }
 
@@ -101,7 +101,7 @@ const setPop: PopRender = (p, _ui, id) => {
   const B = GEAR_SETS.find((x) => x.id === id);
   if (!B) return null;
   const n = setCounts(p.gear, (s) => slotOpen(p, s))[B.id] ?? 0;
-  return { pic: ic("gear"), color: B.color, title: `Bộ ${B.name}`, sub: `Đang lắp ${n}/6 món`, body: `<div class="setL" style="--sc:${B.color}">${B.bonus.map((b) => `<span class="${n >= b.n ? "on" : ""}">${b.n} món: ${esc(b.desc)}</span>`).join("")}</div>` };
+  return { pic: ic("gear"), color: B.color, title: `Bộ ${B.name}`, sub: `Đang lắp ${n}/6 món`, body: setBonus(B, n) };
 };
 
 export const GEAR_POPS: Record<string, PopRender> = { slot: slotPop, item: itemPop, set: setPop };

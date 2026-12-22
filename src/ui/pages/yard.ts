@@ -95,8 +95,8 @@ function hpName(h: HardpointDef): string {
 export function weaponChips(W: WeaponDef): string {
   const st = W.status ? STATUS_ICON[W.status.type] : undefined;
   return chips(
-    chip("powder", W.count > 1 ? `${W.damage}×${W.count}` : W.damage, "sát thương mỗi phát"), chip("spyglass", String(W.range).replace(".", ","), "tầm bắn"), chip("reload", `${String(W.cooldown).replace(".", ",")}s`, "thời gian nạp"),
-    W.armorPen >= 15 ? chip("planks", `−${W.armorPen}`, "xuyên giáp") : "", W.aoe ? chip("boom", String(W.aoe).replace(".", ","), "bán kính nổ lan") : "", st ? chip(st[0], `${Math.round(W.status!.chance * 100)}%`, st[1]) : "",
+    chip("powder", W.count > 1 ? `${W.damage}×${W.count}` : W.damage, "sát thương"), chip("spyglass", String(W.range).replace(".", ","), "tầm bắn"), chip("reload", `${String(W.cooldown).replace(".", ",")}s`, "nạp"),
+    W.armorPen >= 15 ? chip("planks", W.armorPen, "xuyên giáp") : "", W.aoe ? chip("boom", String(W.aoe).replace(".", ","), "nổ lan") : "", st ? chip(st[0], `${Math.round(W.status!.chance * 100)}%`, st[1]) : "",
   );
 }
 
@@ -190,7 +190,7 @@ const skinsPop: PopRender = (p, ui) => {
 
 const dronesPop: PopRender = (p) => {
   const cur = DRONES.levels[p.drones - 1], next = DRONES.levels[p.drones];
-  const row = (L: (typeof DRONES.levels)[number], cls = ""): string => chip("drone", L.count, "số drone", cls) + chip("powder", L.damage, "sát thương mỗi phát", cls);
+  const row = (L: (typeof DRONES.levels)[number], cls = ""): string => chip("drone", L.count, "chiếc", cls) + chip("powder", L.damage, "sát thương", cls);
   return {
     pic: ic("drone"), title: "Drone hộ tống", sub: pips(p.drones, DRONES.levels.length),
     body: `<p>Bay theo tàu, bắn phụ và tự gắp hàng trôi về khoang.</p>${cur ? chips(row(cur)) : ""}${next ? `<div class="nextL"><small>Cấp ${p.drones + 1}</small>${chips(row(next, "good"))}</div>` : ""}`,

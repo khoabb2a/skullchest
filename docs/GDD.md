@@ -19,6 +19,14 @@ gỗ → sợi carbon · chìm → nổ · bến → cảng trạm · hải quâ
 - [x] **D (một phần)**: Đấu trường với 100 băng cướp máy, vòng bão thu hẹp sau 45 giây
 - [x] **E (một phần)**: chơi chung hai người (lockstep), bảng xếp hạng vô tận theo tuần (Supabase)
 
+Giao diện làm lại ngày 22/12/2026 (Khoa yêu cầu: bấm ra ngoài là đóng, bớt chữ, không cuộn, màn chờ có chuyển động):
+
+- [x] Mỗi trang gọn trong một màn hình, chỉ có hình và số; câu chữ nằm trong cửa sổ chi tiết, chạm mới hiện. 40 thành tựu trên một màn, túi đồ chia trang
+- [x] Bấm ra ngoài (hoặc phím Esc) đóng mọi cửa sổ, trừ quảng cáo đang chạy và lời mời hồi sinh
+- [x] Màn đầu: tàu mình bị ba tàu tuần tra đuổi bắn; trạm nhà: trạm bồng bềnh, tàu con thoi, thủy thủ, khói lò, đèn, tàu đang dùng neo ở góc; tinh đồ và
+  bản đồ chương: tàu qua lại, sét, hố đen, tàu mình bay sang màn kế khi thắng; vào trận có màn nhảy không gian kèm mục tiêu
+- [x] Nút mới: lắp đồ xịn nhất, ghép hết, nhận hết thành tựu; phân rã phải chạm hai lần
+
 Thêm ngoài GDD, Khoa duyệt ngày 18/12/2026: tuyệt kỹ 4 loại, khiên năng lượng, hiểm họa 6 vùng, drone, chế độ Vô tận, quà đăng nhập
 7 ngày, 40 thành tựu và danh hiệu, nhạc nền sinh bằng code, mẫu hạm có khoang phóng.
 

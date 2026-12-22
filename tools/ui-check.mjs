@@ -3,20 +3,13 @@
 // tàu buôn lưu động, cá voi, kho báu, Đô đốc Sắt, Kraken hai giai đoạn, kiểu đạn mới, báo cáo cuối chuyến; hằng ngày,
 // nhiệm vụ tuần, thành tựu, trang phục, tiến hóa tàu, chợ trạm, thử thách (vô tận, phó bản, tháp, săn boss, đấu trường), chơi chung.
 // Chụp ảnh vào .tmp/ui/ và báo lỗi console. Chạy: npm run ui-check (ONLY=desktop|mobile|iphone13mini, PART=sea|meta để chạy một phần)
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { chromium } from "playwright";
+import { isShown, launch, scanFit, serve, tapOutside } from "./ui-kit.mjs";
 
 const PORT = 4181;
 const OUT = ".tmp/ui";
 mkdirSync(OUT, { recursive: true });
-const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", String(PORT), "--strictPort", "--bypass-lock"], { stdio: "ignore" });
-for (let i = 0; i < 80; i++) { try { if ((await fetch(`http://localhost:${PORT}/`)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 250)); }
-
-const browser = await chromium.launch({
-  args: ["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"],
-  executablePath: process.env.CHROME_PATH || undefined,
-});
+const stop = await serve(PORT), browser = await launch();
 const { ONLY, PART } = process.env;
 let failed = false;
 const check = (ok, msg) => {
@@ -41,44 +34,15 @@ async function run(name, width, height, touch) {
   };
   const ev = (f, a) => page.evaluate(f, a);
   const wait = (ms) => page.waitForTimeout(ms);
-  const shown = (id) => ev((i) => !document.getElementById(i).closest("[hidden]"), id);
-  /** Chạm vào chỗ trống bên ngoài cửa sổ đang mở: tìm điểm nằm ngoài khung cho trước, ngay trên màn hình. */
-  const tapOut = async (card) => {
-    await wait(260);
-    const at = await ev((sel) => {
-      const c = [...document.querySelectorAll(sel)].find((e) => !e.closest("[hidden]"));
-      if (!c) return null;
-      const q = c.getBoundingClientRect(), W = innerWidth, H = innerHeight;
-      const P = [[q.left / 2, H * 0.62], [(q.right + W) / 2, H * 0.62], [W / 2, q.top / 2], [W * 0.75, q.top * 0.7], [W / 2, (q.bottom + H) / 2]];
-      return P.find(([x, y]) => x > 2 && y > 2 && x < W - 2 && y < H - 2 && (x < q.left - 2 || x > q.right + 2 || y < q.top - 2 || y > q.bottom + 2)) ?? null;
-    }, card);
-    if (!at) return false;
-    if (touch) await page.touchscreen.tap(at[0], at[1]);
-    else await page.mouse.click(at[0], at[1]);
-    await wait(160);
-    return true;
-  };
+  const shown = (id) => isShown(page, id), tapOut = (card) => tapOutside(page, card, touch);
   /** Cửa sổ id đang mở, bấm ra ngoài khung card thì đóng. */
   const outCloses = async (id, card, msg) => {
     const open = await shown(id), tap = await tapOut(card);
     check(open && tap && !(await shown(id)), `bấm ra ngoài: đóng ${msg}`);
   };
-  /** Trang đang mở nằm gọn trong khung: không cuộn, không phần nào bị cắt. */
+  /** Mọi thứ đang hiện nằm gọn trong màn hình: không cuộn, không phần nào bị cắt. */
   const fits = async (msg) => {
-    const bad = await ev(() => {
-      const out = [];
-      for (const id of ["hubBody", "starterBox", "popC", "seBody"]) {
-        const e = document.getElementById(id);
-        if (!e || e.closest("[hidden]") || !e.clientHeight) continue;
-        if (e.scrollHeight > e.clientHeight + 2) out.push(`${id} phải cuộn ${e.scrollHeight}>${e.clientHeight}`);
-        const r = e.getBoundingClientRect();
-        for (const c of e.querySelectorAll("button, .chip, .cost, b, p, img")) {
-          const q = c.getBoundingClientRect();
-          if (q.width && q.height && (q.bottom > r.bottom + 2 || q.right > r.right + 2 || q.left < r.left - 2 || q.top < r.top - 2)) { out.push(`${id}: ${c.className || c.tagName} tràn ra ngoài`); break; }
-        }
-      }
-      return out;
-    });
+    const bad = await scanFit(page);
     check(!bad.length, `vừa một màn hình, không cuộn: ${msg}${bad.length ? ` (${bad.slice(0, 3).join("; ")})` : ""}`);
   };
   const rail = async (id) => { await page.click(`#hubRail button[data-id="${id}"]`); await wait(200); };
@@ -790,7 +754,7 @@ try {
   for (const [n, w, h, t] of [["desktop", 1280, 720, false], ["mobile", 844, 390, true], ["iphone13mini", 812, 375, true]]) if (!ONLY || ONLY === n) await run(n, w, h, t);
 } finally {
   await browser.close();
-  server.kill();
+  stop();
 }
 console.log(failed ? "\nui-check: CÓ VẤN ĐỀ" : `\nui-check: OK — ảnh trong ${OUT}/`);
 process.exit(failed ? 1 : 0);

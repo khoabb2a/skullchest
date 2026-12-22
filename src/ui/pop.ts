@@ -113,18 +113,35 @@ export function dismissable(list: Win[]): void {
     return t instanceof Node && !!inside && !inside.contains(t);
   };
   // chỉ đóng khi cả lúc nhấn lẫn lúc nhả đều ở ngoài: kéo từ trong ra ngoài không làm mất cửa sổ
-  let press: Win | null = null;
+  let press: Win | null = null, late = 0;
   document.addEventListener(
     "pointerdown",
     (e) => {
+      clearTimeout(late);
       const w = top();
       press = w && outside(w, e.target) && performance.now() - (shownAt.get(w.id) ?? 0) >= (w.guard ?? 220) ? w : null;
     },
     true,
   );
+  // Safari trên iPhone có lúc không phát "click" khi chạm vào chỗ trống: nhả tay 0,3 giây mà chưa thấy click thì tự đóng
+  document.addEventListener(
+    "pointerup",
+    (e) => {
+      const w = press;
+      if (!w || !outside(w, e.target) || (w.pass && (e.target as Element).closest?.(w.pass))) return;
+      late = window.setTimeout(() => {
+        if (press !== w) return;
+        press = null;
+        if (top() === w) w.close();
+      }, 300);
+    },
+    true,
+  );
+  document.addEventListener("pointercancel", () => (press = null), true);
   document.addEventListener(
     "click",
     (e) => {
+      clearTimeout(late);
       const w = press;
       press = null;
       if (!w || top() !== w || !outside(w, e.target)) return;

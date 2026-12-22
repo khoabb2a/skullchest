@@ -2,7 +2,7 @@ import { DUNGEON_REWARD } from "../data/trials";
 import { skillMax } from "../core/game";
 import type { Ship, GameState, SkillId } from "../core/state";
 import { sfx } from "../audio/sfx";
-import { SHIPS, SKILL_INFO } from "../data/ships";
+import { SKILL_INFO } from "../data/ships";
 import { TIPS } from "./tips";
 import { liveStars, runLength } from "../core/stage";
 import { ICONS, type IconName } from "./icons";
@@ -331,17 +331,15 @@ export class Hud {
     else if (D.kind === "fleet") {
       const left = S.waveIds.filter((id) => state.ships.some((s) => s.id === id && s.sinking === 0)).length;
       text = left ? `${S.wave + 1}/${D.goal} · còn ${left}` : `${Math.min(D.goal, S.wave + 2)}/${D.goal}`;
-    } else if (D.kind === "chase") text = "Thuyền vàng";
-    else if (D.kind === "goldrush") text = `+${DUNGEON_REWARD.gold(D.power, S.score).gold!.toLocaleString("vi-VN")}`;
-    else if (D.kind === "duel") text = state.ring?.warned ? "Vòng bão thu hẹp!" : "1 chọi 1";
+    } else if (D.kind === "goldrush") text = `+${DUNGEON_REWARD.gold(D.power, S.score).gold!.toLocaleString("vi-VN")}`;
     else if (D.kind === "endless") text = `Đợt ${Math.max(1, S.wave + 1)} · ${S.score.toLocaleString("vi-VN")}`;
-    else text = S.wave < 0 ? "Sắp tới..." : (SHIPS[D.waves?.[0]?.[0] ?? ""]?.name ?? "Boss");
+    // săn thuyền vàng, boss, đấu tay đôi: chỉ biểu tượng, tên đã có ở thanh máu và thông báo đầu trận
     const st = liveStars(state);
     const key = `${text}|${st.join()}`;
     if (key === this.objKey) return;
     const grew = this.objKey !== "" && this.objKey.split("|")[0] !== text;
     this.objKey = key;
-    box.hidden = false;
+    box.hidden = !text && D.chapter === 0;
     $("objT").textContent = text;
     const ico = ICONS[KIND_ICON[D.kind] as IconName];
     if ($("objI").dataset.k !== D.kind) {

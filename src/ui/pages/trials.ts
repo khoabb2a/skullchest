@@ -12,7 +12,7 @@ import { featureLevel } from "../../data/unlocks";
 import type { GameState } from "../../core/state";
 import { ART, type ArtName } from "../art";
 import { artImg, CHEST_ART } from "../itemArt";
-import { adIcon, chip, chips, costHtml, esc, ic, pips, RES_ICON, RES_NAME, short } from "../kit";
+import { adIcon, chip, chips, costHtml, esc, ic, pips, RES_ICON, RES_NAME, setBonus, short } from "../kit";
 import { shipArtHtml, shipArtName } from "../shipArt";
 import type { PopRender } from "./types";
 
@@ -140,7 +140,7 @@ const huntPop: PopRender = (p, _ui, id) => {
   const S = GEAR_SETS.find((x) => x.id === H.set)!, open = (p.campaign.stars[H.after] ?? 0) > 0;
   return {
     pic: art(`boss-${H.boss}`), title: H.name, sub: open ? "" : `${ic("lock")} Thắng màn ${H.after} trước`, color: S.color, cls: "wide",
-    body: `<div class="setL" style="--sc:${S.color}"><b>Rơi bộ ${esc(S.name)}</b>${S.bonus.map((b) => `<span class="on">${b.n} món: ${esc(b.desc)}</span>`).join("")}</div><p class="note">Mỗi ngày ${HUNT_REWARDS} lần thắng đầu có thưởng: một món của bộ, vàng, Ngọc Sao.</p>`,
+    body: `<p>Rơi trang bị <b style="color:${S.color}">bộ ${esc(S.name)}</b></p>${setBonus(S, 6)}<p class="note">Mỗi ngày ${HUNT_REWARDS} lần thắng đầu có thưởng: một món của bộ, vàng, Ngọc Sao.</p>`,
   };
 };
 

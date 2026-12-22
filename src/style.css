@@ -219,6 +219,8 @@ button.icon { width: 44px; padding: 0; font-size: 22px; }
 
 /* ======================== khung phủ, bảng ======================== */
 .ov { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(10, 14, 40, 0.35); }
+/* con trỏ bàn tay ở vùng ngoài cửa sổ: nói rằng bấm được, và để Safari trên iPhone phát sự kiện chạm ở chỗ trống */
+.ov { cursor: pointer; } .ov > .card, .ov > .adBox, .sheetCard, .mapLock { cursor: default; } .card [title], .sheetCard [title] { cursor: pointer; }
 .ov.dlg { z-index: 30; background: rgba(6, 8, 22, 0.66); padding: 8px max(8px, var(--r)) 8px max(8px, var(--l)); }
 .card { position: relative; background: var(--navy); border: 3px solid var(--edge); box-shadow: 0 5px 0 var(--shadow); padding: 14px 18px; text-align: center; max-width: 460px; width: 100%; max-height: calc((100vh - 16px) / var(--z, 1)); max-height: calc((100dvh - 16px) / var(--z, 1)); overflow-y: auto; touch-action: pan-y; }
 .ov:not(.sheet) > .card, .ov > .pnl { animation: popIn 0.16s ease-out; }
@@ -232,10 +234,14 @@ button.icon { width: 44px; padding: 0; font-size: 22px; }
 .x .ic { width: 20px; height: 20px; }
 #pauseC { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 22px; }
 #pauseC small { font-size: 18px; opacity: 0.85; }
+/* kết quả chuyến biển mở */
+#endO .card { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+#endO .card > * { margin: 0; } #endO .card > .row { margin-top: 4px; } #endO .big { line-height: 1; }
+#endR:empty { display: none; } #endR { display: flex; flex-direction: column; gap: 9px; }
 /* kết quả màn */
 .stageEnd { max-width: 620px; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
 .stageEnd > * { flex: none; }
-.stageEnd > #seBody { flex: 0 1 auto; min-height: 0; overflow-y: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.stageEnd > #seBody { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #seWhy:empty { display: none; }
 #stageEndO.won .stageEnd h2 { display: inline-block; padding: 2px 34px 4px; color: #fff; background: var(--red); text-shadow: 0 3px 0 var(--shadow); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%, 14px 50%); }
 .bigStars { display: flex; justify-content: center; gap: 10px; margin: 2px 0 8px; }

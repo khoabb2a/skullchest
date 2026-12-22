@@ -7,7 +7,7 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
 ## 1. Game là gì
 
 - Cướp biển **không gian**, pixel 3D cho điện thoại (iOS/Android qua Capacitor), bản web để thử. Miễn phí, không trả tiền để thắng.
-  Nhánh `main` là bản biển cũ; bản không gian ở nhánh `space` (từ 17/12/2026).
+  Làm việc ở nhánh `space`; nhánh `main` là bản đang chạy ở skullchest.vercel.app (bản không gian từ 22/12/2026), chỉ gộp khi Khoa duyệt.
 - GDD v2: chương → màn 2–4 phút (cướp hàng, diệt hạm, đuổi thuyền vàng, chiếm đảo, boss), 3 sao mỗi màn, rương chương. Có 4 chương, 40 màn.
 - Người chơi **tự lái**; vũ khí **tự bắn** khi địch nằm trong góc và tầm của vị trí lắp. Không tự lái, không treo máy.
   Chiến lợi phẩm **xếp chồng trên boong** ở mọi màn: chở càng nhiều càng chậm, trúng đạn rơi món trên cùng.
@@ -22,13 +22,25 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
 - Phong cách: cảnh 3D render độ phân giải thấp (~300 dòng pixel) + viền tối + toon bốn bậc + hoà sắc (dither) khoá theo lưới thế giới.
   Phe ta xanh ngọc, địch đỏ: quầng sáng dưới tàu, lửa động cơ và đạn đều theo màu phe. Bảng màu ở `src/render/palette.ts`.
 - Giao diện ngoài trận: màn đầu, trạm nhà (6 công trình mở các trang), tinh đồ 6 vùng, bản đồ chương, trang bị, phi thuyền ở Xưởng là
-  tranh 2D **dựng bằng code** (tools/artlab vẽ bằng chính bộ vẽ 3D của game rồi hạ về lưới pixel). Cài vào màn hình chính (PWA) để
-  chơi toàn màn hình; điện thoại dựng đứng thì nhắc xoay ngang.
+  tranh 2D **dựng bằng code** (tools/artlab vẽ bằng chính bộ vẽ 3D của game rồi hạ về lưới pixel), tách lớp để **cảnh chuyển động**
+  (ui/live). Cài vào màn hình chính (PWA) để chơi toàn màn hình; điện thoại dựng đứng thì nhắc xoay ngang.
+
+**Quy tắc giao diện (Khoa yêu cầu 22/12/2026, áp cho mọi trang mới):**
+
+- Mỗi trang vừa **một màn hình, không cuộn**: lưới chia theo khổ trống (`.hubBody` là container, dùng `cqw`/`cqh`), danh sách dài thì chia trang.
+- Trên trang chỉ có **hình và số**. Câu chữ nằm trong cửa sổ chi tiết (`Pop`, ui/pop.ts), chạm vào món, tàu, kỹ năng, nhiệm vụ mới hiện.
+  Mỗi con số có `title` là tên của nó: trong cửa sổ chi tiết tên tự hiện cạnh số, ngoài trang chạm vào số thì hiện ở mép trên.
+- Mọi cửa sổ **bấm ra ngoài là đóng**: khai báo trong `dismissable([...])` ở `main.ts` (cái nằm trên đứng trước). Quảng cáo đang chạy và lời mời
+  hồi sinh cố ý không đóng kiểu này. Khung phải chừa chỗ trống để bấm (`.ov.sheet` chừa 44 px hai bên).
+- Việc không lấy lại được (phân rã) phải chạm hai lần.
+- Màn chờ, màn đầu, trạm, bản đồ phải có chuyển động; máy bật "giảm chuyển động" thì đứng yên. Nút không được phóng to thu nhỏ liên tục
+  (dùng quầng sáng, biểu tượng nhún), để dễ chạm và bộ kiểm bấm được.
+- Màn thấp hơn 360 px hoặc hẹp hơn 667 px: `--z` (`fitUi` trong `main.ts`) thu nhỏ đều cửa sổ và thanh nút, HUD trong trận giữ nguyên.
 
 ## 2. Ba điều không thương lượng
 
 1. **Cảnh 3D, hiệu ứng, âm thanh, nhạc và tranh bằng code.** Không nạp mô hình, âm thanh, nhạc. Tranh giao diện sinh bằng
-   `npm run art3d` (→ `src/art/*.png`, `public/icons/`, `src/ui/shipAnchors.ts`) rồi `src/ui/art.ts` tự sinh. Còn hai tấm tranh AI:
+   `npm run art3d` (→ `src/art/*.png`, `public/icons/`, `src/ui/shipAnchors.ts`, `src/ui/live/sceneMeta.ts`) rồi `src/ui/art.ts` tự sinh. Còn hai tấm tranh AI:
    biểu tượng món đồ và chân dung thủy thủ (`art/src/*.webp`, `npm run art`); tranh biển cũ cất ở `art/sea/`. Font: VT323
    (`@fontsource/vt323`). `npm run build` chạy `tools/check-assets.mjs`: chặn âm thanh, mô hình, ảnh nằm ngoài `assets/` và `icons/`,
    ảnh vượt 3 MB.
@@ -63,16 +75,19 @@ src/
   audio/     sfx.ts (hiệu ứng), music.ts (nhạc nền sinh bằng Web Audio, 9 bài theo nơi)
   input/     input.ts — cần lái ảo, WASD theo hướng màn hình, chuột giữ-để-lái, chạm đánh dấu mục tiêu
   net/       coop.ts — lockstep hai máy, kênh Supabase Realtime, dự phòng BroadcastChannel (`?coop=local`)
-  ui/        hud.ts, screens.ts (chọn tàu, thẻ, trạm nhà và các trang, tinh đồ, bản đồ chương, kết quả), trialScreens.ts (Thử thách,
-             Chợ trạm, nhiệm vụ tuần), maps.ts (toạ độ trên tranh), shipArt.ts, itemArt.ts, icons.ts (biểu tượng từ bitmap chữ),
-             tips.ts, pwa.ts, art.ts và shipAnchors.ts (tự sinh)
+  ui/        hud.ts, hub.ts (HubScreen: trạm nhà, khung trang, mọi hành động data-act), screens.ts (thẻ lên cấp, chọn tàu đầu, tinh đồ, bản đồ
+             chương, bảng kết quả), pop.ts (cửa sổ chi tiết `Pop`, `dismissable`), kit.ts (chip, vạch, vòng tiến độ, giá, `bindActs`),
+             pages/ (yard, gear, works, daily, trials: mỗi file dựng HTML của trang và các cửa sổ `*_POPS` "loại:id"; types.ts),
+             live/ (cảnh động: engine.ts lớp `Live` + sao, bụi, lửa, nổ, sét; title, home, maps, warp là màn chờ vào trận; sceneMeta.ts tự sinh),
+             pics.ts, maps.ts (toạ độ trên tranh, tinh lộ, `keepIn`), shipArt.ts, itemArt.ts, icons.ts + iconsUi.ts (biểu tượng từ bitmap chữ),
+             tips.ts, pwa.ts, art.ts và shipAnchors.ts (tự sinh); kiểu dáng: style.css (nền, HUD, cảnh, bản đồ), ui/hub.css (trang, cửa sổ)
   platform/  storage.ts (localStorage; đổi sang Capacitor Preferences khi lên app), ads.ts (quảng cáo thưởng, gói bỏ quảng cáo),
              leaderboard.ts (bảng xếp hạng vô tận trên Supabase)
   vendor/pixelfx/  bản chép MIT của patch-gg/pixelfx (core + water, explosions, projectiles)
 tools/       artlab/ (xưởng tranh: models, paint, scenes), art3d.mjs, art.mjs, art-index.mjs, check-assets.mjs,
              bot.ts (bot lái dùng chung), spend.ts (bot tiêu tiền), balance-sim.ts, stage-sim.ts, trial-sim.ts, life-sim.ts,
              ship-balance.ts, coop-check.ts, visual-check.mjs, shots.mjs, input-check.mjs, ui-check.mjs,
-             fit-check.mjs, gallery.mjs
+             fit-check.mjs, ui-kit.mjs (đồ nghề chung của hai bộ kiểm giao diện), gallery.mjs
 ```
 
 - Logic chạy bước cố định 1/30 giây (`BALANCE.fixedDt`); phần vẽ nội suy giữa hai bước.
@@ -80,8 +95,8 @@ tools/       artlab/ (xưởng tranh: models, paint, scenes), art3d.mjs, art.mjs
   `view.screenDirToWorld()`. Lõi tự giảm ga khi quay gấp và hỗ trợ men bờ (`BALANCE.steer`). Va chạm dò 3 điểm dọc thân.
 - Lõi phát `state.events` mỗi bước; `main.ts` biến sự kiện thành hiệu ứng, âm thanh, thông báo. Hành động ngoài bước
   (chọn thẻ, tuyệt kỹ, mua bán, cướp) gọi qua `act()` trong `main.ts`.
-- Chế độ trong `main.ts`: title → starter → hub (trạm nhà; trang mở đè lên) → world (tinh đồ) → map (bản đồ chương) → play → revive
-  (mời xem quảng cáo) / trade / pause → end. Màn chương dùng lệnh `finishStage`, vô tận `finishEndless`, thử thách `finishTrial`,
+- Chế độ trong `main.ts`: title → starter → hub (trạm nhà; trang mở đè lên) → world (tinh đồ) → map (bản đồ chương) → `sail()` (màn chờ nhảy
+  không gian, chạm để bỏ qua) → play → revive (mời xem quảng cáo) / trade / pause → end. Màn chương dùng lệnh `finishStage`, vô tận `finishEndless`, thử thách `finishTrial`,
   chuyến biển mở `finishRun`.
 - Màn thử thách là `StageDef` sinh từ id (`dg-gold:395`, `tw-12`, `bh-kraken-2`, `ar-37`, `endless`): `stageById` nhận cả, nên trận, nhật ký
   chạy lại, bot và HUD dùng chung hệ màn. `def.chapter === 0` nghĩa là không thuộc chương (HUD không hiện sao).
@@ -106,7 +121,7 @@ tools/       artlab/ (xưởng tranh: models, paint, scenes), art3d.mjs, art.mjs
 - Lớp phủ pha trong không gian tuyến tính: màu sáng trong suốt trên nền tối hiện rất đậm, nên giữ opacity thấp.
 - Hiệu ứng mới: import trong `src/vendor/pixelfx/registry.js` + cấu hình trong `fxlayer.ts`.
 - Kiểm thử trong trình duyệt qua `window.__rdl` (cuối `main.ts`): `stage(id)`, `unlock(id)`, `fast(giây, điều kiện)`, `cmd(lệnh)`, `grant()`,
-  `spawnNear()`, `hazard()`, `verifyReplay()`, `drawCalls`.
+  `spawnNear()`, `hazard()`, `popup("loại:id")`, `verifyReplay()`, `drawCalls`. `stage()` vào thẳng trận, không qua màn chờ.
 
 ## 4. Ngân sách hiệu năng
 
@@ -128,8 +143,9 @@ npm run ship-balance       # khi đụng chỉ số tàu, tiến hóa — bốn 
 npm run coop-check         # khi đụng src/core — hai máy khớp từng bit, không dùng hàm toán của trình duyệt
 npm run art3d              # khi đổi mô hình tàu, công trình, tranh (ONLY=ships,trials chạy riêng)
 npm run build              # gồm check-assets (+ sinh sw.js cho bản cài vào màn hình chính)
-npm run ui-check           # khi đụng ui/, main.ts, core/profile.ts — 3 cỡ màn hình (ONLY=mobile, PART=sea|meta chạy riêng) (.tmp/ui/)
-npm run fit-check          # khi đụng ui/ hoặc style.css — mọi nút nằm trọn màn hình ở điện thoại nhỏ (.tmp/fit/)
+npm run ui-check           # khi đụng ui/, main.ts, core/profile.ts — chơi qua mọi chức năng ở 3 cỡ màn hình (ONLY=mobile, PART=sea|meta chạy riêng) (.tmp/ui/)
+npm run fit-check          # khi đụng ui/, style.css, hub.css hoặc chữ trong src/data — 5 cỡ màn hình, ~475 cửa sổ chi tiết: nút nằm trọn màn hình,
+                           # không khung nào phải cuộn, bấm ra ngoài là đóng (ONLY=740 chạy một cỡ) (.tmp/fit/)
 npm run visual-check       # khi đụng render/ui — xem ảnh trong .tmp/screenshots/
 npm run input-check        # khi đụng input/, core/ship.ts, phần lái trong core/game.ts
 npm run gallery            # khi đụng mô hình (.tmp/gallery/)

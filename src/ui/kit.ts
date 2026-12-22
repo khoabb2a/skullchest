@@ -1,6 +1,6 @@
 import { RES_KEYS, type Resources } from "../core/profile";
 import type { Cost } from "../data/progression";
-import { STAT_NAME } from "../data/gear";
+import { STAT_NAME, type GearSetDef } from "../data/gear";
 import type { StatusEffectType } from "../data/types";
 import type { Mods } from "../data/upgrades";
 import { icon } from "./icons";
@@ -53,6 +53,9 @@ export function modText(v: number, stat: string): string {
 }
 export const modChip = (v: number, stat: keyof Mods, cls = ""): string => chip(STAT_ICON[stat], modText(v, stat), STAT_NAME[stat], cls);
 export const modChips = (m: Partial<Mods>, cls = ""): string => (Object.entries(m) as [keyof Mods, number][]).filter(([, v]) => v > 0.0005).map(([k, v]) => modChip(v, k, cls)).join("");
+
+/** Thưởng của bộ trang bị: mốc 2, 4, 6 món rồi chỉ số; mốc đã đủ món thì sáng lên. */
+export const setBonus = (B: GearSetDef, worn: number): string => `<div class="setL" style="--sc:${B.color}">${B.bonus.map((b) => `<span class="${worn >= b.n ? "on" : ""}" title="Đủ ${b.n} món"><b>${b.n}</b>${b.mods ? modChips(b.mods) : ""}${b.element ? chip(STATUS_ICON[b.element.type][0], `${Math.round(b.element.chance * 100)}%`, STATUS_ICON[b.element.type][1]) : ""}</span>`).join("")}</div>`;
 
 /** Vạch cấp: n ô sáng trên tổng số. */
 export const pips = (n: number, max: number, cls = ""): string => `<span class="pips${cls ? ` ${cls}` : ""}" role="img" aria-label="${n} trên ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;

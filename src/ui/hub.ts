@@ -75,6 +75,7 @@ export class HubScreen {
   sheet: HubNav | null = null;
   /** Tab đang mở ở trang Thử thách. */
   trialTab: TrialTab = "endless";
+  private questHtml = "";
   private readonly ui: HubUi = { ship: "", slot: "", skin: "", evo: "a", bagPage: 0, bagSlot: "", sure: "", w: 600, h: 280 };
 
   constructor(
@@ -185,9 +186,13 @@ export class HubScreen {
     $("sailNext").innerHTML = sd ? `<b>${esc(sd.id)}</b><span class="${pw < sd.power * 0.8 ? "no" : ""}">${ic("pow")}${sd.power}</span>` : "";
     $("mapB").classList.toggle("dot", !!D.voyage);
     const qb = $("hubQuest");
-    qb.innerHTML = questCard(p);
-    qb.hidden = !qb.innerHTML;
-    bindActs(qb, (a, id, v) => this.act(a, id, v));
+    // chỉ dựng lại khi nội dung đổi, để thẻ không trượt vào lại sau mỗi lần chạm
+    const card = questCard(p);
+    if (card !== this.questHtml) {
+      this.questHtml = qb.innerHTML = card;
+      bindActs(qb, (a, id, v) => this.act(a, id, v));
+    }
+    qb.hidden = !card;
     $("logB").hidden = !p.quest.skip;
   }
 

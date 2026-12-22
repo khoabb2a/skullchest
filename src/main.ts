@@ -740,7 +740,7 @@ function showEnd(): void {
   const before = profile.best;
   if (!state.endless) report = runCommand({ t: "finishRun", result: runResult(state) }).report ?? null;
   const g = state.stats.gold;
-  const rank = g >= 1500 ? ["Huyền thoại không gian khơi", "Cờ vàng"] : g >= 700 ? ["Thuyền trưởng gan dạ", "Cờ bạc"] : ["Phi hành đoàn tập sự", "Cờ đồng"];
+  const rank = g >= 1500 ? ["Huyền thoại dải ngân hà", "Cờ vàng"] : g >= 700 ? ["Thuyền trưởng gan dạ", "Cờ bạc"] : ["Phi hành đoàn tập sự", "Cờ đồng"];
   $("endH").textContent = rank[0]!;
   const S = state.stats;
   $("endTb").innerHTML = chips(
@@ -749,7 +749,7 @@ function showEnd(): void {
   );
   $("endR").innerHTML = endReport(report);
   $("endG").innerHTML = `${ic("coin")} ${g.toLocaleString("vi-VN")}`;
-  $("endN").textContent = (report?.best ? "Kỷ lục mới! · " : before ? `Kỷ lục: ${Math.max(before, profile.best)} vàng · ` : "") + rank[1];
+  $("endN").textContent = (report?.best ? "Kỷ lục mới! · " : before ? `Kỷ lục ${short(Math.max(before, profile.best))} vàng · ` : "") + rank[1];
   hud.show(false);
   $("endO").hidden = false;
   sfx.bell();
@@ -1292,6 +1292,13 @@ dismissable([
   { id: "stageEndO", card: ".card", close: () => $("seHomeB").click(), guard: 1200 },
   { id: "endO", card: ".card", close: toHub, guard: 1200 },
 ]);
+// điện thoại không rê chuột được: chạm vào một con số có biểu tượng (ngoài các nút) là hiện tên của nó
+document.addEventListener("click", (e) => {
+  const t = (e.target as Element).closest?.<HTMLElement>("[title]");
+  if (!t || t.closest("button, #hud")) return;
+  const v = t.textContent?.trim() ?? "";
+  say(`${t.title[0]!.toUpperCase()}${t.title.slice(1)}${v ? `: ${v}` : ""}`);
+});
 addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (mode === "play" && state.choice && k >= "1" && k <= "4") {
@@ -1428,7 +1435,14 @@ Object.assign(window, {
       if (!profile.ship) runCommand({ t: "chooseStarter", ship: "sloop" });
       startStage(id ?? currentStage(profile));
     },
-    map: () => toMap(),
+    map: (id?: string) => toMap(id),
+    /** Kiểm thử: mã của mọi thành tựu và mọi màn. */
+    keys: { ach: ACHIEVEMENTS.map((a) => a.id), stages: STAGES.map((s) => s.id) },
+    /** Kiểm thử: mở cửa sổ chi tiết "loại:id" (weapon:mortar, floor:35, evolve:brig...); trả về có mở được không. */
+    popup: (key: string) => {
+      hub.popup(key);
+      return Pop.isOpen;
+    },
     /** Kiểm thử: mở mọi màn tới trước màn này (gắn 2 sao). */
     unlock: (id: string) => {
       for (const d of STAGES) {
