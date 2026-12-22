@@ -71,7 +71,8 @@ src/
   vendor/pixelfx/  bản chép MIT của patch-gg/pixelfx (core + water, explosions, projectiles)
 tools/       artlab/ (xưởng tranh: models, paint, scenes), art3d.mjs, art.mjs, art-index.mjs, check-assets.mjs,
              bot.ts (bot lái dùng chung), spend.ts (bot tiêu tiền), balance-sim.ts, stage-sim.ts, trial-sim.ts, life-sim.ts,
-             ship-balance.ts, coop-check.ts, visual-check.mjs, shots.mjs, input-check.mjs, ui-check.mjs, gallery.mjs
+             ship-balance.ts, coop-check.ts, visual-check.mjs, shots.mjs, input-check.mjs, ui-check.mjs,
+             fit-check.mjs, gallery.mjs
 ```
 
 - Logic chạy bước cố định 1/30 giây (`BALANCE.fixedDt`); phần vẽ nội suy giữa hai bước.
@@ -128,6 +129,7 @@ npm run coop-check         # khi đụng src/core — hai máy khớp từng bit
 npm run art3d              # khi đổi mô hình tàu, công trình, tranh (ONLY=ships,trials chạy riêng)
 npm run build              # gồm check-assets (+ sinh sw.js cho bản cài vào màn hình chính)
 npm run ui-check           # khi đụng ui/, main.ts, core/profile.ts — 3 cỡ màn hình (ONLY=mobile, PART=sea|meta chạy riêng) (.tmp/ui/)
+npm run fit-check          # khi đụng ui/ hoặc style.css — mọi nút nằm trọn màn hình ở điện thoại nhỏ (.tmp/fit/)
 npm run visual-check       # khi đụng render/ui — xem ảnh trong .tmp/screenshots/
 npm run input-check        # khi đụng input/, core/ship.ts, phần lái trong core/game.ts
 npm run gallery            # khi đụng mô hình (.tmp/gallery/)

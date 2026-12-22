@@ -852,6 +852,9 @@ export class WorldScreen {
         return `<span class="shipMark" style="left:${(L.box[0] + L.box[2]) / 2}%;top:${(L.box[1] + L.box[3]) / 2}%" aria-hidden="true">${ic(`s_${p.ship || "sloop"}`)}</span>`;
       })();
     $("worldMarks").querySelectorAll<HTMLButtonElement>(".rmark").forEach((b) => {
+      // máy hẹp (iPhone SE) cắt hai mép tranh: nhãn sát mép thì kéo vào trong màn hình
+      const r = b.getBoundingClientRect(), dx = r.left < 6 ? 6 - r.left : r.right > window.innerWidth - 6 ? window.innerWidth - 6 - r.right : 0;
+      if (dx) b.style.marginLeft = `${Math.round(dx)}px`;
       b.onclick = () => {
         this.sel = Number(b.dataset.r);
         this.render();

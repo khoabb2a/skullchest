@@ -15,6 +15,7 @@
     "shots": "vite build && node tools/shots.mjs",
     "input-check": "vite build && node tools/input-check.mjs",
     "ui-check": "vite build && node tools/ui-check.mjs",
+    "fit-check": "vite build && node tools/fit-check.mjs",
     "gallery": "vite build && node tools/gallery.mjs",
     "stage-sim": "tsx tools/stage-sim.ts",
     "art": "node tools/art.mjs",

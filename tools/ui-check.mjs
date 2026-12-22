@@ -542,6 +542,16 @@ async function run(name, width, height, touch) {
     await page.click("#seTrialB");
     await wait(400);
     check(await ev(() => window.__rdl.mode === "hub" && !!document.querySelector('.segs button.on[data-id="dungeon"]')), "Về Thử thách: đúng tab Phó bản");
+    // hết lượt: xem quảng cáo mẫu để thêm một lượt
+    await ev(() => { window.__rdl.profile.meta.trials.runs.gold = 2; window.__rdl.hub(); });
+    await tab("dungeon");
+    await act("extraRun", "gold").click();
+    await wait(300);
+    check((await page.locator("#adO").isVisible()) && (await inView("#adO .row button")), "hiện quảng cáo mẫu, nút nằm trong màn hình");
+    await shot("ad");
+    await page.locator("#adOkB:not([disabled])").click({ timeout: 15000 });
+    await wait(300);
+    check(await P(() => window.__rdl.profile.meta.trials.extra.gold === 1) && (await act("playTrial").first().innerText()).includes("1 lượt"), "xem xong được thêm một lượt phó bản");
     await tab("tower");
     await shot("trial-tower");
     await act("playTrial", "tw-1").click();
@@ -599,7 +609,7 @@ async function run(name, width, height, touch) {
     await home();
     await page.click("#coopSideB");
     await wait(300);
-    check(await page.locator("#coopO").isVisible(), "mở phòng Chơi chung");
+    check((await page.locator("#coopO").isVisible()) && (await inView("#coopO .row:not([hidden]) button")), "mở phòng Chơi chung, nút nằm trong màn hình");
     await shot("coop");
     await page.click("#coopCloseB");
     await wait(200);

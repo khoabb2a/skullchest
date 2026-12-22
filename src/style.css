@@ -724,14 +724,20 @@ button.chest:disabled { cursor: default; transform: none; }
 #reviveO, #adO { display: grid; place-items: center; background: rgba(6, 8, 22, 0.72); z-index: 30; }
 #reviveO[hidden], #adO[hidden] { display: none; }
 .adBox { max-width: 420px; padding: 16px 18px; text-align: center; display: flex; flex-direction: column; gap: 8px; }
-.adBox .row { justify-content: center; }
+.adBox { max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); overflow-y: auto; }
+.adBox h2, .adBox p { margin: 0; }
+.adBox .row { justify-content: center; margin: 0; }
+.adBox button:disabled { opacity: 0.4; box-shadow: none; }
+@media (max-height: 460px) { .adBox { gap: 5px; padding: 8px 16px 10px; } .adBox h2 { font-size: 26px; } .adBox .adLeft { font-size: 34px; } }
 .adLeft { font-size: 46px; color: #5ff0ff; line-height: 1; }
 
 /* chơi chung: phòng chờ, nhãn đồng đội, nút của khách */
 .ov.dlg { display: grid; place-items: center; background: rgba(6, 8, 22, 0.72); z-index: 30; }
 .ov.dlg[hidden] { display: none; }
-.coopBox { max-width: 470px; display: flex; flex-direction: column; gap: 8px; text-align: center; }
-.coopBox .row { justify-content: center; }
+.coopBox { max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); overflow-y: auto; max-width: 470px; display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.coopBox .row { justify-content: center; margin: 0; }
+.coopBox h2, .coopBox p { margin: 0; }
+@media (max-height: 460px) { .coopBox { gap: 5px; } .coopBox .roomCode { font-size: 34px; } .coopBox p { font-size: 18px; line-height: 1.15; } }
 .coopBox input { font: inherit; font-size: 22px; text-transform: uppercase; text-align: center; width: 96px; padding: 4px 6px; }
 .roomCode { font-size: 46px; line-height: 1; letter-spacing: 0.18em; color: #5ff0ff; }
 .tag.mate { color: #5ff0ff; }
@@ -827,3 +833,11 @@ button.pchest.done img { filter: grayscale(1) brightness(0.6); }
   .tower { grid-template-columns: 128px minmax(0, 1fr); }
   .arenaTop .rank b { font-size: 36px; }
 }
+
+@media (max-width: 760px) { .rmark { font-size: 15px; padding: 2px 7px; } }
+/* bảng kết quả: nút luôn nằm trong màn hình, phần giữa cuộn khi máy thấp */
+.card.stageEnd { display: flex; flex-direction: column; overflow: hidden; }
+.card.stageEnd > * { flex: none; }
+.card.stageEnd > #seBody { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.card.stageEnd > .row { margin-top: 8px; }
+@media (max-height: 460px) { .card.stageEnd { padding: 10px 16px 12px; } .card.stageEnd .bigStars .ic { width: 32px; height: 32px; } .card.stageEnd > .row { margin-top: 4px; } }

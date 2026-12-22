@@ -73,7 +73,7 @@ export interface WorldRegionLayout {
 
 export const WORLD_LAYOUT: Record<number, WorldRegionLayout> = {
   1: { box: [0, 43, 27, 86], label: [14, 40] },
-  2: { box: [16, 4, 48, 46], label: [32, 45] },
+  2: { box: [16, 4, 48, 46], label: [42, 45] },
   3: { box: [30, 57, 58, 92], label: [46, 60] },
   4: { box: [52, 3, 92, 40], label: [73, 12] },
   5: { box: [58, 42, 80, 79], label: [69, 45] },

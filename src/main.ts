@@ -737,7 +737,7 @@ function togglePause(): void {
   }
   if (mode === "play") {
     mode = "pause";
-    $("pauseC").innerHTML = state.stage ? `<p>${state.stage.def.id} ${state.stage.def.name}: ${goalLine(state.stage.def.id)}</p>` : "";
+    $("pauseC").innerHTML = state.stage ? `<p>${state.stage.def.chapter ? `${state.stage.def.id} ` : ""}${state.stage.def.name}: ${goalLine(state.stage.def.id)}</p>` : "";
     $("quitB").textContent = state.stage ? "Rút lui (thua màn)" : "Kết thúc chuyến";
     $("pauseO").hidden = false;
   } else if (mode === "pause") {
