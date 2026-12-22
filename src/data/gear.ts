@@ -92,12 +92,23 @@ export const SALVAGE: Cost[] = [{ gold: 15, iron: 1 }, { gold: 40, iron: 2 }, { 
 /** Túi đồ tối đa (đầy thì món mới tự phân rã). */
 export const BAG_SIZE = 60;
 
-/** Rơi đồ khi thắng màn: số món và tỉ lệ phẩm chất theo chương; lần đầu chắc chắn ≥ Lục, boss lần đầu ≥ Lam. */
+/** Rơi đồ khi thắng màn: số món và tỉ lệ phẩm chất theo chương. */
 export const GEAR_DROPS = {
   perWin: 1,
   bonusPerStar3: 1,
-  /** Tỉ lệ Trắng, Lục, Lam, Tím, Vàng (chương 1). */
-  odds: [0.62, 0.28, 0.08, 0.02, 0],
-  firstMin: 1,
-  bossFirstMin: 2,
+  /** Tỉ lệ Trắng, Lục, Lam, Tím, Vàng theo chương (chương sau bảng cuối dùng bảng cuối). */
+  odds: [
+    [0.62, 0.28, 0.08, 0.02, 0],
+    [0.4, 0.36, 0.18, 0.06, 0],
+    [0.22, 0.36, 0.28, 0.125, 0.015],
+    [0.1, 0.29, 0.36, 0.205, 0.045],
+  ],
+  /** Lần thắng đầu chắc chắn ít nhất phẩm chất này, theo chương (màn thường, màn boss). */
+  firstMin: [1, 1, 2, 2],
+  bossFirstMin: [2, 3, 3, 4],
+};
+/** Bảng rơi đồ của một chương. */
+export const dropTable = (chapter: number): { odds: number[]; first: number; boss: number } => {
+  const i = Math.max(0, Math.min(GEAR_DROPS.odds.length, chapter) - 1);
+  return { odds: GEAR_DROPS.odds[i]!, first: GEAR_DROPS.firstMin[i]!, boss: GEAR_DROPS.bossFirstMin[i]! };
 };

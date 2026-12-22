@@ -131,6 +131,16 @@ export function mineGeometry(): THREE.BufferGeometry {
   return b.build()!;
 }
 
+/** Thùng plasma cháy của Ong Lửa. */
+export function raftGeometry(): THREE.BufferGeometry {
+  const b = new Builder();
+  b.cyl(0.26, 0.26, 0.46, 8, 0xff8a2a, { y: -0.1 }, 1.5);
+  for (const y of [-0.1, 0.3]) b.cyl(0.31, 0.31, 0.08, 8, 0x2a2024, { y });
+  b.cone(0.16, 0.42, 6, 0xffd36a, { y: 0.4 }, 2.4);
+  b.cone(0.24, 0.3, 6, 0xff5a2a, { y: 0.38 }, 1.9);
+  return b.build()!;
+}
+
 /** Hình đạn theo kiểu vẽ trong dữ liệu vũ khí. */
 /**
  * Hình đạn theo kiểu và phe. Đạn tự phát sáng: đạn ta vàng trắng, đạn địch đỏ cam, để giữa trận vẫn

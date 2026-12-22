@@ -704,6 +704,15 @@ button.chest:disabled { cursor: default; transform: none; }
 /* Trang phục: ô màu */
 .skins { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .skin { width: 104px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; }
+.evos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0; }
+.evo { display: flex; flex-direction: column; gap: 3px; padding: 6px; background: #1a1f40; border: 2px solid var(--edge); }
+.evo > b { font-weight: 400; font-size: 21px; color: var(--ink); line-height: 1; }
+.evo small { font-size: 16px; line-height: 1.1; }
+.evo .evoPic { width: 100%; max-width: 176px; margin: 0 auto; image-rendering: pixelated; }
+.evo .evoSk { display: grid; grid-template-columns: 24px 1fr; gap: 6px; align-items: start; }
+.evo .evoSk .ic { width: 24px; height: 24px; }
+.evo button { margin-top: auto; }
+.respec { opacity: 0.9; }
 .skin .skinPic { width: 92px; height: auto; }
 .skin i { width: 70px; height: 5px; display: block; border: 1px solid var(--shadow); }
 .skin.on { outline: 3px solid #5ff0ff; }

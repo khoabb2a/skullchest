@@ -9,6 +9,14 @@ export const SKILL_INFO: Record<SkillId, { name: string; short: string; desc: st
   focusVolley: { name: "Loạt đạn tập trung", short: "Loạt pháo", desc: `Mọi khẩu có mục tiêu bắn ngay, +${Math.round((BALANCE.skills.focusVolley.damageMult - 1) * 100)}% sát thương`, icon: "volley" },
   dash: { name: "Phóng vút", short: "Phóng vút", desc: `Phóng vụt về trước, miễn thương ${String(BALANCE.skills.dash.invuln).replace(".", ",")} giây`, icon: "dash" },
   barrage: { name: "Pháo kích", short: "Pháo kích", desc: `${BALANCE.skills.barrage.shells} quả đạn cối rơi quanh mục tiêu gần nhất`, icon: "barrage" },
+  decoy: { name: "Ảo ảnh", short: "Ảo ảnh", desc: "Thả hình nhân ánh sáng kéo mọi hỏa lực 3 giây; tan vỡ thì tê liệt địch sát nó", icon: "skDecoy" },
+  fireraft: { name: "Bè lửa", short: "Bè lửa", desc: `Thả ${BALANCE.skills.fireraft.count} thùng plasma cháy sau đuôi, nổ lan và gây Cháy`, icon: "skRaft" },
+  hook: { name: "Tia kéo", short: "Tia kéo", desc: "Hút mọi hàng trôi quanh tàu, giật 2 món từ tàu buôn gần nhất", icon: "skHook" },
+  bulwark: { name: "Khiên đồng", short: "Khiên đồng", desc: `Giảm ${Math.round((1 - BALANCE.skills.bulwark.mult) * 100)}% sát thương trong 4 giây, bật một phần đạn về phía địch`, icon: "skWall" },
+  anchor: { name: "Thả neo", short: "Thả neo", desc: "Đứng yên 5 giây: giáp dày thêm, mọi khẩu bắn nhanh gấp đôi", icon: "skAnchor" },
+  lance: { name: "Đại pháo mũi", short: "Đại pháo", desc: "Một phát siêu xa từ mũi tàu, xuyên thẳng mọi tàu trên đường", icon: "skLance" },
+  bribe: { name: "Mua chuộc", short: "Mua chuộc", desc: `Trả ${BALANCE.skills.bribe.gold} vàng: đội tuần tra gần đó ngừng bắn 6 giây, bớt 1 sao truy nã`, icon: "skBribe" },
+  rockets: { name: "Giàn hỏa tiễn", short: "Hỏa tiễn", desc: `${BALANCE.skills.rockets.count} hỏa tiễn xòe quạt tự tìm địch`, icon: "skRocket" },
   lockHold: { name: "Khóa kho", short: "Khóa kho", desc: `${BALANCE.skills.lockHold.duration} giây trúng đạn không rơi hàng`, icon: "lockHold" },
 };
 

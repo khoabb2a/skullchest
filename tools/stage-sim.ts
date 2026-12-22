@@ -20,6 +20,7 @@ import { emptyInput, type CardOffer, type GameState, type Loadout, type PlayerIn
 import { currentQuest } from "../src/core/quests";
 import { QUESTS } from "../src/data/quests";
 import { WEAPONS } from "../src/data/weapons";
+import { SHIP_LEVELS } from "../src/data/progression";
 
 const DT = BALANCE.fixedDt;
 
@@ -171,7 +172,8 @@ export function playStage(def: StageDef, seed: number, loadout: Loadout, rec?: R
       // kỹ năng riêng khi có địch gần; Vá tàu khi yếu. Lướt sóng chỉ để thoát thân (máu dưới nửa, phía trước trống),
       // không dùng khi đánh boss: lướt ra xa là mất nhịp bắn.
       const sig = st.loadout.signature;
-      if (near && (sig !== "dash" || (def.kind !== "boss" && p.hp < p.cls.maxHp * 0.5 && clearAhead(st, 12)))) input.skills = [sig];
+      const evoOk = sig === "hook" ? st.loot.length > 0 || st.ships.some((s) => s.faction === "merchant" && Math.hypot(s.x - p.x, s.z - p.z) < 12) : sig === "lance" ? !!near && Math.abs(angDiff(p.a, heading(near.x - p.x, near.z - p.z))) < 0.2 : true;
+      if (evoOk && (near || sig === "hook") && (sig !== "dash" || (def.kind !== "boss" && p.hp < p.cls.maxHp * 0.5 && clearAhead(st, 12)))) input.skills = [sig];
       if (p.hp < p.cls.maxHp * 0.35 && st.cargo.length) input.skills = [...input.skills, "patch"];
     }
     const q = quantize(input);
@@ -183,16 +185,16 @@ export function playStage(def: StageDef, seed: number, loadout: Loadout, rec?: R
   return { st, won: S.result === "won", stars: starCount(S), time: S.doneAt, levels };
 }
 
-export function loadoutFor(ship: string, level: number): Loadout {
+export function loadoutFor(ship: string, level: number, branch: "" | "a" | "b" = ""): Loadout {
   const p = newProfile();
-  p.ships[ship] = { level, branch: "" };
+  p.ships[ship] = { level, branch: level >= 5 ? branch || "a" : "" };
   p.ship = ship;
   return loadoutFromProfile(p);
 }
 
 /** Cấu hình có lực chiến đúng bằng mức cho trước: cộng đều sát thương, máu, tốc độ bắn như trang bị thật. */
-export function loadoutAt(ship: string, level: number, power: number): Loadout {
-  const base = loadoutFor(ship, level);
+export function loadoutAt(ship: string, level: number, power: number, branch: "" | "a" | "b" = ""): Loadout {
+  const base = loadoutFor(ship, level, branch);
   let lo = 0, hi = 12;
   const make = (g: number): Loadout => {
     const L = structuredClone(base);
@@ -220,10 +222,10 @@ const SHIPS4 = ["sloop", "brig", "frigate", "junk"];
 let bad = 0;
 const only = process.env.ONLY?.split(",");
 for (const def of STAGES.filter((s) => !only || only.includes(s.id) || only.includes(`c${s.chapter}`))) {
-  const level = def.chapter > 1 ? 4 : def.n <= 2 ? 1 : def.n <= 5 ? 2 : def.n <= 8 ? 3 : 4;
+  const level = def.chapter > 3 ? 7 : def.chapter > 2 ? 5 : def.chapter > 1 ? 4 : def.n <= 2 ? 1 : def.n <= 5 ? 2 : def.n <= 8 ? 3 : 4;
   const parts: string[] = [];
   for (const ship of SHIPS4) {
-    const logs = [1, 2, 3, 4].map((k) => playStage(def, 7000 + def.chapter * 1000 - 1000 + def.n * 31 + k, def.chapter > 1 ? loadoutAt(ship, level, def.power) : loadoutFor(ship, level)));
+    const logs = [1, 2, 3, 4].map((k) => playStage(def, 7000 + def.chapter * 1000 - 1000 + def.n * 31 + k, def.chapter > 1 ? loadoutAt(ship, level, def.power, k % 2 ? "a" : "b") : loadoutFor(ship, level)));
     const wins = logs.filter((l) => l.won);
     const t = median(wins.map((l) => l.time));
     parts.push(`${ship.slice(0, 4)} ${wins.length}/4 · ${Number.isFinite(t) ? Math.round(t) + "s" : "—"} · ${median(logs.map((l) => l.stars))}★ · nổ ${logs.map((l) => l.st.stats.timesSunk).join("")} · máu ${Math.round(100 * median(logs.map((l) => l.st.stage!.hpAtEnd)))}% · lv ${median(logs.map((l) => l.levels))}`);
@@ -233,7 +235,7 @@ for (const def of STAGES.filter((s) => !only || only.includes(s.id) || only.incl
 }
 
 if (process.env.QUICK) process.exit(0);
-console.log("\nCả chương với hồ sơ (Xuồng, bot tiêu tiền qua lệnh, mỗi màn chơi tới khi thắng, tối đa 3 lần):");
+console.log("\nCả bốn chương với hồ sơ (bot tiêu tiền qua lệnh; thiếu lực chiến thì cày lại màn cũ):");
 function spend(prof: { p: Profile }): string[] {
   const did: string[] = [];
   const tryDo = (label: string, cmd: Command): void => {
@@ -243,12 +245,16 @@ function spend(prof: { p: Profile }): string[] {
       did.push(label);
     }
   };
-  for (let guard = 0; guard < 6; guard++) {
+  for (let guard = 0; guard < 14; guard++) {
     const before = did.length;
     // nhiệm vụ đóng tàu thứ hai: để dành vàng, không nâng cấp khác
     const saving = currentQuest(prof.p)?.kind === "ships";
     if (!saving) tryDo(`Cấp tàu ${prof.p.ships[prof.p.ship]!.level + 1}`, { t: "upgradeShip", ship: prof.p.ship });
-    if (prof.p.res.gold >= 350) tryDo("Pháo thủ", { t: "hire", officer: "gunner" });
+    tryDo("Tiến hóa", { t: "evolve", ship: prof.p.ship, branch: "a" });
+    for (const [o, g] of [["gunner", 350], ["marksman", 900], ["carpenter", 1400]] as const) if (prof.p.res.gold >= g) tryDo(`Sĩ quan ${o}`, { t: "hire", officer: o });
+    if (prof.p.res.gold > 1200) tryDo("Quán rượu", { t: "upgradeBuilding", building: "tavern" });
+    if (prof.p.res.gold > 1200) tryDo("Lò rèn", { t: "upgradeBuilding", building: "forge" });
+    if (prof.p.res.gold > 1500) tryDo("Drone", { t: "upgradeDrones" });
     tryDo("Bến cảng", { t: "upgradeBuilding", building: "harbor" });
     tryDo("Xưởng tàu 2", { t: "upgradeBuilding", building: "shipyard" });
     // trang bị: ghép hết, lắp món tốt nhất mỗi ô, cường hóa ô khi còn dư vàng
@@ -257,7 +263,10 @@ function spend(prof: { p: Profile }): string[] {
       if (!slotOpen(prof.p, S.id)) continue;
       const best = prof.p.gear.items.filter((x) => x.slot === S.id).sort((a, b) => b.rarity - a.rarity)[0];
       if (best && prof.p.gear.equipped[S.id] !== best.uid) tryDo("Lắp đồ", { t: "equipGear", uid: best.uid });
-      if (prof.p.res.gold > 600 && !saving) tryDo("Cường hóa", { t: "enhanceSlot", slot: S.id });
+      // để dành cho lên cấp tàu nếu sắp đủ, còn lại dồn vào ô cấp thấp nhất trước
+      const next = SHIP_LEVELS[prof.p.ships[prof.p.ship]!.level - 1]?.cost.gold ?? 0;
+      const lv = prof.p.gear.slotLv[S.id] ?? 0, low = Math.min(...GEAR_SLOTS.filter((x) => slotOpen(prof.p, x.id)).map((x) => prof.p.gear.slotLv[x.id] ?? 0));
+      for (let g = 0; g < 3 && lv + g <= low + 2 && prof.p.res.gold > Math.min(600, 300 + next * 0.2) && !saving; g++) tryDo("Cường hóa", { t: "enhanceSlot", slot: S.id });
     }
     // làm theo nhật ký thuyền trưởng: học bản vẽ, đóng tàu thứ hai, cường hóa lần đầu
     const q = currentQuest(prof.p);
@@ -281,19 +290,33 @@ function spend(prof: { p: Profile }): string[] {
 }
 const prof = { p: applyCommand(newProfile(), { t: "chooseStarter", ship: process.env.SHIP ?? "sloop" }).profile };
 let plays = 0;
+/** Chơi lại màn cũ khi lực chiến còn thiếu nhiều: mỗi lần một màn đã thắng gần nhất loại chở hàng. */
+let farmed = 0;
 for (const def of STAGES) {
-  let log: StageLog | null = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  let log: StageLog | null = null, tries = 0;
+  const did: string[] = [];
+  for (let f = 0; f < 6 && combatPower(loadoutFromProfile(prof.p)) < def.power * 0.9; f++) {
+    const old = [...STAGES].slice(0, STAGES.indexOf(def)).reverse().find((s) => s.kind !== "boss" && (prof.p.campaign.stars[s.id] ?? 0) > 0);
+    if (!old) break;
+    plays++;
+    farmed++;
+    const L = playStage(old, 9000 + plays, loadoutFromProfile(prof.p));
+    prof.p = applyCommand(prof.p, { t: "finishStage", result: stageResult(L.st) }).profile;
+    did.push(...spend(prof));
+  }
+  for (; tries < 4; tries++) {
     plays++;
     log = playStage(def, 9000 + plays, loadoutFromProfile(prof.p));
     const res = applyCommand(prof.p, { t: "finishStage", result: stageResult(log.st) });
     prof.p = res.profile;
+    did.push(...spend(prof));
     if (log.won) break;
   }
-  const did = [...new Set(spend(prof))];
+  if (!log!.won) bad++;
+  const short = [...new Set(did)].filter((x) => !x.startsWith("✓") && x !== "Lắp đồ" && x !== "Ghép đồ").join(", ");
   console.log(
-    `${def.id.padEnd(5)} ${log!.won ? "thắng" : "THUA "} ${log!.stars}★ ${Math.round(log!.time)}s · lượt chơi ${plays} · lực chiến ${combatPower(loadoutFromProfile(prof.p))}/${def.power} · thuyền trưởng cấp ${prof.p.captain.level} · nhiệm vụ ${prof.p.quest.step}/${QUESTS.length} · đồ ${prof.p.gear.items.length} · ` +
-      `${prof.p.res.gold} vàng ${prof.p.res.wood} gỗ ${prof.p.res.iron} thép ${prof.p.res.pearls} ngọc${did.length ? ` → ${did.join(", ")}` : ""}`,
+    `${def.id.padEnd(5)} ${log!.won ? "thắng" : "THUA "} ${log!.stars}★ ${Math.round(log!.time)}s lần ${tries + 1} · lượt ${plays} (cày ${farmed}) · lực chiến ${combatPower(loadoutFromProfile(prof.p))}/${def.power} · tt ${prof.p.captain.level} · tàu ${prof.p.ships[prof.p.ship]!.level} · ô ${GEAR_SLOTS.map((g) => prof.p.gear.slotLv[g.id] ?? 0).join("/")} · đồ ${GEAR_SLOTS.map((g) => prof.p.gear.items.find((x) => x.uid === prof.p.gear.equipped[g.id])?.rarity ?? "-").join("")} · ` +
+      `${prof.p.res.gold}v ${prof.p.res.wood}c ${prof.p.res.iron}t ${prof.p.res.pearls}n${short ? ` → ${short}` : ""}`,
   );
 }
 console.log("\nNhật ký đầu vào: ghi lại trận của bot, chạy lại từ seed + đầu vào, so dấu vân tay:");

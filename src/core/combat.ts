@@ -5,7 +5,7 @@ import type { Faction, HardpointDef, StatusEffectType } from "../data/types";
 import { CARD_RULES, ELEMENT_DURATION, SYNERGY } from "../data/upgrades";
 import { WEAPON_LEVEL, WEAPONS } from "../data/weapons";
 import { angDiff, dcos, DEG, dsin, fwdX, fwdZ, heading, hypot, rightX, rightZ } from "./math";
-import type { GameState, Ship, StatusRoll, Weapon } from "./state";
+import type { GameState, Projectile, Ship, StatusRoll, Weapon } from "./state";
 
 /** Phe nào bắn phe nào (theo phe). Tàu buôn lưu động chỉ thành mục tiêu khi người chơi cướp. */
 export function hostileFaction(a: Faction, b: Faction): boolean {
@@ -61,7 +61,8 @@ function pickTarget(state: GameState, s: Ship, h: HardpointDef, range: number): 
     if (d > range + o.cls.radius) continue;
     if (!inArc(s, h, o.x, o.z)) continue;
     const focused = s.faction === "player" && state.focusId === o.id;
-    const score = focused ? -1 : d;
+    // địch ưu tiên bắn ảo ảnh
+    const score = focused || o.id === state.decoyId ? -1 : d;
     if (score < bestD) {
       bestD = score;
       best = o;
@@ -182,6 +183,7 @@ export function autoFire(state: GameState, s: Ship, dt: number, force = false, d
     const w = WEAPONS[wpn.weaponId];
     if (!h || !w) continue;
     const fp = fireParams(state, s, wpn, crowd);
+    if (s === state.player && state.anchor > 0) fp.rate *= BALANCE.skills.anchor.rate;
     wpn.cooldown -= dt * (shocked ? 0 : fp.rate);
     const t = pickTarget(state, s, h, fp.range);
     wpn.hasTarget = !!t;
@@ -246,12 +248,31 @@ export function explode(state: GameState, x: number, z: number, r: number, base:
   }
 }
 
+/** Hỏa tiễn tự dẫn: xoay dần về phía địch gần nhất. */
+function steerHoming(state: GameState, p: Projectile, dt: number): void {
+  let best: Ship | null = null, bd = 18;
+  for (const s of state.ships) {
+    if (!targetable(s) || !hostileTo(state, p.faction, s)) continue;
+    const d = hypot(s.x - p.x, s.z - p.z);
+    if (d < bd) {
+      bd = d;
+      best = s;
+    }
+  }
+  if (!best || p.age < 0.25) return;
+  const a = heading(p.vx, p.vz), v = hypot(p.vx, p.vz), turn = (p.homing ?? 0) * dt;
+  const na = a + Math.max(-turn, Math.min(turn, angDiff(a, heading(best.x - p.x, best.z - p.z))));
+  p.vx = dsin(na) * v;
+  p.vz = dcos(na) * v;
+}
+
 /** Bay đạn, kiểm tra trúng. onHit được gọi khi đạn trúng tàu. */
 export function stepProjectiles(state: GameState, dt: number, onHit: HitFn): void {
   const R = BALANCE.combat.hitRadius;
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const p = state.projectiles[i]!;
     p.age += dt;
+    if (p.homing) steerHoming(state, p, dt);
     p.x += p.vx * dt;
     p.z += p.vz * dt;
     let done = false;
@@ -260,6 +281,10 @@ export function stepProjectiles(state: GameState, dt: number, onHit: HitFn): voi
         if (s.id === p.ownerId || !targetable(s) || !hostileTo(state, p.faction, s)) continue;
         if (hypot(s.x - p.x, s.z - p.z) < R + s.cls.radius * 0.4) {
           hitShip(state, s, p.damage, p.armorPen, p.crit, p.vsSlowed, p.statuses, p.faction, p.x, p.z, onHit);
+          // Khiên đồng: bật một phần đạn về phía kẻ bắn
+          const W = BALANCE.skills.bulwark;
+          if (s === state.player && state.bulwark > 0 && !p.aoe && state.rng.next() < W.reflect)
+            state.projectiles.push({ ...p, id: state.nextId++, ownerId: s.id, faction: "player", vx: -p.vx * 1.2, vz: -p.vz * 1.2, age: 0, life: 1.4, damage: p.damage * W.reflectDamage * (1 + state.mods.damage), statuses: [] });
           if (p.aoe > 0) explode(state, p.x, p.z, p.aoe, p.damage * 0.6, p.armorPen, p.crit, p.statuses, p.faction, s.id, onHit);
           done = true;
           break;
@@ -289,7 +314,7 @@ export function stepMines(state: GameState, dt: number, onHit: HitFn): void {
           break;
         }
       }
-    if (boom) explode(state, m.x, m.z, m.aoe, m.damage, m.armorPen, m.crit, [], m.faction, -1, onHit);
+    if (boom) explode(state, m.x, m.z, m.aoe, m.damage, m.armorPen, m.crit, m.burn ? [{ type: "burn", chance: 1, duration: m.burn, power: 0.03 }] : [], m.faction, -1, onHit);
     if (boom || m.age >= m.life) state.mines.splice(i, 1);
   }
 }

@@ -322,8 +322,8 @@ export function tavern(): THREE.Object3D {
 // ---------------- phi thuyền ----------------
 
 /** Tàu người chơi có đủ súng mặc định, theo cấp và trang phục. */
-export function playerShip(id: string, tier: number, skin = "base", loadout?: Record<string, string>): THREE.Group {
-  const cls = shipAt(id, tier);
+export function playerShip(id: string, tier: number, skin = "base", loadout?: Record<string, string>, branch = ""): THREE.Group {
+  const cls = shipAt(id, tier, branch);
   const g = makeShip(cls, tier, skin).group;
   const eq = loadout ?? cls.loadout;
   for (const h of cls.hardpoints) {

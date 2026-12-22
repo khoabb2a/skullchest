@@ -167,6 +167,10 @@ export const ENEMY_WEAPONS: Record<string, WeaponDef> = {
     id: "arc_gun", name: "Pháo sấm", rarity: "common", tags: [], allowed: [],
     damage: 24, count: 1, spreadDeg: 2, armorPen: 6, range: 11.5, cooldown: 2.4, projectileSpeed: 15, status: { type: "shock", chance: 0.3, duration: 0.9 }, look: "chain", desc: "30% gây Tê liệt: khẩu pháo ngừng nạp",
   },
+  rocket: {
+    id: "rocket", name: "Hỏa tiễn", rarity: "common", tags: [], allowed: [],
+    damage: 34, count: 1, spreadDeg: 0, armorPen: 10, range: 18, cooldown: 9, projectileSpeed: 11, aoe: 1.3, look: "mortar", desc: "Tự tìm địch",
+  },
   orb: {
     id: "orb", name: "Cầu năng lượng", rarity: "common", tags: [], allowed: [],
     damage: 15, count: 1, spreadDeg: 0, armorPen: 4, range: 22, cooldown: 9, projectileSpeed: 5.4, look: "ball", desc: "Cầu sáng bay chậm, xếp thành vòng",

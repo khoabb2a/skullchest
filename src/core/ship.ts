@@ -18,6 +18,7 @@ export function createShip(id: number, cls: ShipClassDef, x: number, z: number, 
     ai: { tx: x, tz: z, flee: 0, side: 1, t: 0, step: 0, link: -1 },
     dmg: 1,
     ghost: false,
+    truce: 0,
     affix: "",
     hitFlash: 0,
     attach: null,
@@ -53,6 +54,8 @@ export function maxSpeed(state: GameState, s: Ship): number {
     if (state.dash > 0) return s.cls.maxSpeed * BALANCE.skills.dash.speedMult;
     // Căng buồm miễn làm chậm (GDD)
     if (state.windSurge > 0) return v * BALANCE.skills.windSurge.speedMult;
+    // Thả neo: gần như đứng yên
+    if (state.anchor > 0) return v * BALANCE.skills.anchor.speed;
   }
   // Pháo Đầu Lâu: tàu chậm lại trong lúc bắn tia
   const firing = (s === state.player && state.ult.time > 0) || (s === state.ally && state.allyUlt.time > 0);

@@ -181,13 +181,15 @@ const SHIP_SHOT: Record<string, { width: number; y: number; yaw: number; flip?: 
 function ships(): Record<string, Out> {
   const r: Record<string, Out> = {};
   const W = 176, H = 116;
-  const shot = (name: string, id: string, tier: number, skin: string): void => {
-    const C = SHIP_SHOT[id]!, cam: Cam = { pitch: 33, yaw: 0, width: C.width, at: [0, C.y, 0] };
-    const g = K.playerShip(id, tier, skin);
+  const shot = (name: string, id: string, tier: number, skin: string, branch = ""): void => {
+    const C = { ...SHIP_SHOT[id]! };
+    if (branch) C.width *= id === "frigate" && branch === "b" ? 1.2 : 1.1;
+    const cam: Cam = { pitch: 33, yaw: 0, width: C.width, at: [0, C.y, 0] };
+    const g = K.playerShip(id, tier, skin, undefined, branch);
     g.rotation.y = C.yaw;
     let L = S.shot([g], cam, W, H, { lamps: 1, hemi: 1.25 });
     const c = Math.cos(C.yaw), s = Math.sin(C.yaw);
-    const eng = K.engineMounts(id).map((e) => {
+    const eng = K.engineMounts(branch ? `${id}${branch.toUpperCase()}` : id).map((e) => {
       const at = (z: number): [number, number] => S.project(cam, W, H, [e.x * c + z * s, e.y, -e.x * s + z * c]);
       const a = at(e.z), d = at(e.z - 1);
       const x = C.flip ? W - a[0] : a[0], dx = (d[0] - a[0]) * (C.flip ? -1 : 1);
@@ -206,6 +208,8 @@ function ships(): Record<string, Out> {
   for (const id of ["sloop", "brig", "frigate", "junk"]) {
     for (let t = 1; t <= 4; t++) shot(`ship-${id}-${t}`, id, t, "base");
     for (const sk of SKINS) if (sk.id !== "base") shot(`ship-${id}-${sk.id}`, id, 4, sk.id);
+    // tàu tiến hóa: mỗi hướng một dáng, đủ mọi trang phục
+    for (const br of ["a", "b"]) for (const sk of SKINS) shot(`ship-${id}${br.toUpperCase()}-${sk.id}`, id, 5, sk.id, br);
   }
   return r;
 }

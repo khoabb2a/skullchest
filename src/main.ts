@@ -795,6 +795,31 @@ function handleEvents(events: GameEvent[]): void {
         if (big) sfx.horn(e.type === "bossFade" ? 0.55 : 0.75);
         break;
       }
+      case "skill":
+        if (e.skill === "bulwark" || e.skill === "anchor") sfx.shieldUp();
+        else if (e.skill === "decoy") sfx.zap();
+        else if (e.skill === "hook") sfx.hole();
+        else if (e.skill === "fireraft") sfx.splash();
+        else if (e.skill === "lance") sfx.beam();
+        if (e.skill === "decoy") view.burst(p.x, p.z, 16, 0x5ff0ff);
+        break;
+      case "reflect":
+        break;
+      case "holoEnd":
+        view.pulse(e.x, e.z, e.r, 0x5ff0ff, 0.5);
+        view.burst(e.x, e.z, 26, 0x5ff0ff);
+        sfx.zap();
+        break;
+      case "bribed":
+        view.burst(p.x, p.z, 26, 0xffd84a);
+        view.pulse(p.x, p.z, BALANCE.skills.bribe.radius, 0xffd84a, 0.7);
+        sfx.coin();
+        setTimeout(() => sfx.coin(), 110);
+        hud.toast(e.n ? `Mua chuộc ${e.n} tàu: chúng ngừng bắn` : "Đút lót xong: bớt một sao truy nã", 1.8, true);
+        break;
+      case "steal":
+        view.burst(e.tx, e.tz, 14, 0x7affc8);
+        break;
       case "pylons":
         view.addShake(0.35);
         sfx.thunder();

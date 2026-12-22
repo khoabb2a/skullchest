@@ -4,6 +4,7 @@ import { Builder } from "./builder";
 import { litMaterial } from "./materials";
 import { PAL } from "./palette";
 import { SKINS } from "../data/meta";
+import { evoSpecs } from "./evoships";
 import { FOE_SPECS } from "./foeships";
 import { cap, decal, engine, fin, mx, rect, side, slab, socket, strip, type Eng, type P2, type Scheme, type Spec } from "./hull";
 
@@ -64,7 +65,7 @@ const WING: Record<string, P2[]> = {
 
 /** Đường viền mặt bằng (thân + hai cánh) của tàu người chơi, toạ độ mô hình (x, z); rỗng nếu không có. */
 export function shipOutline(model: string): P2[][] {
-  const h = HULL[model], w = WING[model];
+  const id = model.replace(/[AB]$/, ""), h = HULL[id], w = WING[id];
   return h ? [h, ...(w ? [w, mx(w)] : [])] : [];
 }
 
@@ -131,7 +132,7 @@ function buildFrigate(b: Builder, C: Scheme, tier: number): void {
 }
 
 // Thuyền Mành: xà lan chở hàng mũi vuông, sàn hàng phẳng có lan can, lâu đuôi buồng lái, hai buồm mặt trời.
-function buildJunk(b: Builder, C: Scheme, tier: number): void {
+function buildJunk(b: Builder, C: Scheme, tier: number, sails = true): void {
   slab(b, HULL.junk!, -0.18, 0.05, 0.24, C.top, { dt: 0.08, db: 0.14, side: C.hull, low: C.dark });
   slab(b, rect(0, 0.1, 1.2, 2.5), 0.23, 0.25, 0.26, C.dark);
   for (const s of [1, -1]) {
@@ -142,14 +143,17 @@ function buildJunk(b: Builder, C: Scheme, tier: number): void {
   slab(b, rect(0, -1.6, 1.24, 0.62), 0.24, 0.44, 0.52, C.hull, { dt: 0.05, low: C.dark });
   slab(b, rect(0, -1.6, 1.0, 0.36), 0.52, 0.52, 0.58, C.glass, { emit: 1.3 });
   decal(b, SKULL, SKULL_PAL, 0, 0.585, -1.6, 0.06);
-  solarMast(b, 1.42, 1.65, 1.0, SAIL_JUNK, JUNK_SAIL, C.dark, 0.25);
-  solarMast(b, -0.95, 2.05, 1.25, SAIL_JUNK_MAIN, JUNK_SAIL, C.dark, 0.25);
+  if (sails) {
+    solarMast(b, 1.42, 1.65, 1.0, SAIL_JUNK, JUNK_SAIL, C.dark, 0.25);
+    solarMast(b, -0.95, 2.05, 1.25, SAIL_JUNK_MAIN, JUNK_SAIL, C.dark, 0.25);
+  }
   if (tier >= 2) for (const s of [1, -1]) strip(b, [s * 0.74, 1.65], [s * 0.78, -1.5], 0.245, 0.06, PAL.gold);
   if (tier >= 3)
     for (const s of [1, -1]) {
       b.cyl(0.02, 0.02, 0.3, 4, C.dark, { x: s * 0.55, y: 0.58, z: -1.85 });
       b.box(0.1, 0.12, 0.1, PAL.lamp, { x: s * 0.55, y: 0.92, z: -1.85 }, 1.8);
     }
+  if (!sails) return;
   b.push({ y: 0.25 + 2.05 + 0.02, z: -0.95, ry: 0.5 });
   flag(b, tier >= 4 ? 0.62 : 0.42, tier >= 4 ? 0.44 : 0.3, PIRATE_FLAG, { k: 0x15121c, w: PAL.bone });
   b.pop();
@@ -350,6 +354,14 @@ const SPECS: Record<string, Spec> = {
 };
 
 Object.assign(SPECS, FOE_SPECS);
+Object.assign(
+  SPECS,
+  evoSpecs(SPECS, {
+    sloop: buildSloop, brig: buildBrig, frigate: buildFrigate, junk: buildJunk,
+    goldMast: (b, z, h, w, big) => solarMast(b, z, h, w, big ? SAIL_GOLD_MAIN : SAIL_GOLD_TOP, GOLD_SAIL, 0x4a2618, 0.25),
+    redMast: (b, z, h, w) => solarMast(b, z, h, w, SAIL_JUNK_MAIN, { pal: { r: 0x8a1c28, k: 0xff9a3c, y: 0xffcf6a }, glow: { k: 1.7, y: 1.8, r: 1.1 } }, 0x321418, 0.25),
+  }),
+);
 
 const specOf = (model: string): Spec => SPECS[model] ?? SPECS.merchant!;
 

@@ -16,6 +16,7 @@ import { setupHazard, stageHazard, stepHazard, stormOn } from "./hazard";
 import { setupDrones, stepDrones } from "./drones";
 import { stepCarriers } from "./carrier";
 import { stepBoss } from "./bosses";
+import { stepEvoSkills, truceHeading, useEvoSkill } from "./evoskills";
 import { bindFire, stepBeams, stepFoe } from "./foes";
 import { foeScale } from "../data/foes";
 import { ZERO_MODS } from "../data/upgrades";
@@ -69,8 +70,13 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     unloadTimer: 0,
     respawnTimer: 0,
     respawnTotal: 0,
-    skillCooldown: { windSurge: 0, patch: 0, focusVolley: 0, dash: 0, barrage: 0, lockHold: 0 },
+    skillCooldown: Object.fromEntries(Object.keys(BALANCE.skills).map((k) => [k, 0])) as Record<SkillId, number>,
     windSurge: 0,
+    hook: 0,
+    bulwark: 0,
+    anchor: 0,
+    decoyId: -1,
+    decoyT: 0,
     ult: { charge: 0, time: 0, tick: 0, x: 0, z: 0, target: -1, left: 0, used: 0 },
     strikes: [],
     beams: [],
@@ -147,7 +153,8 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   stepPlayer(state, input, dt);
   if (state.ally) stepAlly(state, allyInput ?? emptyInput(), dt);
   stepDocks(state, dt);
-  for (const s of state.ships) if (s !== state.player && s !== state.ally) stepAi(state, s, dt);
+  stepEvoSkills(state, dt);
+  for (const s of state.ships) if (s !== state.player && s !== state.ally && s.id !== state.decoyId) stepAi(state, s, dt);
   stepHappenings(state, dt);
   stepHazard(state, dt);
   stepDrones(state, dt);
@@ -296,6 +303,11 @@ function stepAlly(state: GameState, input: PlayerInput, dt: number): void {
 /** Tàu phe ta mà tàu địch s nhắm: tàu gần hơn giữa người chơi và đồng đội (đang nổi). */
 function targetFor(state: GameState, s: Ship): Ship {
   const p = state.player, a = state.ally;
+  // ảo ảnh của Cánh Én kéo mọi tàu ở gần
+  if (state.decoyId >= 0) {
+    const h = state.ships.find((o) => o.id === state.decoyId);
+    if (h && hypot(h.x - s.x, h.z - s.z) < 22) return h;
+  }
   if (!a || !a.alive || a.sinking > 0) return p;
   if (!p.alive || p.sinking > 0) return a;
   return hypot(a.x - s.x, a.z - s.z) < hypot(p.x - s.x, p.z - s.z) ? a : p;
@@ -315,7 +327,11 @@ export function useSkill(state: GameState, sk: SkillId): boolean {
   const p = state.player;
   if (state.over || !p.alive || p.sinking > 0 || state.skillCooldown[sk] > 0 || !skillAllowed(state, sk)) return false;
   const S = BALANCE.skills;
-  if (sk === "windSurge") {
+  const evo = useEvoSkill(state, sk);
+  if (evo === false) return false;
+  if (evo) {
+    // kỹ năng tàu tiến hóa: đã chạy trong evoskills.ts
+  } else if (sk === "windSurge") {
     state.windSurge = S.windSurge.duration;
     p.statuses = p.statuses.filter((st) => st.type !== "torn_sails");
   } else if (sk === "focusVolley") {
@@ -530,6 +546,12 @@ function stepAi(state: GameState, s: Ship, dt: number): void {
       autoFire(state, s, dt);
       return;
     }
+  }
+  // bị mua chuộc: ngừng bắn, lảng ra
+  if (s.truce > 0) {
+    s.truce -= dt;
+    steerToward(state, s, avoidHeading(state, s, s.x + dsin(truceHeading(s, p)) * 8, s.z + dcos(truceHeading(s, p)) * 8), s.cls.maxSpeed * 0.5, dt);
+    return;
   }
   if (s.cls.ai && stepFoe(state, s, p, playerUp, dt)) return;
   if (s.ghost) return;

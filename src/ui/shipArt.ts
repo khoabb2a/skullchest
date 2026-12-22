@@ -8,8 +8,12 @@ import { SHIP_ANCHORS } from "./shipAnchors";
 const PAD_X = 14;
 const PAD_Y = 6;
 
-/** Tên tranh của một tàu: có trang phục thì dùng tranh cấp 4 của trang phục đó, không thì theo cấp. */
-export function shipArtName(id: string, tier = 1, skin = "base"): ArtName {
+/** Tên tranh của một tàu: tiến hóa thì theo hướng + trang phục; có trang phục thì dùng tranh cấp 4 của nó, không thì theo cấp. */
+export function shipArtName(id: string, tier = 1, skin = "base", branch = ""): ArtName {
+  if (branch) {
+    const e = `ship-${id}${branch.toUpperCase()}-${skin}`;
+    if (e in ART) return e as ArtName;
+  }
   const n = skin !== "base" && `ship-${id}-${skin}` in ART ? `ship-${id}-${skin}` : `ship-${id}-${Math.max(1, Math.min(4, tier))}`;
   return (n in ART ? n : "ship-sloop-1") as ArtName;
 }
@@ -96,9 +100,10 @@ function loop(ms: number): void {
 }
 
 /** Khung tranh một tàu (thay bằng canvas động khi mountShips chạy). */
-export function shipArtHtml(shipId: string, tier = 1, skin = "base"): string {
-  const name = shipArtName(shipId, tier, skin), A = ART[name];
-  const flame = SKINS.find((s) => s.id === skin)?.flame ?? 0x5ff0ff;
+export function shipArtHtml(shipId: string, tier = 1, skin = "base", branch = ""): string {
+  const name = shipArtName(shipId, tier, skin, branch), A = ART[name];
+  const warm = branch === "b" && (shipId === "sloop" || shipId === "junk");
+  const flame = skin === "base" && warm ? 0xff9a3c : (SKINS.find((s) => s.id === skin)?.flame ?? 0x5ff0ff);
   return `<canvas class="shipArt" data-art="${name}" data-flame="${flame}" width="${A.w + PAD_X}" height="${A.h + PAD_Y * 2}" aria-hidden="true"></canvas>`;
 }
 

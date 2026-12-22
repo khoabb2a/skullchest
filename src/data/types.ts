@@ -15,6 +15,7 @@ export type LootKind = CargoKind | "map" | "pearl" | "shard";
 export type Rarity = "common" | "rare" | "epic";
 /** Hình dạng mô hình để phần vẽ dựng đúng con tàu / quái. */
 export type ModelKind = "sloop" | "brig" | "frigate" | "junk" | "merchant" | "navy" | "captain" | "admiral" | "goldship" | "trader" | "tower" | "kraken" | "tentacle" | "mothership" | "bay" | "fighter"
+  | "sloopA" | "sloopB" | "brigA" | "brigB" | "frigateA" | "frigateB" | "junkA" | "junkB"
   | "ghostskiff" | "bomber" | "sniper" | "mender" | "warden" | "arc" | "ghostship" | "stormfort" | "pylon";
 /** Lối đánh của địch (mặc định: giữ ngang mạn mà bắn). */
 export type FoeAi = "blink" | "charge" | "sniper" | "mender" | "warden";
@@ -24,7 +25,10 @@ export type ShipPassive = "lightLoad" | "crowdFire" | "longRange" | "steadyHold"
  * Kỹ năng bấm tay. Gió lốc và Vá tàu dùng chung; ô thứ ba là kỹ năng riêng của dòng tàu
  * (Lướt sóng, Loạt đạn tập trung, Pháo kích, Khóa kho).
  */
-export type SkillId = "windSurge" | "patch" | "focusVolley" | "dash" | "barrage" | "lockHold";
+export type SkillId =
+  | "windSurge" | "patch" | "focusVolley" | "dash" | "barrage" | "lockHold"
+  // tiến hóa tàu (data/evolve.ts)
+  | "decoy" | "fireraft" | "hook" | "bulwark" | "anchor" | "lance" | "bribe" | "rockets";
 
 export interface HardpointDef {
   id: string;

@@ -2,6 +2,7 @@ import { ADS } from "../data/ads";
 import { ACHIEVEMENTS, DAILY_POOL, ENDLESS, SKINS } from "../data/meta";
 import { addStats, dailyCheck, loginReady, loginReward, newMeta, parseMeta, skinOwned, titlesOf, type MetaState } from "./meta";
 import { DRONES } from "../data/drones";
+import { branchOf, EVOLVE } from "../data/evolve";
 import { BALANCE } from "../data/balance";
 import {
   BLUEPRINT_COST,
@@ -21,7 +22,7 @@ import { ZERO_MODS, type Mods } from "../data/upgrades";
 import { STARTER_WEAPONS, WEAPONS } from "../data/weapons";
 import { CHAPTERS, LOSE_KEEP, REPLAY_3STAR, stageById, STAGES } from "../data/stages";
 import type { RunResult, StageResult } from "./result";
-import { BAG_SIZE, ENHANCE, GEAR_DROPS, GEAR_SLOTS, MERGE_LEVEL, SALVAGE, type GearSlot } from "../data/gear";
+import { BAG_SIZE, dropTable, ENHANCE, GEAR_DROPS, GEAR_SLOTS, MERGE_LEVEL, SALVAGE, type GearSlot } from "../data/gear";
 import { gearMods, makeItem, mergeItems, newGear, rollRarity, slotDef, validItem, type GearItem, type GearState } from "./gear";
 import { COUNTERS, currentQuest, newQuestState, questDone, type QuestState } from "./quests";
 import { featureLevel, type FeatureId } from "../data/unlocks";
@@ -47,7 +48,7 @@ export interface Resources {
 }
 
 export interface OwnedShip {
-  /** Cấp tàu 1..SHIP_MAX_LEVEL (cấp 5–8 là tiến hóa, làm sau). */
+  /** Cấp tàu 1..SHIP_MAX_LEVEL (cấp 5–8 là tàu đã tiến hóa). */
   level: number;
   /** Hướng tiến hóa đã chọn ("" = chưa tới cấp 5). */
   branch: "" | "a" | "b";
@@ -150,7 +151,8 @@ export function parseProfile(json: string | null): Profile {
         if (tier > 0) p.ships[id] = { level: tier >= 3 ? 4 : tier === 2 ? 3 : 1, branch: "" };
       } else if (s && typeof s === "object") {
         const os = s as Partial<OwnedShip>;
-        p.ships[id] = { level: Math.max(1, Math.min(SHIP_MAX_LEVEL, num(os.level, 1))), branch: os.branch === "a" || os.branch === "b" ? os.branch : "" };
+        const branch = os.branch === "a" || os.branch === "b" ? os.branch : "";
+        p.ships[id] = { level: Math.max(1, Math.min(branch ? SHIP_MAX_LEVEL : EVOLVE.level - 1, num(os.level, 1))), branch };
       }
     }
     p.ship = typeof o.ship === "string" && p.ships[o.ship] ? o.ship : (Object.keys(p.ships)[0] ?? "");
@@ -242,14 +244,15 @@ export function levelBlock(p: Profile, id: string): string | null {
   const lv = shipLevel(p, id);
   if (lv <= 0) return "Chưa có tàu";
   if (lv >= SHIP_MAX_LEVEL) return "Đã cấp cao nhất";
+  if (lv + 1 === EVOLVE.level && p.captain.level < EVOLVE.captain) return `Tiến hóa mở ở cấp thuyền trưởng ${EVOLVE.captain}`;
   const L = SHIP_LEVELS[lv - 1]!;
   if ((p.buildings.shipyard ?? 0) < L.yard) return `Cần Xưởng phi thuyền cấp ${L.yard}`;
   if (!canAfford(p, L.cost)) return "Chưa đủ tài nguyên";
   return null;
 }
 
-/** Chỉ số cộng thêm của một tàu ở một cấp (dòng tàu + tăng trưởng theo cấp). */
-export function shipMods(id: string, level: number): { mods: Mods; armorPct: number } {
+/** Chỉ số cộng thêm của một tàu ở một cấp (dòng tàu + tăng trưởng theo cấp + hướng tiến hóa). */
+export function shipMods(id: string, level: number, branch = ""): { mods: Mods; armorPct: number } {
   const mods: Mods = { ...ZERO_MODS };
   const S = SHIPS[id];
   for (const [k, v] of Object.entries(S?.mods ?? {}) as [keyof Mods, number][]) mods[k] += v;
@@ -257,19 +260,37 @@ export function shipMods(id: string, level: number): { mods: Mods; armorPct: num
   let armorPct = 0;
   for (let l = 1; l < level; l++) {
     for (const [k, v] of Object.entries(G) as [string, number][]) {
+      // tốc độ và ô hàng chỉ tăng tới cấp 4 (sau đó theo hướng tiến hóa)
+      if (l >= EVOLVE.level - 1 && (k === "speed" || k === "cargo")) continue;
       if (k === "armorPct") armorPct += v;
       else mods[k as keyof Mods] += v;
     }
   }
+  const B = level >= EVOLVE.level ? branchOf(id, branch) : undefined;
+  if (B)
+    for (let l = EVOLVE.level; l <= level; l++)
+      for (const [k, v] of Object.entries(l === EVOLVE.level ? B.start : B.perLevel) as [string, number][]) {
+        if (k === "armorPct") armorPct += v;
+        else mods[k as keyof Mods] += v;
+      }
   return { mods, armorPct };
 }
 
 /** Lớp tàu ở một cấp: chỉ giữ ô vũ khí đã mở, giáp cộng theo cấp (máu, tốc độ… cộng qua mods). */
-export function shipAt(id: string, level: number): ShipClassDef {
+export function shipAt(id: string, level: number, branch = ""): ShipClassDef {
   const S = structuredClone(SHIPS[id] ?? SHIPS.sloop!);
   S.hardpoints = S.hardpoints.filter((h) => (h.minLevel ?? 1) <= level);
-  const { armorPct } = shipMods(id, level);
+  const { armorPct } = shipMods(id, level, branch);
   S.armor = Math.round(S.armor * (1 + armorPct));
+  const B = level >= EVOLVE.level ? branchOf(id, branch) : undefined;
+  if (B) {
+    S.name = B.name;
+    S.model = B.model;
+    S.skill = B.skill;
+    S.role = B.role;
+    S.desc = B.desc;
+    S.shield = Math.round((S.shield ?? 0) * (1 + (B.shield ?? 0)));
+  }
   return S;
 }
 
@@ -370,6 +391,8 @@ export type Command =
   | { t: "buildShip"; ship: string }
   | { t: "selectShip"; ship: string }
   | { t: "upgradeShip"; ship: string }
+  | { t: "evolve"; ship: string; branch: "a" | "b" }
+  | { t: "respec"; ship: string }
   | { t: "learnBlueprint"; weapon: string }
   | { t: "equipWeapon"; ship: string; hardpoint: string; weapon: string }
   | { t: "hire"; officer: string }
@@ -452,7 +475,7 @@ export interface CommandResult {
 
 export function captainNeed(level: number): number {
   let v: number = CAPTAIN.base;
-  for (let i = 1; i < level; i++) v *= CAPTAIN.growth;
+  for (let i = 1; i < level; i++) v *= i < CAPTAIN.late ? CAPTAIN.growth : CAPTAIN.growthLate;
   return Math.round(v);
 }
 
@@ -493,8 +516,26 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       const why = levelBlock(p, cmd.ship);
       if (why) return fail(why);
       const own = p.ships[cmd.ship]!;
+      if (own.level + 1 === EVOLVE.level) return fail("Chọn hướng tiến hóa");
       pay(p, SHIP_LEVELS[own.level - 1]!.cost);
       own.level++;
+      return { ok: true, profile: p };
+    }
+    case "evolve": {
+      const own = p.ships[cmd.ship];
+      if (!own || own.level !== EVOLVE.level - 1 || !branchOf(cmd.ship, cmd.branch)) return fail("Chưa tiến hóa được");
+      const why = levelBlock(p, cmd.ship);
+      if (why) return fail(why);
+      pay(p, SHIP_LEVELS[own.level - 1]!.cost);
+      own.level++;
+      own.branch = cmd.branch;
+      return { ok: true, profile: p };
+    }
+    case "respec": {
+      const own = p.ships[cmd.ship];
+      if (!own || !own.branch) return fail("Tàu chưa tiến hóa");
+      if (!pay(p, EVOLVE.respec)) return fail("Chưa đủ Ngọc Sao");
+      own.branch = own.branch === "a" ? "b" : "a";
       return { ok: true, profile: p };
     }
     case "learnBlueprint": {
@@ -565,7 +606,8 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       const keep = R.won ? 1 : LOSE_KEEP;
       // thắng màn: thêm kinh nghiệm thuyền trưởng theo thứ tự màn (lần đầu gấp đôi)
       const X = CAPTAIN.stageXp;
-      const xp = R.won ? (X.base + X.perStage * def.n) * (before === 0 ? X.firstMult : 1) : 0;
+      const nth = STAGES.findIndex((s) => s.id === def.id) + 1;
+      const xp = R.won ? (X.base + X.perStage * nth) * (before === 0 ? X.firstMult : 1) : 0;
       const loot: RunResult = { ...R, runXp: R.runXp + xp, gold: Math.floor(R.gold * keep), wood: Math.floor(R.wood * keep), iron: Math.floor(R.iron * keep) };
       const r = collect(p, loot);
       const reward: Cost = {}, first: Cost = {};
@@ -579,10 +621,10 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
         }
         p.campaign.stars[R.stage] = Math.max(before, Math.max(1, Math.min(3, R.stars)));
         // trang bị rơi: mỗi lần thắng 1 món, thêm 1 món nếu 3 sao; lần đầu có món ≥ Lục (boss ≥ Lam)
-        const n = GEAR_DROPS.perWin + (R.stars >= 3 ? GEAR_DROPS.bonusPerStar3 : 0);
+        const n = GEAR_DROPS.perWin + (R.stars >= 3 ? GEAR_DROPS.bonusPerStar3 : 0), T = dropTable(def.chapter);
         for (let k = 0; k < n; k++) {
-          const min = k === 0 && before === 0 ? (def.kind === "boss" ? GEAR_DROPS.bossFirstMin : GEAR_DROPS.firstMin) : 0;
-          addItem(p, dropItem(p, rollRarity(p.gear, GEAR_DROPS.odds, min)), r);
+          const min = k === 0 && before === 0 ? (def.kind === "boss" ? T.boss : T.first) : 0;
+          addItem(p, dropItem(p, rollRarity(p.gear, T.odds, min)), r);
         }
       }
       p.campaign.last = R.stage;
@@ -747,8 +789,9 @@ function collect(p: Profile, R: RunResult): RunReport {
 
 // ---------------- ra khơi ----------------
 
-/** Kỹ năng ở ô thứ ba của một dòng tàu. */
-export function signatureSkill(shipId: string): SkillId {
+/** Kỹ năng ở ô thứ ba của một dòng tàu (tàu đã tiến hóa dùng kỹ năng của hướng). */
+export function signatureSkill(shipId: string, level = 1, branch = ""): SkillId {
+  if (level >= EVOLVE.level) return branchOf(shipId, branch)?.skill ?? SHIPS[shipId]?.skill ?? "focusVolley";
   return SHIPS[shipId]?.skill ?? "focusVolley";
 }
 
@@ -760,6 +803,7 @@ export function defaultLoadout(shipId = "sloop"): Loadout {
     shipId,
     ship,
     level: 1,
+    branch: "",
     elements: {},
     weapons: { ...ship.loadout },
     weaponLevel: 1,
@@ -780,8 +824,9 @@ export function defaultLoadout(shipId = "sloop"): Loadout {
 export function loadoutFromProfile(p: Profile): Loadout {
   const id = p.ships[p.ship] ? p.ship : "sloop";
   const level = Math.max(1, shipLevel(p, id));
-  const ship = shipAt(id, level);
-  const { mods } = shipMods(id, level);
+  const branch = p.ships[id]?.branch ?? "";
+  const ship = shipAt(id, level, branch);
+  const { mods } = shipMods(id, level, branch);
   for (const id2 of p.crew) {
     const o = OFFICERS.find((x) => x.id === id2);
     if (o) for (const [k, v] of Object.entries(o.stats) as [keyof Mods, number][]) mods[k] += v;
@@ -793,6 +838,7 @@ export function loadoutFromProfile(p: Profile): Loadout {
     shipId: id,
     ship,
     level,
+    branch,
     elements: G.elements,
     weapons: equipOf(p, id),
     weaponLevel: (p.buildings.forge ?? 1) >= 2 ? 2 : 1,
@@ -803,7 +849,7 @@ export function loadoutFromProfile(p: Profile): Loadout {
     mapPieces: (p.buildings.lighthouse ?? 0) >= 2 ? 1 : BALANCE.events.mapPieces,
     krakenEnabled: p.captain.level >= CAPTAIN.krakenLevel,
     captainLevel: p.captain.level,
-    signature: signatureSkill(id),
+    signature: signatureSkill(id, level, branch),
     drones: p.drones,
     skin: p.meta.skins.on,
     unlearned: Object.values(WEAPONS).filter((w) => w.blueprint && !p.blueprints.includes(w.id)).map((w) => w.id),

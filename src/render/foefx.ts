@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { GameState } from "../core/state";
+import { BALANCE } from "../data/balance";
 import { FOE_AI } from "../data/foes";
 import { Builder } from "./builder";
 import { litMaterial } from "./materials";
@@ -51,7 +52,7 @@ export class FoeFx {
       b.box(0.4, 0.34, 1, hot, { y: 0.02, z: 0.5 }, 2.7);
       return b.build()!;
     };
-    this.beamGeo = { rail: make(0xff5a3a, 0xffe0c8), sweep: make(0xb48aff, 0xfff3b0) };
+    this.beamGeo = { rail: make(0xff5a3a, 0xffe0c8), sweep: make(0xb48aff, 0xfff3b0), lance: make(0x5ff0ff, 0xffffff) };
   }
 
   private pool<T>(list: T[], n: number, make: () => T): void {
@@ -80,13 +81,14 @@ export class FoeFx {
         B.line.position.set(sx, 0.07, sz);
         B.line.rotation.y = b.a;
         B.line.scale.set(b.kind === "rail" ? (lock ? 0.24 : 0.1) : b.w * (0.35 + 0.65 * k), 1, b.len);
-        B.line.material.color.setHex(b.kind === "rail" ? (lock ? 0xffd0a0 : 0xff4a3a) : 0xb48aff);
+        B.line.material.color.setHex(b.faction === "player" ? 0x5ff0ff : b.kind === "rail" ? (lock ? 0xffd0a0 : 0xff4a3a) : 0xb48aff);
         B.line.material.opacity = lock ? 0.6 + 0.4 * Math.sin(t * 60) : (0.2 + 0.35 * k) * (0.75 + 0.25 * Math.sin(t * 24));
         return;
       }
-      if (B.kind !== b.kind) {
-        B.kind = b.kind;
-        B.core.geometry = this.beamGeo[b.kind]!;
+      const gk = b.faction === "player" ? "lance" : b.kind;
+      if (B.kind !== gk) {
+        B.kind = gk;
+        B.core.geometry = this.beamGeo[gk]!;
       }
       B.body.position.set(sx, HOVER + 0.3, sz);
       B.body.rotation.y = b.a;
@@ -126,6 +128,12 @@ export class FoeFx {
         }
       }
     }
+    // Tinh Ưng: tia kéo tới các món hàng trôi gần
+    const p = state.player;
+    if (state.hook > 0 && p.sinking === 0) {
+      let k = 0;
+      for (const L of state.loot) if (k < 5 && Math.hypot(L.x - p.x, L.z - p.z) < BALANCE.skills.hook.radius) link(p.x, p.z, L.x, L.z, 0x7affc8, 0.16), k++;
+    }
     for (let i = n; i < this.links.length; i++) this.links[i]!.visible = false;
 
     // vòm khiên: Tàu Khiên và pháo đài còn trụ
@@ -146,6 +154,8 @@ export class FoeFx {
       D.fill.material.opacity = 0.05 * k;
     };
     const W = FOE_AI.warden;
+    if (p.sinking === 0 && state.bulwark > 0) dome(p.x, p.z, p.cls.radius * 2.1, 1.9);
+    if (p.sinking === 0 && state.anchor > 0) dome(p.x, p.z, p.cls.radius * 1.8, 1.4);
     for (const s of state.ships) {
       if (s.sinking > 0 || !s.alive) continue;
       if (s.cls.ai === "warden") dome(s.x, s.z, W.radius, 1);
@@ -156,7 +166,7 @@ export class FoeFx {
     // hào quang tàu tinh nhuệ
     let a = 0;
     for (const s of state.ships) {
-      if (!s.affix || s.sinking > 0 || s.ghost || s.hidden) continue;
+      if ((!s.affix && s.truce <= 0) || s.sinking > 0 || s.ghost || s.hidden) continue;
       this.pool(this.auras, a + 1, () => {
         const m = flatMesh(this.auraGeo, 0xffd84a);
         this.overlay.add(m);
@@ -166,7 +176,7 @@ export class FoeFx {
       m.visible = true;
       m.position.set(s.x, 0.06, s.z);
       m.scale.setScalar(s.cls.radius * (1.75 + 0.12 * Math.sin(t * 6 + s.id)));
-      m.material.color.setHex(AURA[s.affix] ?? 0xffd84a);
+      m.material.color.setHex(s.truce > 0 ? 0xffd84a : (AURA[s.affix] ?? 0xffd84a));
       m.material.opacity = 0.7;
     }
     for (let i = a; i < this.auras.length; i++) this.auras[i]!.visible = false;

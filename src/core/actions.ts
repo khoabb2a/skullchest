@@ -78,6 +78,12 @@ export function damageShip(state: GameState, s: Ship, dmg: number): void {
     state.events.push({ type: "shield", shipId: s.id, x: s.x, z: s.z, what: "hit" });
   }
   dmg *= wardenMult(state, s);
+  // kỹ năng tiến hóa: Khiên đồng, Thả neo
+  if (s === state.player) {
+    if (state.bulwark > 0) dmg *= BALANCE.skills.bulwark.mult;
+    if (state.anchor > 0) dmg *= BALANCE.skills.anchor.mult;
+  }
+  if (s.id === state.decoyId) return;
   if (s.shieldMax > 0 && state.hazard.storm <= 0) {
     const B = BALANCE.shield;
     if (s.shield > 0) {

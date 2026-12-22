@@ -123,14 +123,19 @@ export const SHIP_BUILD: { cost: Cost; yard: number }[] = [
   { cost: { gold: 2800, wood: 50, iron: 40, pearls: 2 }, yard: 2 },
 ];
 
-/** Cấp tàu tối đa ở giai đoạn A (cấp 5–8 là tiến hóa hai hướng, làm sau). */
-export const SHIP_MAX_LEVEL = 4;
+/** Cấp tàu tối đa; cấp 5 là tiến hóa (chọn hướng ở data/evolve.ts). */
+export const SHIP_MAX_LEVEL = 8;
 
 /** Giá lên cấp tàu (phần tử 0 = lên cấp 2), dùng chung cho mọi dòng tàu; cần Xưởng đóng tàu đủ cấp. */
 export const SHIP_LEVELS: { cost: Cost; yard: number }[] = [
   { cost: { gold: 300, wood: 10, iron: 5 }, yard: 1 },
   { cost: { gold: 700, wood: 20, iron: 15 }, yard: 1 },
   { cost: { gold: 1400, wood: 30, iron: 30, pearls: 1 }, yard: 2 },
+  // cấp 5 (tiến hóa) tới cấp 8
+  { cost: { gold: 2600, wood: 50, iron: 60, pearls: 2 }, yard: 2 },
+  { cost: { gold: 4000, wood: 70, iron: 90, pearls: 2 }, yard: 2 },
+  { cost: { gold: 6000, wood: 100, iron: 130, pearls: 3 }, yard: 2 },
+  { cost: { gold: 9000, wood: 140, iron: 180, pearls: 4 }, yard: 2 },
 ];
 
 /** Mỗi cấp tàu trên cấp 1 cộng thêm (theo dòng tàu: mỗi tàu mạnh lên đúng chỉ số đặc trưng). armorPct: +% giáp gốc. */
@@ -140,9 +145,6 @@ export const SHIP_GROWTH: Record<string, Partial<Mods> & { armorPct?: number }> 
   frigate: { maxHp: 0.12, damage: 0.06, armorPct: 0.08 },
   junk: { cargo: 1, maxHp: 0.1, pickup: 0.05 },
 };
-
-/** Tiến hóa (giai đoạn B): cấp tàu, cấp thuyền trưởng cần đạt; giá đổi hướng. */
-export const EVOLVE = { level: 5, captain: 12, respec: { pearls: 3 } as Cost };
 
 // ---------------- bản vẽ ----------------
 
@@ -158,12 +160,14 @@ export const BLUEPRINT_COST: Record<Rarity, Cost> = {
 /** Kinh nghiệm thuyền trưởng sau chuyến = Ngọc Biển nhặt được + vàng cất / 40. */
 export const CAPTAIN = {
   goldPerXp: 40,
-  /** Kinh nghiệm cần cho cấp n+1 = base × growth^(n−1). */
+  /** Kinh nghiệm cần cho cấp n+1 = base × growth^(n−1); từ cấp `late` trở đi tăng chậm hơn (growthLate). */
   base: 100,
   growth: 1.5,
+  late: 6,
+  growthLate: 1.13,
   /** Thưởng mỗi lần lên cấp thuyền trưởng. */
   reward: { gold: 100, shards: 1 } as Cost,
-  /** Kinh nghiệm thuyền trưởng khi thắng màn thứ n của chương: base + perStage × n (lần đầu nhân firstMult). */
+  /** Kinh nghiệm thuyền trưởng khi thắng màn: base + perStage × số thứ tự màn tính từ đầu game (lần đầu nhân firstMult). */
   stageXp: { base: 20, perStage: 8, firstMult: 2 },
   /** Kraken Vực Thẳm chỉ xuất hiện từ cấp này (chuyến đầu không gặp boss). */
   krakenLevel: 2,

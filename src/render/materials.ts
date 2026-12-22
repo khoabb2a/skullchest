@@ -66,6 +66,20 @@ export function ghostMaterial(): THREE.MeshToonMaterial {
   return ghost;
 }
 
+let holo: THREE.MeshToonMaterial | null = null;
+/** Ảo ảnh của Cánh Én: vạch quét ngang trong suốt, ửng xanh lơ. */
+export function holoMaterial(): THREE.MeshToonMaterial {
+  if (!holo) {
+    holo = patchLit(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRADIENT, emissive: new THREE.Color(0x2ab8d8) }), "", "rdl-holo");
+    const base = holo.onBeforeCompile;
+    holo.onBeforeCompile = (sh, r) => {
+      base.call(holo!, sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace("void main() {", "void main() {\nif (mod(floor(gl_FragCoord.y), 2.0) < 1.0) discard;");
+    };
+  }
+  return holo;
+}
+
 let bird: THREE.MeshToonMaterial | null = null;
 /** Chim hải âu: cánh vỗ trong shader (đỉnh càng xa thân càng nâng hạ nhiều), pha lấy theo vị trí từng con. */
 export function birdMaterial(): THREE.MeshToonMaterial {

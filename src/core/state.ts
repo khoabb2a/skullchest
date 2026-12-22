@@ -163,6 +163,8 @@ export interface Ship {
   dmg: number;
   /** Đang hoá bóng (U Linh, Tàu Ma): không bị nhắm, đạn bay qua, không bắn. */
   ghost: boolean;
+  /** Giây ngừng bắn còn lại (bị Phú Thương mua chuộc). */
+  truce: number;
   /** Tính chất tinh nhuệ (data/affixes.ts), "" = tàu thường. */
   affix: string;
   hitFlash: number;
@@ -208,6 +210,8 @@ export interface Projectile {
   statuses: StatusRoll[];
   /** +% sát thương lên mục tiêu đang Rách buồm (cộng hưởng Kiểm soát 4). */
   vsSlowed: number;
+  /** Tự dẫn: tốc độ xoay (rad/s), 0/bỏ trống = bay thẳng. */
+  homing?: number;
 }
 
 export interface Mine {
@@ -223,6 +227,8 @@ export interface Mine {
   aoe: number;
   trigger: number;
   crit: number;
+  /** Bè lửa: nổ gây Cháy bao lâu (giây). */
+  burn?: number;
 }
 
 /** Vùng đỏ báo trước đòn diện rộng (xúc tu đập). */
@@ -307,8 +313,10 @@ export interface Loadout {
   shipId: string;
   /** Lớp tàu ở cấp hiện tại (chỉ các ô vũ khí đã mở, giáp theo cấp). Lõi nhân bản để thẻ sửa thoải mái. */
   ship: ShipClassDef;
-  /** Cấp tàu (1..4); phần vẽ dùng để trang trí thân tàu. */
+  /** Cấp tàu (1..8); phần vẽ dùng để trang trí thân tàu. */
   level: number;
+  /** Hướng tiến hóa ("" = chưa tiến hóa). */
+  branch: string;
   /** Nguyên tố gắn vào mọi vũ khí từ trang bị (tỉ lệ). */
   elements: Partial<Record<StatusEffectType, number>>;
   weapons: Record<string, string>;
@@ -384,6 +392,10 @@ export type GameEvent =
   | { type: "bossAppear"; x: number; z: number }
   | { type: "bossPhase"; boss: string; phase: number }
   | { type: "pylons"; up: boolean }
+  | { type: "reflect"; x: number; z: number }
+  | { type: "holoEnd"; x: number; z: number; r: number }
+  | { type: "bribed"; n: number; gold: number }
+  | { type: "steal"; x: number; z: number; tx: number; tz: number }
   | { type: "towerDown"; left: number }
   | { type: "goalUp"; progress: number; goal: number }
   | { type: "stageEnd"; won: boolean; reason: string }
@@ -496,6 +508,12 @@ export interface GameState {
   respawnTotal: number;
   skillCooldown: Record<SkillId, number>;
   windSurge: number;
+  /** Kỹ năng tiến hóa đang chạy: giây còn lại; id ảo ảnh. */
+  hook: number;
+  bulwark: number;
+  anchor: number;
+  decoyId: number;
+  decoyT: number;
   ult: UltState;
   strikes: Strike[];
   beams: Beam[];

@@ -8,9 +8,9 @@ import { Builder } from "./builder";
 import { FxLayer } from "./fxlayer";
 import { makeIsland, type HomeLevels, type IslandModel } from "./islands";
 import { Birds } from "./life";
-import { ghostMaterial, flashMaterial, glowUniforms, litMaterial } from "./materials";
+import { ghostMaterial, holoMaterial, flashMaterial, glowUniforms, litMaterial } from "./materials";
 import { Sparks } from "./sparks";
-import { makeKrakenHead, makeTentacle, makeTower, makeTreasureMark, makeWhale, mineGeometry, projectileGeometry } from "./monsters";
+import { makeKrakenHead, makeTentacle, makeTower, makeTreasureMark, makeWhale, mineGeometry, raftGeometry, projectileGeometry } from "./monsters";
 import { PAL } from "./palette";
 import { PixelRenderer } from "./pixel";
 import { engineColor, engineMounts, fighterGeometry, hullLength, makeLoot, makeShip, makeStack, playerFlame, type ShipModel } from "./ships";
@@ -148,6 +148,7 @@ export class GameView {
   private readonly fighterObj = new Map<number, THREE.Object3D>();
   private projectiles = new Map<string, THREE.InstancedMesh>();
   private mineMesh: THREE.InstancedMesh;
+  private raftMesh: THREE.InstancedMesh;
   private lootMeshes = new Map<number, THREE.Mesh>();
   private teles: { ring: FlatMesh; fill: FlatMesh; prog: FlatMesh }[] = [];
   private pulses: Pulse[] = [];
@@ -228,6 +229,9 @@ export class GameView {
         this.scene.add(m);
       }
     this.mineMesh = new THREE.InstancedMesh(mineGeometry(), litMaterial(), 60);
+    this.raftMesh = new THREE.InstancedMesh(raftGeometry(), litMaterial(), 18);
+    this.raftMesh.frustumCulled = false;
+    this.raftMesh.visible = false;
     this.turrets = new TurretLayer(this.world);
     this.ultFx = new UltFx(this.world, this.overlay, this.sparks, this);
     this.allyUltFx = new UltFx(this.world, this.overlay, this.sparks, this, true);
@@ -255,7 +259,7 @@ export class GameView {
     this.whale.group.visible = false;
     this.whale.group.rotation.order = "YXZ";
     this.treasure.visible = false;
-    this.scene.add(this.mineMesh, this.whale.group, this.treasure, this.wake.mesh, this.birds.mesh, this.sparks.mesh);
+    this.scene.add(this.raftMesh, this.mineMesh, this.whale.group, this.treasure, this.wake.mesh, this.birds.mesh, this.sparks.mesh);
     this.overlay.add(this.digRing, this.digFill);
     void Builder;
     this.resize();
@@ -475,7 +479,7 @@ export class GameView {
         const mk = s.cls.model;
         const monster = mk === "kraken" || mk === "tentacle" ? mk : "";
         // tàu người chơi (và đồng đội) theo cấp tàu và trang phục của từng người
-        const crewL = s === pl ? state.loadout : s === state.ally ? state.allyLoadout : null;
+        const crewL = s === pl || s.id === state.decoyId ? state.loadout : s === state.ally ? state.allyLoadout : null;
         const model =
           mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : mk === "tower" ? monsterModel(makeTower()) : makeShip(s.cls, crewL?.level ?? 1, crewL?.skin ?? "base");
         const ec = crewL ? playerFlame(mk, crewL.skin ?? "base") : engineColor(mk);
@@ -492,9 +496,9 @@ export class GameView {
       const a = p0 ? p0.a + angLerp(p0.a, s.a) * alpha : s.a;
       const g = v.model.group;
       const sink = s.sinking;
-      v.model.body.material = s.ghost ? ghostMaterial() : s.hitFlash > 0 ? flashMaterial() : litMaterial();
+      v.model.body.material = s.id === state.decoyId ? holoMaterial() : s.ghost ? ghostMaterial() : s.hitFlash > 0 ? flashMaterial() : litMaterial();
       v.model.body.castShadow = !s.ghost && !s.attach;
-      v.ghost = s.ghost;
+      v.ghost = s.ghost || s.id === state.decoyId;
       if (v.monster) {
         // quái quay dần về phía tàu người chơi, nhô lên theo rise, chìm hẳn khi chết
         const want = Math.atan2(pl.x - s.x, pl.z - s.z);
@@ -642,15 +646,23 @@ export class GameView {
       m.instanceMatrix.needsUpdate = true;
     }
     // mìn nổi
-    const nm = Math.min(this.mineMesh.instanceMatrix.count, state.mines.length);
-    for (let i = 0; i < nm; i++) {
-      const mn = state.mines[i]!;
+    let nm = 0, nr = 0;
+    for (const mn of state.mines) {
+      const raft = !!mn.burn, mesh = raft ? this.raftMesh : this.mineMesh, i = raft ? nr : nm;
+      if (i >= mesh.instanceMatrix.count) continue;
+      if (raft) {
+        nr++;
+        if (Math.random() < dt * 14) this.sparks.spawn(mn.x + (Math.random() - 0.5) * 0.3, 0.7, mn.z + (Math.random() - 0.5) * 0.3, { vy: 1.6, life: 0.4, size: 0.22, grow: -0.3, color: Math.random() < 0.5 ? 0xffd36a : 0xff6a2a });
+      } else nm++;
       this.tmpP.set(mn.x, -0.06 + Math.sin(t * 2.6 + mn.id) * 0.05, mn.z);
       this.tmpQ.setFromAxisAngle(this.upAxis, mn.id + t * 0.4);
       this.tmpM.compose(this.tmpP, this.tmpQ, this.one);
-      this.mineMesh.setMatrixAt(i, this.tmpM);
+      mesh.setMatrixAt(i, this.tmpM);
     }
     this.mineMesh.count = nm;
+    this.raftMesh.count = nr;
+    this.raftMesh.visible = nr > 0;
+    if (nr) this.raftMesh.instanceMatrix.needsUpdate = true;
     this.mineMesh.instanceMatrix.needsUpdate = true;
 
     // hàng trôi
@@ -772,6 +784,14 @@ export class GameView {
 
   boltFx(x: number, z: number, r: number): void {
     this.foeFx.bolt(x, z, r);
+  }
+
+  /** Hạt vàng (mua chuộc), hạt xanh (tia kéo giật hàng, ảo ảnh tan). */
+  burst(x: number, z: number, n: number, color: number): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 3.5;
+      this.sparks.spawn(x, HOVER + 0.6, z, { vx: Math.cos(a) * v, vy: 1 + Math.random() * 2, vz: Math.sin(a) * v, life: 0.6, size: 0.22, grow: -0.25, color });
+    }
   }
 
   ghostFx(x: number, z: number, big: boolean): void {

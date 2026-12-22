@@ -62,6 +62,22 @@ import shipBrigGold from "../art/ship-brig-gold.png";
 import shipBrigIce from "../art/ship-brig-ice.png";
 import shipBrigNeon from "../art/ship-brig-neon.png";
 import shipBrigNight from "../art/ship-brig-night.png";
+import shipBrigABase from "../art/ship-brigA-base.png";
+import shipBrigABone from "../art/ship-brigA-bone.png";
+import shipBrigACrimson from "../art/ship-brigA-crimson.png";
+import shipBrigAEmerald from "../art/ship-brigA-emerald.png";
+import shipBrigAGold from "../art/ship-brigA-gold.png";
+import shipBrigAIce from "../art/ship-brigA-ice.png";
+import shipBrigANeon from "../art/ship-brigA-neon.png";
+import shipBrigANight from "../art/ship-brigA-night.png";
+import shipBrigBBase from "../art/ship-brigB-base.png";
+import shipBrigBBone from "../art/ship-brigB-bone.png";
+import shipBrigBCrimson from "../art/ship-brigB-crimson.png";
+import shipBrigBEmerald from "../art/ship-brigB-emerald.png";
+import shipBrigBGold from "../art/ship-brigB-gold.png";
+import shipBrigBIce from "../art/ship-brigB-ice.png";
+import shipBrigBNeon from "../art/ship-brigB-neon.png";
+import shipBrigBNight from "../art/ship-brigB-night.png";
 import shipFrigate1 from "../art/ship-frigate-1.png";
 import shipFrigate2 from "../art/ship-frigate-2.png";
 import shipFrigate3 from "../art/ship-frigate-3.png";
@@ -73,6 +89,22 @@ import shipFrigateGold from "../art/ship-frigate-gold.png";
 import shipFrigateIce from "../art/ship-frigate-ice.png";
 import shipFrigateNeon from "../art/ship-frigate-neon.png";
 import shipFrigateNight from "../art/ship-frigate-night.png";
+import shipFrigateABase from "../art/ship-frigateA-base.png";
+import shipFrigateABone from "../art/ship-frigateA-bone.png";
+import shipFrigateACrimson from "../art/ship-frigateA-crimson.png";
+import shipFrigateAEmerald from "../art/ship-frigateA-emerald.png";
+import shipFrigateAGold from "../art/ship-frigateA-gold.png";
+import shipFrigateAIce from "../art/ship-frigateA-ice.png";
+import shipFrigateANeon from "../art/ship-frigateA-neon.png";
+import shipFrigateANight from "../art/ship-frigateA-night.png";
+import shipFrigateBBase from "../art/ship-frigateB-base.png";
+import shipFrigateBBone from "../art/ship-frigateB-bone.png";
+import shipFrigateBCrimson from "../art/ship-frigateB-crimson.png";
+import shipFrigateBEmerald from "../art/ship-frigateB-emerald.png";
+import shipFrigateBGold from "../art/ship-frigateB-gold.png";
+import shipFrigateBIce from "../art/ship-frigateB-ice.png";
+import shipFrigateBNeon from "../art/ship-frigateB-neon.png";
+import shipFrigateBNight from "../art/ship-frigateB-night.png";
 import shipJunk1 from "../art/ship-junk-1.png";
 import shipJunk2 from "../art/ship-junk-2.png";
 import shipJunk3 from "../art/ship-junk-3.png";
@@ -84,6 +116,22 @@ import shipJunkGold from "../art/ship-junk-gold.png";
 import shipJunkIce from "../art/ship-junk-ice.png";
 import shipJunkNeon from "../art/ship-junk-neon.png";
 import shipJunkNight from "../art/ship-junk-night.png";
+import shipJunkABase from "../art/ship-junkA-base.png";
+import shipJunkABone from "../art/ship-junkA-bone.png";
+import shipJunkACrimson from "../art/ship-junkA-crimson.png";
+import shipJunkAEmerald from "../art/ship-junkA-emerald.png";
+import shipJunkAGold from "../art/ship-junkA-gold.png";
+import shipJunkAIce from "../art/ship-junkA-ice.png";
+import shipJunkANeon from "../art/ship-junkA-neon.png";
+import shipJunkANight from "../art/ship-junkA-night.png";
+import shipJunkBBase from "../art/ship-junkB-base.png";
+import shipJunkBBone from "../art/ship-junkB-bone.png";
+import shipJunkBCrimson from "../art/ship-junkB-crimson.png";
+import shipJunkBEmerald from "../art/ship-junkB-emerald.png";
+import shipJunkBGold from "../art/ship-junkB-gold.png";
+import shipJunkBIce from "../art/ship-junkB-ice.png";
+import shipJunkBNeon from "../art/ship-junkB-neon.png";
+import shipJunkBNight from "../art/ship-junkB-night.png";
 import shipSloop1 from "../art/ship-sloop-1.png";
 import shipSloop2 from "../art/ship-sloop-2.png";
 import shipSloop3 from "../art/ship-sloop-3.png";
@@ -95,6 +143,22 @@ import shipSloopGold from "../art/ship-sloop-gold.png";
 import shipSloopIce from "../art/ship-sloop-ice.png";
 import shipSloopNeon from "../art/ship-sloop-neon.png";
 import shipSloopNight from "../art/ship-sloop-night.png";
+import shipSloopABase from "../art/ship-sloopA-base.png";
+import shipSloopABone from "../art/ship-sloopA-bone.png";
+import shipSloopACrimson from "../art/ship-sloopA-crimson.png";
+import shipSloopAEmerald from "../art/ship-sloopA-emerald.png";
+import shipSloopAGold from "../art/ship-sloopA-gold.png";
+import shipSloopAIce from "../art/ship-sloopA-ice.png";
+import shipSloopANeon from "../art/ship-sloopA-neon.png";
+import shipSloopANight from "../art/ship-sloopA-night.png";
+import shipSloopBBase from "../art/ship-sloopB-base.png";
+import shipSloopBBone from "../art/ship-sloopB-bone.png";
+import shipSloopBCrimson from "../art/ship-sloopB-crimson.png";
+import shipSloopBEmerald from "../art/ship-sloopB-emerald.png";
+import shipSloopBGold from "../art/ship-sloopB-gold.png";
+import shipSloopBIce from "../art/ship-sloopB-ice.png";
+import shipSloopBNeon from "../art/ship-sloopB-neon.png";
+import shipSloopBNight from "../art/ship-sloopB-night.png";
 import splash from "../art/splash.png";
 import world from "../art/world.png";
 
@@ -168,6 +232,22 @@ export const ART = {
   "ship-brig-ice": { src: shipBrigIce, w: 176, h: 116 },
   "ship-brig-neon": { src: shipBrigNeon, w: 176, h: 116 },
   "ship-brig-night": { src: shipBrigNight, w: 176, h: 116 },
+  "ship-brigA-base": { src: shipBrigABase, w: 176, h: 116 },
+  "ship-brigA-bone": { src: shipBrigABone, w: 176, h: 116 },
+  "ship-brigA-crimson": { src: shipBrigACrimson, w: 176, h: 116 },
+  "ship-brigA-emerald": { src: shipBrigAEmerald, w: 176, h: 116 },
+  "ship-brigA-gold": { src: shipBrigAGold, w: 176, h: 116 },
+  "ship-brigA-ice": { src: shipBrigAIce, w: 176, h: 116 },
+  "ship-brigA-neon": { src: shipBrigANeon, w: 176, h: 116 },
+  "ship-brigA-night": { src: shipBrigANight, w: 176, h: 116 },
+  "ship-brigB-base": { src: shipBrigBBase, w: 176, h: 116 },
+  "ship-brigB-bone": { src: shipBrigBBone, w: 176, h: 116 },
+  "ship-brigB-crimson": { src: shipBrigBCrimson, w: 176, h: 116 },
+  "ship-brigB-emerald": { src: shipBrigBEmerald, w: 176, h: 116 },
+  "ship-brigB-gold": { src: shipBrigBGold, w: 176, h: 116 },
+  "ship-brigB-ice": { src: shipBrigBIce, w: 176, h: 116 },
+  "ship-brigB-neon": { src: shipBrigBNeon, w: 176, h: 116 },
+  "ship-brigB-night": { src: shipBrigBNight, w: 176, h: 116 },
   "ship-frigate-1": { src: shipFrigate1, w: 176, h: 116 },
   "ship-frigate-2": { src: shipFrigate2, w: 176, h: 116 },
   "ship-frigate-3": { src: shipFrigate3, w: 176, h: 116 },
@@ -179,6 +259,22 @@ export const ART = {
   "ship-frigate-ice": { src: shipFrigateIce, w: 176, h: 116 },
   "ship-frigate-neon": { src: shipFrigateNeon, w: 176, h: 116 },
   "ship-frigate-night": { src: shipFrigateNight, w: 176, h: 116 },
+  "ship-frigateA-base": { src: shipFrigateABase, w: 176, h: 116 },
+  "ship-frigateA-bone": { src: shipFrigateABone, w: 176, h: 116 },
+  "ship-frigateA-crimson": { src: shipFrigateACrimson, w: 176, h: 116 },
+  "ship-frigateA-emerald": { src: shipFrigateAEmerald, w: 176, h: 116 },
+  "ship-frigateA-gold": { src: shipFrigateAGold, w: 176, h: 116 },
+  "ship-frigateA-ice": { src: shipFrigateAIce, w: 176, h: 116 },
+  "ship-frigateA-neon": { src: shipFrigateANeon, w: 176, h: 116 },
+  "ship-frigateA-night": { src: shipFrigateANight, w: 176, h: 116 },
+  "ship-frigateB-base": { src: shipFrigateBBase, w: 176, h: 116 },
+  "ship-frigateB-bone": { src: shipFrigateBBone, w: 176, h: 116 },
+  "ship-frigateB-crimson": { src: shipFrigateBCrimson, w: 176, h: 116 },
+  "ship-frigateB-emerald": { src: shipFrigateBEmerald, w: 176, h: 116 },
+  "ship-frigateB-gold": { src: shipFrigateBGold, w: 176, h: 116 },
+  "ship-frigateB-ice": { src: shipFrigateBIce, w: 176, h: 116 },
+  "ship-frigateB-neon": { src: shipFrigateBNeon, w: 176, h: 116 },
+  "ship-frigateB-night": { src: shipFrigateBNight, w: 176, h: 116 },
   "ship-junk-1": { src: shipJunk1, w: 176, h: 116 },
   "ship-junk-2": { src: shipJunk2, w: 176, h: 116 },
   "ship-junk-3": { src: shipJunk3, w: 176, h: 116 },
@@ -190,6 +286,22 @@ export const ART = {
   "ship-junk-ice": { src: shipJunkIce, w: 176, h: 116 },
   "ship-junk-neon": { src: shipJunkNeon, w: 176, h: 116 },
   "ship-junk-night": { src: shipJunkNight, w: 176, h: 116 },
+  "ship-junkA-base": { src: shipJunkABase, w: 176, h: 116 },
+  "ship-junkA-bone": { src: shipJunkABone, w: 176, h: 116 },
+  "ship-junkA-crimson": { src: shipJunkACrimson, w: 176, h: 116 },
+  "ship-junkA-emerald": { src: shipJunkAEmerald, w: 176, h: 116 },
+  "ship-junkA-gold": { src: shipJunkAGold, w: 176, h: 116 },
+  "ship-junkA-ice": { src: shipJunkAIce, w: 176, h: 116 },
+  "ship-junkA-neon": { src: shipJunkANeon, w: 176, h: 116 },
+  "ship-junkA-night": { src: shipJunkANight, w: 176, h: 116 },
+  "ship-junkB-base": { src: shipJunkBBase, w: 176, h: 116 },
+  "ship-junkB-bone": { src: shipJunkBBone, w: 176, h: 116 },
+  "ship-junkB-crimson": { src: shipJunkBCrimson, w: 176, h: 116 },
+  "ship-junkB-emerald": { src: shipJunkBEmerald, w: 176, h: 116 },
+  "ship-junkB-gold": { src: shipJunkBGold, w: 176, h: 116 },
+  "ship-junkB-ice": { src: shipJunkBIce, w: 176, h: 116 },
+  "ship-junkB-neon": { src: shipJunkBNeon, w: 176, h: 116 },
+  "ship-junkB-night": { src: shipJunkBNight, w: 176, h: 116 },
   "ship-sloop-1": { src: shipSloop1, w: 176, h: 116 },
   "ship-sloop-2": { src: shipSloop2, w: 176, h: 116 },
   "ship-sloop-3": { src: shipSloop3, w: 176, h: 116 },
@@ -201,6 +313,22 @@ export const ART = {
   "ship-sloop-ice": { src: shipSloopIce, w: 176, h: 116 },
   "ship-sloop-neon": { src: shipSloopNeon, w: 176, h: 116 },
   "ship-sloop-night": { src: shipSloopNight, w: 176, h: 116 },
+  "ship-sloopA-base": { src: shipSloopABase, w: 176, h: 116 },
+  "ship-sloopA-bone": { src: shipSloopABone, w: 176, h: 116 },
+  "ship-sloopA-crimson": { src: shipSloopACrimson, w: 176, h: 116 },
+  "ship-sloopA-emerald": { src: shipSloopAEmerald, w: 176, h: 116 },
+  "ship-sloopA-gold": { src: shipSloopAGold, w: 176, h: 116 },
+  "ship-sloopA-ice": { src: shipSloopAIce, w: 176, h: 116 },
+  "ship-sloopA-neon": { src: shipSloopANeon, w: 176, h: 116 },
+  "ship-sloopA-night": { src: shipSloopANight, w: 176, h: 116 },
+  "ship-sloopB-base": { src: shipSloopBBase, w: 176, h: 116 },
+  "ship-sloopB-bone": { src: shipSloopBBone, w: 176, h: 116 },
+  "ship-sloopB-crimson": { src: shipSloopBCrimson, w: 176, h: 116 },
+  "ship-sloopB-emerald": { src: shipSloopBEmerald, w: 176, h: 116 },
+  "ship-sloopB-gold": { src: shipSloopBGold, w: 176, h: 116 },
+  "ship-sloopB-ice": { src: shipSloopBIce, w: 176, h: 116 },
+  "ship-sloopB-neon": { src: shipSloopBNeon, w: 176, h: 116 },
+  "ship-sloopB-night": { src: shipSloopBNight, w: 176, h: 116 },
   "splash": { src: splash, w: 615, h: 283 },
   "world": { src: world, w: 591, h: 295 },
 } satisfies Record<string, ArtInfo>;

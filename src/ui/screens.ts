@@ -3,7 +3,7 @@ import {
   shipLevel, shipMods, type Command, type CommandResult, type Profile, type Resources, type RunReport,
 } from "../core/profile";
 import type { CardOffer, GameState } from "../core/state";
-import { BLUEPRINT_COST, BUILDINGS, CAPTAIN, OFFICERS, SHIP_GROWTH, SHIP_LEVELS, SHIP_MAX_LEVEL, type BuildingId, type Cost } from "../data/progression";
+import { BLUEPRINT_COST, BUILDINGS, CAPTAIN, OFFICERS, SHIP_LEVELS, SHIP_MAX_LEVEL, type BuildingId, type Cost } from "../data/progression";
 import { PLAYER_SHIPS, SHIPS, SKILL_INFO } from "../data/ships";
 import { CHAPTERS, KIND_INFO, stageById, STAGES, type StageDef, type Star3 } from "../data/stages";
 import { chapterStars, currentStage, enhanceBlock, enhanceMax, featureOpen, loadoutFromProfile, slotOpen, stageUnlocked } from "../core/profile";
@@ -16,6 +16,7 @@ import { combatPower } from "../core/power";
 import type { HardpointDef, Rarity } from "../data/types";
 import { WEAPONS } from "../data/weapons";
 import { DRONES } from "../data/drones";
+import { branchOf, EVOLVE } from "../data/evolve";
 import { ACHIEVEMENTS, DAILY_POOL, ENDLESS, LOGIN_REWARDS, SKINS } from "../data/meta";
 import { achReady, dailyReady, loginReady, skinOwned, titlesOf } from "../core/meta";
 import { topScores } from "../platform/leaderboard";
@@ -140,12 +141,12 @@ function bars(n: number): string {
 }
 
 /** Thẻ giới thiệu một dòng tàu: thanh chỉ số, nội tại, kỹ năng riêng, số ô vũ khí. */
-export function shipCardHtml(id: string, level = 1, skin = "base"): string {
-  const S = SHIPS[id]!;
+export function shipCardHtml(id: string, level = 1, skin = "base", branch = ""): string {
+  const S = shipAt(id, level, branch);
   const r = ratings()[id]!;
   const sk = SKILL_INFO[S.skill ?? "focusVolley"];
   const slots = shipAt(id, level).hardpoints.length;
-  return `<div class="shipPic">${shipArtHtml(id, level, skin)}</div><h3>${ic(`s_${id}`)}<span>${esc(S.name)}<br><span class="note">${esc(S.role ?? "")}</span></span></h3>
+  return `<div class="shipPic">${shipArtHtml(id, level, skin, branch)}</div><h3>${ic(`s_${id}`)}<span>${esc(S.name)}<br><span class="note">${esc(S.role ?? "")}</span></span></h3>
     <div class="statbars">${STAT_NAMES.map((n, k) => `<span>${n}</span>${bars(r[k]!)}`).join("")}</div>
     <p class="stats">Máu ${S.maxHp} · Giáp ${S.armor} · Chở ${S.cargoCapacity} món · ${slots} ô vũ khí</p>
     <p><b class="gold">Nội tại:</b> ${esc(S.passiveDesc ?? "")}</p>
@@ -239,15 +240,15 @@ function itemTile(it: GearItem, sel: boolean, worn: boolean): string {
   return `<button class="gtile${sel ? " sel" : ""}" data-act="pickGear" data-id="${it.uid}" style="--rc:${RARITIES[it.rarity]!.color}" title="${esc(itemName(it))}" aria-label="${esc(itemName(it))}${worn ? ", đang lắp" : ""}">${artImg(gearArt(it.slot, it.rarity))}${worn ? `<span class="worn">${ic("check")}</span>` : ""}</button>`;
 }
 
-const SHIP_TEXT: Record<string, string> = {
-  speed: "tốc độ", reload: "tốc độ bắn", maxHp: "máu", damage: "sát thương", armorPct: "giáp", cargo: "ô hàng", pickup: "tầm vớt hàng",
-};
-
-/** Mô tả phần cộng thêm mỗi cấp tàu của một dòng tàu. */
-function growthText(id: string): string {
-  return Object.entries(SHIP_GROWTH[id] ?? {})
-    .map(([k, v]) => (k === "cargo" ? `+${v} ${SHIP_TEXT[k]}` : `+${Math.round(v * 100)}% ${SHIP_TEXT[k] ?? k}`))
-    .join(", ");
+/** Phần cộng thêm khi lên một cấp tàu (tăng trưởng dòng tàu + hướng tiến hóa). */
+function growthText(id: string, to: number, branch: string): string {
+  const A = shipMods(id, to - 1, branch), B = shipMods(id, to, branch);
+  const out = (Object.keys(B.mods) as (keyof typeof B.mods)[])
+    .map((k) => [k, B.mods[k] - A.mods[k]] as const)
+    .filter(([, v]) => v > 0.0005)
+    .map(([k, v]) => (k === "cargo" ? `+${v} ô hàng` : `+${(v * 100).toFixed(v < 0.01 ? 1 : 0)}% ${STAT_NAME[k]}`));
+  if (B.armorPct > A.armorPct) out.push(`+${Math.round((B.armorPct - A.armorPct) * 100)}% giáp`);
+  return out.join(", ");
 }
 
 /** Gắn hành động cho các nút data-act trong một khối HTML (select thì theo onchange). */
@@ -406,6 +407,8 @@ export class HubScreen {
     if (act === "buyShip") this.run({ t: "buildShip", ship: id }, `Đã đóng ${SHIPS[id]!.name}!`);
     else if (act === "select") this.run({ t: "selectShip", ship: id }, `Xuất kích bằng ${SHIPS[id]!.name}`);
     else if (act === "level") this.run({ t: "upgradeShip", ship: id }, `${SHIPS[id]!.name} lên cấp ${shipLevel(p, id) + 1}`);
+    else if (act === "evolve") this.run({ t: "evolve", ship: id, branch: value as "a" | "b" }, `Tiến hóa thành ${branchOf(id, value)?.name ?? ""}!`);
+    else if (act === "respec") this.run({ t: "respec", ship: id }, "Đã đổi hướng tiến hóa");
     else if (act === "learn") this.run({ t: "learnBlueprint", weapon: id }, `Đã học bản vẽ ${WEAPONS[id]!.name}`);
     else if (act === "claimDaily") this.run({ t: "claimDaily", i: Number(id) }, "Đã nhận thưởng nhiệm vụ ngày");
     else if (act === "claimLogin") this.run({ t: "claimLogin" }, "Đã nhận quà đăng nhập");
@@ -454,7 +457,7 @@ export class HubScreen {
   private ships(p: Profile): string {
     const nb = nextBuild(p);
     const items = PLAYER_SHIPS.map((id) => {
-      const lv = shipLevel(p, id);
+      const lv = shipLevel(p, id), br = p.ships[id]?.branch ?? "";
       const own = lv > 0;
       const cur = p.ship === id;
       let act = "";
@@ -463,17 +466,34 @@ export class HubScreen {
         act = nb ? `<div class="row2">${costHtml(nb.cost, p.res)}<button data-act="buyShip" data-id="${id}" ${why ? "disabled" : ""}>Đóng tàu</button></div>${why && why !== "Chưa đủ tài nguyên" ? `<span class="why">${esc(why)}</span>` : ""}` : "";
       } else {
         act = cur ? `<div class="row2"><span class="badge">Đang dùng</span></div>` : `<div class="row2"><button data-act="select" data-id="${id}">Dùng tàu này</button></div>`;
-        if (lv < SHIP_MAX_LEVEL) {
+        if (lv === EVOLVE.level - 1) act += this.evolveHtml(p, id);
+        else if (lv < SHIP_MAX_LEVEL) {
           const L = SHIP_LEVELS[lv - 1]!;
           const why = levelBlock(p, id);
           const newSlots = shipAt(id, lv + 1).hardpoints.length - shipAt(id, lv).hardpoints.length;
-          act += `<p>Cấp ${lv + 1}: ${esc(growthText(id))}${newSlots ? `, <b class="gold">+${newSlots} ô vũ khí</b>` : ""}</p><div class="row2">${costHtml(L.cost, p.res)}<button data-act="level" data-id="${id}" ${why ? "disabled" : ""}>Lên cấp ${lv + 1}</button></div>${why && why !== "Chưa đủ tài nguyên" ? `<span class="why">${esc(why)}</span>` : ""}`;
-        } else act += `<p class="note">Cấp cao nhất hiện có. Tiến hóa hai hướng mở ở bản sau.</p>`;
+          act += `<p>Cấp ${lv + 1}: ${esc(growthText(id, lv + 1, br))}${newSlots ? `, <b class="gold">+${newSlots} ô vũ khí</b>` : ""}</p><div class="row2">${costHtml(L.cost, p.res)}<button data-act="level" data-id="${id}" ${why ? "disabled" : ""}>Lên cấp ${lv + 1}</button></div>${why && why !== "Chưa đủ tài nguyên" ? `<span class="why">${esc(why)}</span>` : ""}`;
+        } else act += `<p class="note">Đã cấp cao nhất.</p>`;
+        if (br) {
+          const other = branchOf(id, br === "a" ? "b" : "a")!;
+          act += `<div class="row2 respec"><small class="note">Đổi sang ${esc(other.name)}:</small>${costHtml(EVOLVE.respec, p.res)}<button data-act="respec" data-id="${id}" ${canAfford(p, EVOLVE.respec) ? "" : "disabled"}>Đổi hướng</button></div>`;
+        }
       }
       void shipMods;
-      return `<div class="item${cur ? " cur" : ""}${!own ? " dim" : ""}">${shipCardHtml(id, Math.max(1, lv), own ? p.meta.skins.on : "base").replace("</h3>", own ? ` <span class="badge">Cấp ${lv}</span></h3>` : "</h3>")}${act}</div>`;
+      return `<div class="item${cur ? " cur" : ""}${!own ? " dim" : ""}">${shipCardHtml(id, Math.max(1, lv), own ? p.meta.skins.on : "base", br).replace("</h3>", own ? ` <span class="badge">Cấp ${lv}</span></h3>` : "</h3>")}${act}</div>`;
     });
     return `${p.ships[p.ship] ? this.slots(p) : ""}${this.dronesHtml(p)}${this.skinsHtml(p)}<div class="items">${items.join("")}</div><p class="note">Xưởng phi thuyền cấp ${p.buildings.shipyard}. Vũ khí tháo ra lắp sang tàu khác được, miễn phí.</p>`;
+  }
+
+  /** Cấp 5: hai hướng tiến hóa cạnh nhau (dáng tàu, lối chơi, kỹ năng mới), giá chung. */
+  private evolveHtml(p: Profile, id: string): string {
+    const L = SHIP_LEVELS[EVOLVE.level - 2]!, why = levelBlock(p, id);
+    const cards = (["a", "b"] as const)
+      .map((b) => {
+        const B = branchOf(id, b)!, sk = SKILL_INFO[B.skill];
+        return `<div class="evo">${artImg(shipArtName(id, EVOLVE.level, p.meta.skins.on, b), "evoPic")}<b>${esc(B.name)}</b><small class="gold">${esc(B.role)}</small><small>${esc(B.desc)}</small><small class="evoSk">${ic(sk.icon)}<span><b class="gold">${esc(sk.name)}:</b> ${esc(sk.desc)}</span></small><button data-act="evolve" data-id="${id}" value="${b}" ${why ? "disabled" : ""}>Tiến hóa</button></div>`;
+      })
+      .join("");
+    return `<p><b class="gold">Tiến hóa cấp 5:</b> chọn một hướng, sau này đổi được</p><div class="row2">${costHtml(L.cost, p.res)}</div><div class="evos">${cards}</div>${why && why !== "Chưa đủ tài nguyên" ? `<span class="why">${esc(why)}</span>` : ""}`;
   }
 
   /** Hằng ngày: quà đăng nhập 7 ngày (chuỗi ngày liền) và 3 nhiệm vụ của hôm nay. */
@@ -520,7 +540,7 @@ export class HubScreen {
     const M = p.meta, hex = (n: number): string => `#${n.toString(16).padStart(6, "0")}`;
     const cards = SKINS.map((S) => {
       const own = skinOwned(M, S.id), on = M.skins.on === S.id;
-      const ship = p.ship || "sloop", art = shipArtName(ship, S.id === "base" ? Math.max(1, shipLevel(p, ship)) : 4, S.id);
+      const ship = p.ship || "sloop", art = shipArtName(ship, S.id === "base" ? Math.max(1, shipLevel(p, ship)) : 4, S.id, p.ships[ship]?.branch);
       const lock = S.ach ? (ACHIEVEMENTS.find((a) => a.id === S.ach)?.name ?? "") : "";
       const btn = on
         ? `<span class="badge">Đang dùng</span>`
@@ -547,7 +567,7 @@ export class HubScreen {
 
   /** Sơ đồ ổ vũ khí của tàu đang dùng (nhìn từ trên, mũi lên trên): bấm một ổ rồi chọn vũ khí khởi đầu hợp với ổ đó. */
   private slots(p: Profile): string {
-    const S = shipAt(p.ship, Math.max(1, shipLevel(p, p.ship)));
+    const S = shipAt(p.ship, Math.max(1, shipLevel(p, p.ship)), p.ships[p.ship]?.branch);
     const eq = equipOf(p, p.ship), known = knownWeapons(p);
     const sel = S.hardpoints.find((h) => h.id === this.slotSel) ?? S.hardpoints[0]!;
     const X = (x: number): number => ((x + 1.8) / 3.6) * 100, Y = (z: number): number => ((2.8 - z) / 5.6) * 100;
