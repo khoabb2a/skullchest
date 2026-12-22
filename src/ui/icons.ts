@@ -1,3 +1,5 @@
+import { UI_ICONS } from "./iconsUi";
+
 // Biểu tượng pixel cho giao diện, vẽ bằng SVG từ bitmap chữ (không dùng file ảnh).
 // Mỗi ký tự là một ô màu; '.' là trong suốt.
 
@@ -44,7 +46,7 @@ const FACE: Record<string, string> = {
   p: "#7b4bb0",
 };
 
-function svg(rows: string[], pal: Record<string, string> = C): string {
+function svg(rows: readonly string[], pal: Record<string, string> = C): string {
   const h = rows.length, w = rows[0]!.length;
   let r = "";
   rows.forEach((row, y) =>
@@ -752,6 +754,7 @@ export const ICONS = {
     "......bTTTTb",
     ".......bbbb.",
   ]),
+  ...(Object.fromEntries(Object.entries(UI_ICONS).map(([k, rows]) => [k, svg(rows)])) as Record<keyof typeof UI_ICONS, string>),
 } as const;
 
 export type IconName = keyof typeof ICONS;

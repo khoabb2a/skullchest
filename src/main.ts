@@ -2,12 +2,13 @@ import "@fontsource/vt323/latin-400.css";
 import "@fontsource/vt323/latin-ext-400.css";
 import "@fontsource/vt323/vietnamese-400.css";
 import "./style.css";
+import "./ui/hub.css";
 import { audioOn, setAudio, sfx, unlockAudio } from "./audio/sfx";
 import { musicEnabled, playMusic, setMusic, type Mood } from "./audio/music";
 import { chooseCard, openChoice } from "./core/cards";
 import { createGame, endRun, spawnShip, step, useSkill } from "./core/game";
 import { buyOffer, robTrader } from "./core/happen";
-import { applyCommand, dungeonRunsLeft, featureOpen, currentStage, defaultLoadout, loadoutFromProfile, parseProfile, runResult, stageResult, stageUnlocked, type Command, type CommandResult, type RunReport } from "./core/profile";
+import { applyCommand, dungeonRunsLeft, featureOpen, currentStage, loadoutFromProfile, parseProfile, runResult, stageResult, stageUnlocked, type Command, type CommandResult, type RunReport } from "./core/profile";
 import { STAGES, nextStage, stageById } from "./data/stages";
 import { currentQuest, questDone, questProgress, questTarget } from "./core/quests";
 import { stageCounts } from "./core/result";
@@ -17,7 +18,7 @@ import { BALANCE } from "./data/balance";
 import { ULT, ULT_INFO } from "./data/ultimates";
 import { HAZARD_INFO } from "./data/hazards";
 import { ACHIEVEMENTS, ENDLESS } from "./data/meta";
-import { ARENA, arenaCrew, HUNTS, TOWER_FLOORS } from "./data/trials";
+import { ARENA, HUNTS, TOWER_FLOORS } from "./data/trials";
 import { submitScore } from "./platform/leaderboard";
 import { buyNoAds, showRewarded } from "./platform/ads";
 import { ADS } from "./data/ads";
@@ -27,7 +28,7 @@ import { regionOfChapter } from "./data/regions";
 import { useUltimate } from "./core/ultimate";
 import { setupHazard } from "./core/hazard";
 import { spawnCarrier } from "./core/carrier";
-import { PLAYER_SHIPS, SHIPS } from "./data/ships";
+import { SHIPS } from "./data/ships";
 import type { ShipClassDef } from "./data/types";
 import { CARD_RULES } from "./data/upgrades";
 import { WEAPONS } from "./data/weapons";
@@ -35,9 +36,17 @@ import { InputManager } from "./input/input";
 import { loadNumber, loadText, saveText } from "./platform/storage";
 import { GameView, type Snapshot } from "./render/view";
 import { Hud } from "./ui/hud";
-import { ICONS } from "./ui/icons";
-import { goalText, currentChapter, endReport, gearDropHtml, HubScreen, KIT, MapScreen, showChoice, showStarter, showTrade, stageEndHtml, WorldScreen } from "./ui/screens";
-import { trialEndHtml, type TrialTab } from "./ui/trialScreens";
+import { HubScreen } from "./ui/hub";
+import { bigStars, bindDrops, briefChips, currentChapter, endReport, goalText, MapScreen, showChoice, showStarter, showTrade, stageEndHtml, WorldScreen } from "./ui/screens";
+import { trialEndLine, trialNote, type TrialTab } from "./ui/pages/trials";
+import { chip, chips, esc, ic, short } from "./ui/kit";
+import { dismissable, Pop } from "./ui/pop";
+import { homeLive } from "./ui/live/home";
+import { chapterLive, worldLive } from "./ui/live/maps";
+import { titleLive } from "./ui/live/title";
+import { warp } from "./ui/live/warp";
+import { pic } from "./ui/pics";
+import { shipArtName } from "./ui/shipArt";
 import { mountScene } from "./ui/maps";
 import { canInstall, enterFullscreen, fullscreenAvailable, initPwa, isStandalone, showInstall } from "./ui/pwa";
 import { REGIONS } from "./data/regions";
@@ -84,7 +93,7 @@ const input = new InputManager({
     const s = id === null ? null : state.ships.find((o) => o.id === id);
     // tàu buôn lưu động: chạm không đánh dấu (tránh cướp nhầm), chỉ nhắc cách mua bán
     if (s && s.faction === "trader" && !state.happen.trader?.robbed) {
-      hud.toast("Cập mạn tàu buôn để mua bán (hoặc cướp)", 2);
+      hud.toast("Cập mạn tàu buôn để mua hàng", 2);
       return null;
     }
     return id;
@@ -117,16 +126,19 @@ function runCommand(cmd: Command, okMsg = ""): CommandResult {
     if (A) setTimeout(() => hud.toast(`Thành tựu: ${A.name}!`, 2.2), 400);
   }
   if (mode === "hub" || mode === "map") {
-    say(msg);
+    if (msg) say(msg);
     if (r.ok && okMsg) sfx.coin();
   }
   if (mode === "hub" && homeKey() !== worldKey) titleWorld();
   return r;
 }
 
-/** Một dòng báo nhanh ở đáy màn đảo / bản đồ (mua, nâng cấp, lý do không làm được). */
+/** Một dòng báo nhanh ở mép trên màn trạm / bản đồ (mua, nâng cấp, lý do không làm được). */
 function say(msg: string): void {
-  $("hubMsg").textContent = msg;
+  const e = $("hubMsg");
+  e.textContent = "";
+  void e.offsetWidth;
+  e.textContent = msg;
   clearTimeout(msgTimer);
   msgTimer = window.setTimeout(() => ($("hubMsg").textContent = ""), 2200);
 }
@@ -180,25 +192,46 @@ function updateQuestHud(dt: number): void {
   }
   const prog = Math.min(q.n, questProgress(profile, q, stageCounts(state)));
   const done = prog >= q.n;
-  hud.setQuest(done ? `${q.text}: xong! Về trạm nhận thưởng` : q.n > 1 ? `${q.text} ${prog}/${q.n}` : q.text, done, done ? null : questTarget(state, q));
+  hud.setQuest(q.n > 1 && !done ? `${q.short} · ${prog}/${q.n}` : q.short, done, done ? null : questTarget(state, q));
   if (done && questDoneId !== q.id) {
     questDoneId = q.id;
-    hud.toast(`Xong nhiệm vụ: ${q.text}`, 2.4, true);
+    hud.toast(`Xong: ${q.short}!`, 2, true);
     sfx.card();
   }
 }
 const map = new MapScreen(() => profile, (id) => sail(id), runCommand, () => toWorld());
 const world = new WorldScreen(
   () => profile,
-  (region) => toMap(undefined, region),
+  (region, chapter) => toMap(undefined, region, chapter),
   () => toHub(),
 );
 
-/** Ra khơi từ một nút người chơi vừa chạm: trên Android (trình duyệt) bật luôn toàn màn hình. */
+/**
+ * Xuất kích từ một nút người chơi vừa chạm: hiện màn chờ nhảy không gian rồi dựng trận phía sau.
+ * Trên Android (trình duyệt) bật luôn toàn màn hình.
+ */
 function sail(id: string): void {
+  if (warp.active) return;
   unlockAudio();
   enterFullscreen();
-  startStage(id);
+  const why = stageBlock(id), d = stageById(id);
+  if (why !== null || !d) {
+    if (why) say(why);
+    return;
+  }
+  const S = profile.ships[profile.ship];
+  warp.show(shipArtName(profile.ship, S?.level ?? 1, profile.meta.skins.on, S?.branch), `<b>${d.chapter ? `${d.id} · ` : ""}${esc(d.name)}</b><div class="tline">${briefChips(d)}</div><small>${esc(goalText(d))}</small>`);
+  sfx.beam();
+  // nhường một khung hình cho màn chờ kịp hiện, vì dựng bản đồ chiếm máy một nhịp
+  if (warp.active) setTimeout(() => startStage(id), 40);
+  else startStage(id);
+}
+
+/** Vì sao chưa vào được màn này ("" = khóa, không cần nhắc; null = vào được). */
+function stageBlock(id: string): string | null {
+  if (isTrial(id)) return trialBlock(id);
+  const d = stageById(id);
+  return !d || (d.kind === "endless" ? profile.captain.level < ENDLESS.unlock : !stageUnlocked(profile, id)) ? "" : null;
 }
 
 function homeKey(): string {
@@ -221,7 +254,7 @@ function useSkillNow(s: Parameters<typeof useSkill>[1]): boolean {
 function useUltNow(): void {
   if (mode !== "play" || state.choice) return;
   if ((isGuest() ? state.allyUlt : state.ult).charge < ULT.max) {
-    hud.toast("Tuyệt kỹ chưa đầy: đánh địch, hạ tàu, chở hàng về cảng để nạp", 1.4, true);
+    hud.toast("Tuyệt kỹ chưa đầy", 1.4, true);
     return;
   }
   if (coop?.ls) {
@@ -242,35 +275,34 @@ let force3d = false;
 
 function hideOverlays(): void {
   force3d = false;
+  Pop.close();
   for (const id of ["titleO", "starterO", "homeO", "hubO", "worldO", "mapO", "endO", "stageEndO", "pauseO", "tradeO", "installO", "setP", "coopO", "reviveO", "adO"]) $(id).hidden = true;
+  $("titleO").classList.remove("back");
+  $("starterBox").innerHTML = $("hubBody").innerHTML = "";
   showChoice(null, pickCard);
   shownChoice = null;
   input.cardKeys = false;
 }
 
-/** Thế giới nền của màn đầu và Hang ổ: tàu đang chọn đậu ở bến (hoặc tàu đang xem ở màn chọn tàu), công trình theo cấp. */
-function titleWorld(preview = ""): void {
+/** Thế giới 3D nằm chờ sau các màn phẳng: tàu đang chọn đậu ở bến, công trình theo cấp. */
+function titleWorld(): void {
   worldKey = homeKey();
-  state = createGame({ seed: 1, endless: true, loadout: preview ? defaultLoadout(preview) : loadoutFromProfile(profile) });
+  state = createGame({ seed: 1, endless: true, loadout: loadoutFromProfile(profile) });
   view.titleFocus = { x: state.home.x, z: state.home.z };
   view.setWorld(state, profile.buildings);
   snapshot();
 }
 
-/** Lần đầu vào game: chọn tàu đầu trước khi ra khơi hoặc vào Hang ổ. */
+/** Lần đầu vào game: chọn tàu đầu trước khi xuất kích hoặc vào trạm (cảnh màn đầu vẫn chạy phía sau). */
 function needStarter(then: () => void): boolean {
   if (profile.ship) return false;
   mode = "starter";
   hideOverlays();
   hud.show(false);
-  titleWorld(PLAYER_SHIPS[0]);
-  let shown = "";
+  $("titleO").hidden = false;
+  $("titleO").classList.add("back");
   showStarter(
-    (id) => {
-      if (id === shown) return;
-      shown = id;
-      titleWorld(id);
-    },
+    () => {},
     (id) => {
       if (runCommand({ t: "chooseStarter", ship: id }).ok) {
         sfx.bell();
@@ -292,8 +324,11 @@ function toWorld(): void {
   world.render();
 }
 
-/** Bản đồ chương: chọn màn để ra khơi. region: mở từ hải đồ (chương đang đi nếu thuộc vùng, không thì chương đầu vùng). */
-function toMap(select?: string, region?: number): void {
+/**
+ * Bản đồ chương: chọn màn để xuất kích. region: mở từ tinh đồ (chương cho trước, hoặc chương đang đi nếu thuộc vùng, không thì
+ * chương đầu vùng). from: vừa thắng màn này, tàu trên bản đồ bay từ đó tới màn kế.
+ */
+function toMap(select?: string, region?: number, chapter?: number, from?: string): void {
   if (needStarter(() => toMap())) return;
   mode = "map";
   if (worldKey !== homeKey() || state.stage || !state.endless) titleWorld();
@@ -302,11 +337,10 @@ function toMap(select?: string, region?: number): void {
   $("mapO").hidden = false;
   const R = region ? REGIONS.find((r) => r.id === region) : undefined;
   const cur = currentChapter(profile);
-  map.chapter = R && !R.chapters.includes(cur) ? R.chapters[0]! : cur;
-  map.render(select);
+  map.chapter = chapter ?? (R && !R.chapters.includes(cur) ? R.chapters[0]! : cur);
+  map.render(select, from);
 }
 
-/** Ra khơi một màn của chương. */
 // ---------------- chơi chung ----------------
 
 /** Phiên chơi chung: kênh phòng, vai, đồng đội; ls có khi đang trong trận. */
@@ -382,7 +416,7 @@ function startCoop(m: Extract<CoopMsg, { t: "start" }>): void {
   shownChoice = null;
   $("skills").classList.toggle("guest", C.role === "guest");
   input.signature = state.loadout.signature;
-  hud.toast(`Chơi chung ${def.id} ${def.name}: ${goalLine(def.id)}${C.role === "guest" ? " · bạn lái tàu đồng đội" : ""}`, 3.4, true);
+  hud.toast(`${def.id}: ${goalText(def)}`, 3, true);
   sfx.bell();
 }
 
@@ -438,13 +472,15 @@ function showCoopEnd(): void {
   lastReplay = recorder?.finish(state) ?? null;
   recorder = null;
   const r = runCommand({ t: "finishRun", result: runResult(state) });
-  $("seH").textContent = won ? `Chơi chung: thắng ${S.def.id}!` : `Chơi chung: thua ${S.def.id}`;
+  $("seH").textContent = won ? `Thắng ${S.def.id}!` : `Thua ${S.def.id}`;
   $("stageEndO").classList.toggle("won", won);
   $("seStars").innerHTML = "";
-  $("seWhy").textContent = won ? "Phần thưởng chung đã vào kho của bạn." : S.reason;
-  $("seBody").innerHTML = stageEndHtml(S.def, [false, false, false], false, r.report ?? null);
+  $("seWhy").textContent = won ? "" : S.reason;
+  endBody(stageEndHtml(S.def, r.report ?? null), r.report ?? null);
   $("seNextB").hidden = true;
   ($("seAdB") as HTMLButtonElement).hidden = true;
+  $("seHomeB").hidden = false;
+  $("seTrialB").hidden = true;
   const host = coop?.role === "host" && !!coop.peer && !coop.ls?.peerLeft;
   $("seAgainB").hidden = !host;
   $("seAgainB").onclick = () => coopGo();
@@ -472,15 +508,11 @@ function localDate(): string {
 }
 
 function startStage(id: string): void {
-  const def = stageById(id);
-  if (!def) return;
-  if (isTrial(id)) {
-    const why = trialBlock(id);
-    if (why) {
-      say(why);
-      return;
-    }
-  } else if (def.kind === "endless" ? profile.captain.level < ENDLESS.unlock : !stageUnlocked(profile, id)) return;
+  const def = stageById(id), why = stageBlock(id);
+  if (!def || why !== null) {
+    if (why) say(why);
+    return;
+  }
   const seed = (Math.random() * 1e9) | 0;
   const loadout = loadoutFromProfile(profile);
   recorder = new Recorder(seed, id, loadout);
@@ -494,28 +526,29 @@ function startStage(id: string): void {
   mode = "play";
   lastStars = 0;
   hud.show(true);
+  // nhãn chữ trên nút kỹ năng chỉ hiện ở mấy cấp đầu, quen tay rồi thì chỉ còn biểu tượng
+  $("hud").classList.toggle("novice", profile.captain.level < 3);
   hud.setSignature(state.loadout.signature);
   hud.setUltimate(state.baseCls.ultimate ?? null);
   input.signature = state.loadout.signature;
-  const hz = state.hazard.id ? HAZARD_INFO[state.hazard.id] : null;
-  hud.toast(`${isTrial(id) || id === "endless" ? "" : `${def.id} `}${def.name}: ${goalLine(id)}${hz ? ` · Hiểm họa: ${hz.name.toLowerCase()}` : ""}`, 3.4, true);
+  hud.toast(goalText(def), 2.6, true);
   sfx.bell();
   const q = currentQuest(profile);
   questDoneId = q && questDone(profile, q) ? q.id : "";
   questT = 0;
 }
 
-function goalLine(id: string): string {
-  const d = stageById(id)!;
-  const t = goalText(d);
-  return t[0]!.toLowerCase() + t.slice(1);
+/** Thân bảng kết quả: các món rơi bấm được để xem chỉ số. */
+function endBody(html: string, r: RunReport | null): void {
+  $("seBody").innerHTML = html;
+  bindDrops($("seBody"), r);
 }
 
 /** Chìm lần cuối: dừng trận, mời xem quảng cáo hồi sinh (đã mua gói bỏ quảng cáo thì hồi sinh luôn, không cần xem). */
 function showReviveOffer(): void {
   mode = "revive";
-  $("reviveT").textContent = profile.noAds ? "Bạn có gói bỏ quảng cáo: hồi sinh thêm một lần?" : "Xem một quảng cáo để hồi sinh thêm một lần?";
-  $("reviveB").textContent = profile.noAds ? "Hồi sinh ngay" : "Xem quảng cáo, hồi sinh";
+  $("reviveB").innerHTML = `${ic(profile.noAds ? "heart" : "film")}Hồi sinh`;
+  $("reviveB").setAttribute("aria-label", profile.noAds ? "Hồi sinh" : "Xem quảng cáo để hồi sinh");
   $("reviveO").hidden = false;
   const close = (): void => {
     $("reviveO").hidden = true;
@@ -541,13 +574,13 @@ function showEndlessEnd(): void {
   const before = profile.meta.endless.best;
   const r = runCommand({ t: "finishEndless", result: stageResult(state), score, wave });
   const best = score > before;
-  $("seH").textContent = best ? `Kỷ lục mới: ${score} điểm!` : `Vô tận: ${score} điểm`;
+  $("seH").textContent = best ? "Kỷ lục mới!" : "Vô tận";
   $("stageEndO").classList.toggle("won", best);
   $("seStars").innerHTML = "";
-  $("seWhy").textContent = `Tới đợt ${wave} · kỷ lục ${profile.meta.endless.best} điểm`;
-  $("seBody").innerHTML = stageEndHtml(S.def, [false, false, false], false, r.report ?? null);
+  $("seWhy").textContent = "";
+  endBody(chips(chip("star", score.toLocaleString("vi-VN"), "điểm", "main"), chip("foe", wave, "đợt"), chip("trophy", short(profile.meta.endless.best), "kỷ lục")) + stageEndHtml(S.def, r.report ?? null), r.report ?? null);
   trialBackButton("endless");
-  $("seAgainB").onclick = () => startStage("endless");
+  $("seAgainB").onclick = () => sail("endless");
   $("stageEndO").hidden = false;
   if (best) sfx.level();
   else sfx.horn(0.8);
@@ -587,27 +620,29 @@ function showStageEnd(): void {
     return;
   }
   const r = runCommand({ t: "finishStage", result: stageResult(state) });
-  $("seH").textContent = won ? `Thắng! ${S.def.id} ${S.def.name}` : `Thua màn ${S.def.id}`;
+  $("seH").textContent = won ? `Thắng ${S.def.id}!` : `Thua ${S.def.id}`;
   $("stageEndO").classList.toggle("won", won);
-  $("seStars").innerHTML = [0, 1, 2].map((i) => `<i class="ic ${won && S.stars[i] ? "on" : ""}">${won && S.stars[i] ? ICONS.star : ICONS.starOff}</i>`).join("");
+  $("seStars").innerHTML = bigStars(S.def, S.stars.map((s) => won && s));
   $("seWhy").textContent = won ? "" : S.reason;
-  $("seBody").innerHTML = stageEndHtml(S.def, S.stars, won, r.report ?? null);
+  endBody(stageEndHtml(S.def, r.report ?? null), r.report ?? null);
   const nx = nextStage(S.def.id);
   const canNext = won && !!nx;
   $("seNextB").hidden = !canNext;
-  $("seNextB").textContent = "Màn tiếp";
-  $("seNextB").onclick = () => nx && toMap(nx.id);
-  $("seAgainB").onclick = () => startStage(S.def.id);
+  $("seNextB").innerHTML = `${ic("rocket")}${nx?.id ?? ""}`;
+  $("seNextB").setAttribute("aria-label", `Màn tiếp ${nx?.id ?? ""}`);
+  $("seNextB").onclick = () => nx && toMap(nx.id, undefined, undefined, S.def.id);
+  $("seAgainB").onclick = () => sail(S.def.id);
   const adB = $("seAdB") as HTMLButtonElement;
   adB.hidden = !profile.adBonus || profile.meta.daily.ads >= ADS.dailyLimit;
-  adB.textContent = profile.noAds ? "Nhận thêm một lần thưởng" : "Nhân đôi thưởng (xem quảng cáo)";
+  adB.innerHTML = `${ic(profile.noAds ? "gift" : "film")}×2`;
+  adB.setAttribute("aria-label", profile.noAds ? "Nhận thêm một lần thưởng" : "Xem quảng cáo để nhân đôi thưởng");
   adB.onclick = async () => {
     adB.disabled = true;
     const ok = profile.noAds || (await showRewarded("double"));
     if (ok) {
       const B = profile.adBonus;
       const r = runCommand({ t: "adBonus" });
-      if (r.ok && B) hud.toast(`Nhân đôi: +${B.gold} vàng${B.wood ? ` +${B.wood} carbon` : ""}${B.iron ? ` +${B.iron} thép` : ""}`, 2);
+      if (r.ok && B) say(`Nhân đôi: +${B.gold} vàng${B.wood ? ` +${B.wood} carbon` : ""}${B.iron ? ` +${B.iron} thép` : ""}`);
       adB.hidden = true;
     }
     adB.disabled = false;
@@ -629,20 +664,20 @@ function showTrialEnd(): void {
   const S = state.stage!, won = S.result === "won", id = S.def.id, before = profile.meta.trials.rank;
   const r = runCommand({ t: "finishTrial", result: stageResult(state), score: S.score, wave: S.progress });
   const T = profile.meta.trials;
-  $("seH").textContent = id.startsWith("dg-gold") ? "Hết giờ!" : won ? `Thắng! ${S.def.name}` : `Thua: ${S.def.name}`;
+  $("seH").textContent = id.startsWith("dg-gold") ? "Hết giờ!" : won ? "Thắng!" : "Thua";
   $("stageEndO").classList.toggle("won", won);
   $("seStars").innerHTML = "";
-  $("seWhy").textContent = won ? "" : S.reason;
-  $("seBody").innerHTML = trialEndHtml(state, r.report ?? null, before, T.rank, KIT) + gearDropHtml(r.report ?? null);
+  $("seWhy").textContent = won ? trialNote(state, r.report ?? null) : S.reason;
+  endBody(trialEndLine(state, before, T.rank) + stageEndHtml(S.def, r.report ?? null), r.report ?? null);
   const next = $("seNextB"), again = $("seAgainB");
   trialBackButton(id.startsWith("dg-") ? "dungeon" : id.startsWith("tw-") ? "tower" : id.startsWith("bh-") ? "bosshunt" : "arena");
   const f = Number(id.slice(3));
   next.hidden = !(id.startsWith("tw-") && won && f < TOWER_FLOORS);
-  next.textContent = `Lên tầng ${f + 1}`;
-  next.onclick = () => startStage(`tw-${f + 1}`);
+  next.innerHTML = `${ic("up")}Tầng ${f + 1}`;
+  next.onclick = () => sail(`tw-${f + 1}`);
   // đấu trường thắng rồi thì về bảng chọn đối thủ mới; còn lại cho đánh lại nếu còn lượt
   again.hidden = (id.startsWith("ar-") && won) || (id.startsWith("tw-") && won) || !!trialBlock(id);
-  again.onclick = () => startStage(id);
+  again.onclick = () => sail(id);
   $("stageEndO").hidden = false;
   if (won) sfx.level();
   else sfx.horn(0.8);
@@ -664,7 +699,7 @@ function newRun(endless: boolean): void {
   hud.setSignature(state.loadout.signature);
   hud.setUltimate(state.baseCls.ultimate ?? null);
   input.signature = state.loadout.signature;
-  hud.toast(endless ? "Vùng lặng: không đồng hồ, không đội tuần tra (luyện tập)" : "Xuất kích! Kiếm rương ở các trạm", 2.6);
+  hud.toast(endless ? "Vùng lặng: tập lái thoải mái" : "Kiếm rương ở các trạm!", 2.6);
   sfx.bell();
 }
 
@@ -672,9 +707,8 @@ function toTitle(): void {
   mode = "title";
   hud.show(false);
   hideOverlays();
-  mountScene(document.querySelector<HTMLElement>("#titleO .scene")!);
   $("titleO").hidden = false;
-  $("bestT").textContent = profile.best ? `Kỷ lục: ${profile.best} vàng · Thuyền trưởng cấp ${profile.captain.level}` : "";
+  $("bestT").innerHTML = profile.ship ? `${chip("crown", profile.captain.level, "cấp thuyền trưởng")}${chip("star", Object.values(profile.campaign.stars).reduce((a, b) => a + b, 0), "sao đã lấy")}` : "";
 }
 
 function toHub(): void {
@@ -709,21 +743,12 @@ function showEnd(): void {
   const rank = g >= 1500 ? ["Huyền thoại không gian khơi", "Cờ vàng"] : g >= 700 ? ["Thuyền trưởng gan dạ", "Cờ bạc"] : ["Phi hành đoàn tập sự", "Cờ đồng"];
   $("endH").textContent = rank[0]!;
   const S = state.stats;
-  const rows: [string, string | number][] = [
-    ["Tàu buôn bị cướp", S.sunkMerchants],
-    ["Tàu tuần tra bị hạ", S.sunkNavy],
-    ...(S.sunkAdmiral ? ([["Đô đốc Sắt", "đã bị hạ"]] as [string, string][]) : []),
-    ...(S.krakenKilled ? ([["Quái Xúc Tu Vực Thẳm", "đã hạ"]] as [string, string][]) : []),
-    ...(S.treasures ? ([["Kho báu bí mật", S.treasures]] as [string, number][]) : []),
-    ["Chuyến hàng lớn nhất", `${S.biggestHaul} món`],
-    ["Hàng mất trong không gian", `${S.lostCargo} món`],
-    ["Số lần nổ tàu", S.timesSunk],
-    ["Truy nã cao nhất", `${S.wantedPeak} sao`],
-    ["Cấp trong chuyến", state.level],
-  ];
-  $("endTb").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
-  $("endR").innerHTML = endReport(state, report);
-  $("endG").textContent = `${g} vàng`;
+  $("endTb").innerHTML = chips(
+    chip("sack", S.sunkMerchants, "tàu buôn bị cướp"), chip("foe", S.sunkNavy, "tàu tuần tra bị hạ"), S.sunkAdmiral ? chip("skull", "✓", "hạ Đô đốc Sắt", "main") : "", S.krakenKilled ? chip("tentacle", "✓", "hạ Quái Xúc Tu", "main") : "",
+    S.treasures ? chip("map", S.treasures, "kho báu bí mật") : "", chip("crate", S.biggestHaul, "chuyến hàng lớn nhất"), chip("skull", S.timesSunk, "số lần nổ tàu"), chip("star", S.wantedPeak, "truy nã cao nhất"), chip("xp", state.level, "cấp trong chuyến"),
+  );
+  $("endR").innerHTML = endReport(report);
+  $("endG").innerHTML = `${ic("coin")} ${g.toLocaleString("vi-VN")}`;
   $("endN").textContent = (report?.best ? "Kỷ lục mới! · " : before ? `Kỷ lục: ${Math.max(before, profile.best)} vàng · ` : "") + rank[1];
   hud.show(false);
   $("endO").hidden = false;
@@ -737,8 +762,9 @@ function togglePause(): void {
   }
   if (mode === "play") {
     mode = "pause";
-    $("pauseC").innerHTML = state.stage ? `<p>${state.stage.def.chapter ? `${state.stage.def.id} ` : ""}${state.stage.def.name}: ${goalLine(state.stage.def.id)}</p>` : "";
-    $("quitB").textContent = state.stage ? "Rút lui (thua màn)" : "Kết thúc chuyến";
+    const D = state.stage?.def;
+    $("pauseC").innerHTML = D ? `<b class="gold">${D.chapter ? `${D.id} · ` : ""}${esc(D.name)}</b><div class="tline">${briefChips(D)}</div><small>${esc(goalText(D))}</small>` : "";
+    $("quitB").innerHTML = `${ic("flag")}${D ? "Rút lui" : "Kết thúc"}`;
     $("pauseO").hidden = false;
   } else if (mode === "pause") {
     mode = "play";
@@ -812,7 +838,7 @@ function handleEvents(events: GameEvent[]): void {
       case "ultReady":
         if (e.ally !== isGuest()) break;
         sfx.ultReady();
-        hud.toast("Tuyệt kỹ đã đầy năng lượng", 1.4);
+        hud.toast("Tuyệt kỹ sẵn sàng!", 1.4);
         break;
       case "shield": {
         const sh = state.ships.find((o) => o.id === e.shipId);
@@ -820,7 +846,7 @@ function handleEvents(events: GameEvent[]): void {
         if (e.shipId === p.id) {
           if (e.what === "break") {
             sfx.shieldBreak();
-            hud.toast("Khiên vỡ! Trúng đạn giờ sẽ rơi hàng", 1.4, true);
+            hud.toast("Khiên vỡ!", 1.4, true);
           } else if (e.what === "up") sfx.shieldUp();
           else sfx.shieldHit();
         }
@@ -867,7 +893,7 @@ function handleEvents(events: GameEvent[]): void {
         sfx.horn(0.6);
         break;
       case "ringShrink":
-        hud.toast("Vòng bão bắt đầu thu hẹp, vào phía trong!", 2.4, true);
+        hud.toast("Vòng bão thu hẹp, vào trong!", 2.4, true);
         sfx.thunder();
         view.addShake(0.2);
         break;
@@ -917,7 +943,7 @@ function handleEvents(events: GameEvent[]): void {
       case "pylons":
         view.addShake(0.35);
         sfx.thunder();
-        hud.toast(e.up ? "Trụ khiên dựng lại! Phá trụ lần nữa" : "Khiên sụp! Đánh thẳng vào thân pháo đài", 2.6, true);
+        hud.toast(e.up ? "Trụ khiên dựng lại!" : "Khiên sụp! Bắn vào thân", 2.6, true);
         break;
       case "fire": {
         if (e.weaponId === "swivel_gun" || e.weaponId === "spirit_flame") sfx.swivel();
@@ -992,10 +1018,10 @@ function handleEvents(events: GameEvent[]): void {
         if (e.bonus > 0) hud.toast(`Chuyến ${e.count} món! Thưởng +${e.bonus}`, 2.4, true);
         break;
       case "drop":
-        hud.toast("Trúng đạn! Rơi mất một món", 1.6);
+        hud.toast("Rơi mất 1 món!", 1.6);
         break;
       case "full":
-        hud.toast("Lưng tàu đầy! Về Hang ổ cất vàng", 1.6);
+        hud.toast("Đầy hàng! Về trạm", 1.6);
         break;
       case "levelup":
         sfx.level();
@@ -1006,7 +1032,7 @@ function handleEvents(events: GameEvent[]): void {
         break;
       case "wanted":
         if (e.stars > lastStars) {
-          hud.toast(e.stars >= 3 ? "Truy nã 3 sao! Đội tuần tra săn lùng gắt" : `Truy nã ${e.stars} sao: thêm tàu tuần tra`, 2.4, true);
+          hud.toast(`Truy nã ${e.stars} sao!`, 2.4, true);
           sfx.bell();
         } else hud.toast(e.stars ? `Truy nã giảm còn ${e.stars} sao` : "Hết bị truy nã", 2);
         lastStars = e.stars;
@@ -1028,14 +1054,14 @@ function handleEvents(events: GameEvent[]): void {
       case "respawn":
         if (isGuest()) break;
         sfx.bell();
-        hud.toast(`Tàu mới xuất kích! Miễn thương ${BALANCE.respawn.invuln} giây`, 1.8, true);
+        hud.toast("Trở lại trận!", 1.8, true);
         break;
       case "rock":
         hud.toast("Đâm vào đá!", 1.2);
         break;
       case "whaleWarn":
         sfx.horn(1.2);
-        hud.toast("Cá voi sao trồi lên! Sóng xung kích sắp tới: giảm ga để giữ hàng", 3, true);
+        hud.toast("Cá voi sao! Giảm ga để giữ hàng", 3, true);
         break;
       case "whaleWave":
         view.addShake(0.15);
@@ -1059,7 +1085,7 @@ function handleEvents(events: GameEvent[]): void {
         break;
       case "robbed":
         sfx.bell();
-        hud.toast("Cướp tàu buôn! +1 sao truy nã, đội tuần tra tới hộ tống", 3, true);
+        hud.toast("Cướp tàu buôn! Truy nã +1 sao", 3, true);
         break;
       case "trade":
         hud.toast(`Đã mua: ${e.name}`, 1.6);
@@ -1069,18 +1095,18 @@ function handleEvents(events: GameEvent[]): void {
         break;
       case "treasureMap":
         sfx.bell();
-        hud.toast("Bản đồ đủ mảnh! Kho báu bí mật hiện trên một bãi đá", 3, true);
+        hud.toast("Đủ mảnh! Kho báu đã hiện", 3, true);
         break;
       case "dug":
         sfx.coin();
         setTimeout(() => sfx.coin(), 120);
         view.pulse(e.x, e.z, 3.2, 0xffd166, 0.8);
         view.spawnFx("explosion", e.x, 0.6, e.z);
-        hud.toast("Đào được kho báu! Rương vàng lên lưng tàu", 2.6, true);
+        hud.toast("Đào được kho báu!", 2.6, true);
         break;
       case "krakenLair":
         sfx.horn(0.7);
-        hud.toast("Vực Thẳm mở ra... có thứ gì đó dưới đáy không gian", 3, true);
+        hud.toast("Vực Thẳm mở ra...", 3, true);
         break;
       case "krakenWake":
         sfx.horn(0.6);
@@ -1090,7 +1116,7 @@ function handleEvents(events: GameEvent[]): void {
       case "krakenPhase":
         sfx.horn(0.55);
         view.addShake(0.45);
-        hud.toast("Quái Xúc Tu lộ đầu! Xoáy hấp dẫn đang kéo tàu vào", 3, true);
+        hud.toast("Quái Xúc Tu lộ đầu!", 3, true);
         break;
       case "slam": {
         view.stardust(e.x, 0.6, e.z, 24, 0xa070ff);
@@ -1155,6 +1181,7 @@ $("hubB").onclick = () => {
   unlockAudio();
   toHub();
 };
+$("starterBackB").onclick = () => toTitle();
 $("sailB").onclick = () => sail(currentStage(profile));
 $("seHomeB").onclick = () => {
   if (coop && !coop.ls) {
@@ -1164,22 +1191,39 @@ $("seHomeB").onclick = () => {
   toHub();
 };
 $("hubBackB").onclick = toTitle;
-// bảng cài đặt trên đảo: âm thanh, toàn màn hình, cài app, về màn đầu
+// bảng cài đặt: âm thanh, nhạc, toàn màn hình, cài app, bật lại hướng dẫn, bỏ quảng cáo, về màn đầu
 $("setB").onclick = () => {
-  const P = $("setP");
-  P.hidden = !P.hidden;
-  $("setSndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
+  $("setP").hidden = false;
   updateInstall();
 };
-$("setSndB").onclick = () => {
+function paintAudio(): void {
+  const on = audioOn(), mu = musicEnabled();
+  $("sndB").innerHTML = ic(on ? "sound" : "soundOff");
+  $("musB").innerHTML = ic(mu ? "music" : "musicOff");
+  $("setSndB").innerHTML = `${ic(on ? "sound" : "soundOff")}<small>Âm thanh</small>`;
+  $("setMusB").innerHTML = `${ic(mu ? "music" : "musicOff")}<small>Nhạc</small>`;
+  for (const id of ["sndB", "setSndB"]) $(id).setAttribute("aria-pressed", String(on));
+  for (const id of ["musB", "setMusB"]) $(id).setAttribute("aria-pressed", String(mu));
+}
+$("sndB").onclick = $("setSndB").onclick = () => {
   setAudio(!audioOn());
   runCommand({ t: "setSound", on: audioOn() });
-  $("setSndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
-  $("sndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
+  paintAudio();
+};
+$("musB").onclick = $("setMusB").onclick = () => {
+  unlockAudio();
+  setMusic(!musicEnabled());
+  runCommand({ t: "setMusic", on: musicEnabled() });
+  paintAudio();
+};
+paintAudio();
+$("logB").onclick = () => {
+  $("setP").hidden = true;
+  hub.questOn();
 };
 $("coopSideB").onclick = () => {
   $("coopO").hidden = false;
-  if (!coop) coopStatus("Tạo phòng rồi gửi mã cho bạn, hoặc nhập mã phòng của bạn rồi bấm Vào phòng.");
+  if (!coop) coopStatus("Hai người cùng một màn. Tạo phòng rồi gửi mã, hoặc nhập mã của bạn.");
 };
 $("coopNewB").onclick = () => void coopOpen("host", roomCode());
 $("coopJoinB").onclick = () => {
@@ -1198,15 +1242,7 @@ $("noAdsB").onclick = async () => {
   }
   const r = await buyNoAds();
   if (r === "ok") runCommand({ t: "setNoAds", on: true }, "Đã bỏ quảng cáo. Cảm ơn bạn!");
-  else say(r === "web" ? `Gói bỏ quảng cáo (${ADS.noAdsPrice}) mua trong app trên điện thoại.` : "Chưa mua được, thử lại sau.");
-};
-const musText = (): string => `Nhạc: ${musicEnabled() ? "bật" : "tắt"}`;
-$("setMusB").textContent = $("musB").textContent = musText();
-$("setMusB").onclick = $("musB").onclick = () => {
-  unlockAudio();
-  setMusic(!musicEnabled());
-  runCommand({ t: "setMusic", on: musicEnabled() });
-  $("setMusB").textContent = $("musB").textContent = musText();
+  else say(r === "web" ? `Mua trong app trên điện thoại (${ADS.noAdsPrice})` : "Chưa mua được, thử lại sau.");
 };
 $("setFsB").onclick = () => {
   $("setP").hidden = true;
@@ -1235,30 +1271,57 @@ $("robB").onclick = () => {
   act(() => robTrader(state));
   closeTrade();
 };
-$("sndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
-$("sndB").onclick = () => {
-  setAudio(!audioOn());
-  runCommand({ t: "setSound", on: audioOn() });
-  $("sndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
-};
+// Bấm ra ngoài cửa sổ (hoặc phím Esc) là đóng cửa sổ trên cùng. Ba lớp đầu cố ý không đóng và che các cửa sổ bên dưới: màn chờ vào
+// trận, quảng cáo đang chạy, lời mời hồi sinh (bấm nhầm ra ngoài là mất lượt).
+const stay = (): void => {};
+dismissable([
+  { id: "warpO", close: stay },
+  { id: "adO", close: stay },
+  { id: "reviveO", close: stay },
+  { id: "installO", card: ".card", close: () => $("instLaterB").click() },
+  { id: "popO", card: ".card", close: () => Pop.close() },
+  { id: "setP", card: ".card", close: () => ($("setP").hidden = true) },
+  { id: "coopO", card: ".card", close: () => ($("coopO").hidden = true) },
+  { id: "hubO", card: ".card", close: () => hub.close() },
+  { id: "starterO", card: ".card", close: () => toTitle() },
+  { id: "stageP", close: () => map.closeStage(), pass: ".node, .chest, .back, .chaps button" },
+  { id: "mapLock", close: () => map.closeLock(), pass: ".back, .chaps button" },
+  { id: "worldCard", close: () => world.closeCard(), pass: ".rmark, .back" },
+  { id: "tradeO", card: ".card", close: closeTrade, guard: 500 },
+  { id: "pauseO", card: ".card", close: togglePause, guard: 300 },
+  { id: "stageEndO", card: ".card", close: () => $("seHomeB").click(), guard: 1200 },
+  { id: "endO", card: ".card", close: toHub, guard: 1200 },
+]);
 addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (mode === "play" && state.choice && k >= "1" && k <= "4") {
     pickCard(Number(k) - 1);
     return;
   }
-  if (mode === "trade" && (k === "escape" || k === "enter")) {
+  if (mode === "trade" && k === "enter") {
     closeTrade();
     return;
   }
-  if ((k === "escape" || k === "p") && (mode === "play" || mode === "pause")) togglePause();
+  if (((k === "escape" && mode === "play") || (k === "p" && (mode === "play" || mode === "pause"))) && !warp.active) togglePause();
   if ((k === "r" || (k === "4" && !state.choice)) && mode === "play") useUltNow();
 });
 // cuộc gọi, chuyển app, khoá máy: tự tạm dừng
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && mode === "play") togglePause();
 });
-addEventListener("resize", () => view.resize());
+/** Màn quá thấp hoặc quá hẹp: thu nhỏ đều cửa sổ và thanh nút (style.css, --z) để vẫn vừa một màn hình. */
+function fitUi(): void {
+  const z = Math.max(0.66, Math.min(1, innerHeight / 360, innerWidth / 667));
+  document.documentElement.style.setProperty("--z", z.toFixed(3));
+}
+fitUi();
+addEventListener("resize", () => {
+  view.resize();
+  fitUi();
+  if (!$("hubO").hidden) hub.render();
+  if (mode === "world") world.refit();
+  if (mode === "map") map.refit();
+});
 
 // ---------------- vòng lặp ----------------
 let acc = 0;
@@ -1275,8 +1338,19 @@ function moodNow(): Mood | null {
 }
 
 function frame(now: number): void {
+  // hẹn khung sau ngay từ đầu: một lỗi vẽ lẻ không làm đứng cả game
+  requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  // màn chờ nhảy không gian: trận đã dựng nhưng chưa chạy; chỉ vẽ cảnh 3D khi màn chờ bắt đầu mờ đi
+  if (warp.active) {
+    warp.tick(now);
+    if (mode === "play" && warp.revealing) {
+      view.render(state, prev, 1, 0, dt);
+      hud.update(state, 0, (x, y, z) => view.project(x, y, z), myShip());
+    }
+    return;
+  }
   playMusic(moodNow());
   if (mode !== "play") sfx.engineOff();
   if (mode === "play" && coop?.ls) coopFrame(dt);
@@ -1292,28 +1366,21 @@ function frame(now: number): void {
       handleEvents(state.events);
       if (mode !== "play") break;
     }
-  } else if (mode === "starter") {
-    // màn chọn tàu đầu: thế giới 3D vẫn chạy, tàu đang xem đứng ở bến
-    acc += dt;
-    while (acc >= DT) {
-      acc -= DT;
-      snapshot();
-      step(state, emptyInput(), DT);
-    }
   }
   if (mode === "play") {
     const me = myShip();
     sfx.engine(me.sinking > 0 || !me.alive ? 0 : me.v / Math.max(1, me.cls.maxSpeed));
     if (state.choice !== shownChoice) {
       shownChoice = state.choice;
-      showChoice(state.choice, pickCard);
+      showChoice(state, pickCard);
       input.cardKeys = !!state.choice;
     }
   }
-  // màn đầu, đảo nhà, hải đồ, bản đồ chương là tranh 2D phủ kín: không vẽ cảnh 3D phía sau (đỡ tốn pin)
-  const flat = !force3d && (mode === "title" || mode === "hub" || mode === "world" || mode === "map");
-  if (!flat) {
-    const alpha = mode === "play" || mode === "starter" ? acc / DT : 1;
+  // màn đầu, trạm nhà, tinh đồ, bản đồ chương là cảnh động 2D phủ kín: không vẽ cảnh 3D phía sau (đỡ tốn pin)
+  const flat = !force3d && (mode === "title" || mode === "starter" || mode === "hub" || mode === "world" || mode === "map");
+  if (flat) (mode === "hub" ? homeLive : mode === "world" ? worldLive : mode === "map" ? chapterLive : titleLive).tick(now, mode === "starter" || (mode === "hub" && !!hub.sheet));
+  else {
+    const alpha = mode === "play" ? acc / DT : 1;
     view.lowerPlayer = mode === "play" && !!state.choice;
     view.render(state, prev, alpha, mode === "pause" || mode === "trade" ? 0 : dt * (mode === "play" && state.choice ? CARD_RULES.slowMo : 1), mode === "pause" || mode === "trade" ? 0 : dt);
   }
@@ -1321,10 +1388,18 @@ function frame(now: number): void {
     updateQuestHud(dt);
     hud.update(state, dt, (x, y, z) => view.project(x, y, z), myShip());
   }
-  requestAnimationFrame(frame);
 }
+mountScene($("titleScene"));
+titleLive.mount($("titleScene"));
 toTitle();
 requestAnimationFrame(frame);
+// gỡ màn chờ tải khi tranh màn đầu đã về (tối đa 4 giây)
+void Promise.race([Promise.all([pic("splash").decode(), pic("splash-ship").decode(), document.fonts.ready]), new Promise((r) => setTimeout(r, 4000))])
+  .catch(() => {})
+  .then(() => {
+    $("bootO").classList.add("off");
+    setTimeout(() => $("bootO").remove(), 400);
+  });
 
 // Dùng cho tools/visual-check.mjs và tools/ui-check.mjs
 Object.assign(window, {

@@ -1,4 +1,4 @@
-// Vẽ 2D từng pixel cho nền tranh: nhiễu, tinh vân hoà sắc Bayer, sao, hành tinh, hố đen, sét, quầng sáng.
+// Vẽ 2D từng pixel cho nền tranh: nhiễu, tinh vân hoà sắc Bayer, sao, hành tinh, hố đen, quầng sáng.
 // Mọi thứ theo seed nên chạy lại ra đúng tranh cũ.
 
 export type RGB = [number, number, number];
@@ -272,21 +272,6 @@ export function planet(L: Layer, cx: number, cy: number, r: number, o: PlanetOpt
       }
     }
   ring(true);
-}
-
-/** Tia sét gấp khúc có nhánh. */
-export function bolt(L: Layer, x0: number, y0: number, x1: number, y1: number, seed: number, core = 0xf4ecff, halo = 0xa078ff, depth = 0): void {
-  const r = rand(seed), n = Math.max(4, Math.round(Math.hypot(x1 - x0, y1 - y0) / 7));
-  let px = x0, py = y0;
-  for (let i = 1; i <= n; i++) {
-    const k = i / n, j = i === n ? 0 : 6;
-    const x = x0 + (x1 - x0) * k + (r() - 0.5) * j * 2, y = y0 + (y1 - y0) * k + (r() - 0.5) * j;
-    L.glow((px + x) / 2, (py + y) / 2, depth ? 5 : 8, halo, 0.35);
-    L.line(px, py, x, y, core, 1);
-    if (depth < 1 && r() < 0.35) bolt(L, x, y, x + (r() - 0.5) * 34, y + 8 + r() * 18, seed * 3 + i, core, halo, depth + 1);
-    px = x;
-    py = y;
-  }
 }
 
 /** Hố đen: đĩa bồi tụ nghiêng xoáy, vành sáng, tâm đen; nửa trước của đĩa đè lên tâm. */

@@ -7,11 +7,45 @@ import { ART, type ArtName } from "./art";
  * Đặt ảnh nền vào khung cảnh. Khung giữ đúng tỉ lệ ảnh và phủ kín màn hình (CSS .scene),
  * ảnh hiện kiểu pixel (không làm mịn) vì đã được hạ về lưới pixel thật ở tools/art.mjs.
  */
+/** Trình duyệt cũ (Safari) trả khung của phần tử có zoom theo đơn vị đã chia cho zoom; đo thử một lần để quy về điểm màn hình. */
+let zoomQuirk: boolean | null = null;
+function screenRect(e: Element): DOMRect {
+  if (zoomQuirk === null) {
+    const t = document.createElement("i");
+    t.style.cssText = "position:fixed;left:0;top:0;width:100px;height:1px;zoom:0.5;visibility:hidden";
+    document.body.append(t);
+    zoomQuirk = t.getBoundingClientRect().width > 75;
+    t.remove();
+  }
+  const r = e.getBoundingClientRect();
+  if (!zoomQuirk) return r;
+  let z = 1;
+  for (let n: Element | null = e; n; n = n.parentElement) z *= Number(getComputedStyle(n).zoom) || 1;
+  return z === 1 ? r : new DOMRect(r.x * z, r.y * z, r.width * z, r.height * z);
+}
+
+/** Màn hình cắt mép tranh (quá hẹp hoặc quá dẹt): kéo các nút sát mép vào trong, không chui dưới thanh nút (avoid). */
+export function keepIn(els: Iterable<HTMLElement>, avoid: Iterable<Element>): void {
+  const W = innerWidth, H = innerHeight, A = [...avoid].filter((e) => !e.closest("[hidden]")).map(screenRect).filter((r) => r.width > 0);
+  for (const b of els) {
+    b.style.marginLeft = b.style.marginTop = "";
+    const r = screenRect(b);
+    const dx = r.left < 6 ? 6 - r.left : r.right > W - 6 ? W - 6 - r.right : 0;
+    let dy = r.top < 6 ? 6 - r.top : r.bottom > H - 6 ? H - 6 - r.bottom : 0;
+    for (const a of A)
+      if (r.left + dx < a.right + 3 && r.right + dx > a.left - 3 && r.top + dy < a.bottom + 3 && r.bottom + dy > a.top - 3) dy = a.top < H / 2 ? a.bottom + 4 - r.top : a.top - 4 - r.bottom;
+    if (dx) b.style.marginLeft = `${Math.round(dx)}px`;
+    if (dy) b.style.marginTop = `${Math.round(dy)}px`;
+  }
+}
+
 export function mountScene(el: HTMLElement, art?: ArtName): void {
   const name = (art ?? el.dataset.art) as ArtName;
   const A = ART[name];
   el.style.setProperty("--ar", `${A.w} / ${A.h}`);
   el.style.setProperty("--arn", String(A.w / A.h));
+  // khung có cảnh động tự vẽ hết các lớp thì không cần ảnh nền
+  if (el.dataset.live !== undefined) return;
   let img = el.querySelector<HTMLImageElement>(":scope > img.art");
   if (!img) {
     img = document.createElement("img");
@@ -31,6 +65,9 @@ export function mountScene(el: HTMLElement, art?: ArtName): void {
 export function widthPct(sprite: ArtName, bg: ArtName): number {
   return (ART[sprite].w / ART[bg].w) * 100;
 }
+
+/** Dải tranh tàu bay (fly-*): cỡ mỗi ô, số hướng mũi (hướng 0 quay về người xem), góc cúi camera (độ). tools/artlab vẽ theo đúng số này. */
+export const FLY = { cell: 40, dirs: 16, pitch: 40 };
 
 // ---------------- đảo nhà ----------------
 
@@ -87,6 +124,44 @@ export interface ChapterMap {
   /** Vị trí nút màn theo thứ tự (màn lẻ trên bãi đất của đảo, màn chẵn ngoài biển giữa hai đảo, màn cuối ở hang trùm). */
   nodes: [number, number][];
 }
+
+/** Hạt giống tinh lộ của từng chương: tranh nền (tools/artlab) và cảnh động dùng chung nên đường cong trùng khít. */
+export const LANE_SEED: Record<number, number> = { 1: 4, 2: 9, 3: 15, 4: 23 };
+
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export type Curve = [ax: number, ay: number, mx: number, my: number, cx: number, cy: number];
+/** Điểm trên đường cong bậc hai, và hướng đi (đạo hàm). */
+export const onCurve = ([ax, ay, mx, my, cx, cy]: Curve, t: number): [number, number, number, number] => {
+  const u = 1 - t;
+  return [u * u * ax + 2 * t * u * mx + t * t * cx, u * u * ay + 2 * t * u * my + t * t * cy, 2 * u * (mx - ax) + 2 * t * (cx - mx), 2 * u * (my - ay) + 2 * t * (cy - my)];
+};
+
+/** Các đoạn tinh lộ của một chương (% tranh). */
+export function lanes(chapter: number): Curve[] {
+  const nodes = CHAPTER_MAPS[chapter]?.nodes ?? [], r = seeded((LANE_SEED[chapter] ?? 1) + 3), out: Curve[] = [];
+  for (let i = 0; i + 1 < nodes.length; i++) {
+    const a = nodes[i]!, c = nodes[i + 1]!, mx = (a[0] + c[0]) / 2 + (r() - 0.5) * 7, my = (a[1] + c[1]) / 2 + (r() - 0.5) * 12;
+    out.push([a[0], a[1], mx, my, c[0], c[1]]);
+  }
+  return out;
+}
+
+/** Tinh lộ nối sáu vùng trên tinh đồ (% tranh): tâm vùng và đường cong giữa hai vùng liền nhau. */
+export const WORLD_HUBS: [number, number][] = [[14, 64], [32, 26], [44, 74], [73, 24], [69, 61], [89.5, 59]];
+export const WORLD_LANES: Curve[] = WORLD_HUBS.slice(0, -1).map((a, i) => {
+  const c = WORLD_HUBS[i + 1]!;
+  return [a[0], a[1], (a[0] + c[0]) / 2 + (i % 2 ? 4 : -4), (a[1] + c[1]) / 2 - 7, c[0], c[1]];
+});
 
 export const CHAPTER_MAPS: Record<number, ChapterMap> = {
   1: {

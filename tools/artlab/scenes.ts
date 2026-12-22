@@ -4,18 +4,22 @@ import { Builder, rng } from "../../src/render/builder";
 import { makeIsland, skullRock } from "../../src/render/islands";
 import { makeKrakenHead, makeTentacle } from "../../src/render/monsters";
 import { lootInto } from "../../src/render/ships";
-import { CHAPTER_MAPS, HOME_BUILDINGS } from "../../src/ui/maps";
+import { CHAPTER_MAPS, FLY, HOME_BUILDINGS, LANE_SEED, lanes, onCurve, WORLD_LANES } from "../../src/ui/maps";
 import * as K from "./models";
-import { blackHole, bolt, hex, Layer, planet, rand, smooth, space, type Cloud } from "./paint";
+import { blackHole, hex, Layer, planet, rand, smooth, space, type Cloud } from "./paint";
 import { Studio, trim, type Cam } from "./studio";
 
 export interface Out {
   url: string;
   w: number;
   h: number;
+  /** Miệng động cơ trên tranh tàu ở Xưởng (ghi vào src/ui/shipAnchors.ts). */
   meta?: unknown;
+  /** Toạ độ cho cảnh động (ghi vào src/ui/live/sceneMeta.ts): góc đặt lớp, đèn, miệng động cơ... */
+  scene?: unknown;
 }
-const out = (L: Layer, meta?: unknown): Out => ({ url: L.url(), w: L.w, h: L.h, meta });
+const out = (L: Layer, meta?: unknown, scene?: unknown): Out => ({ url: L.url(), w: L.w, h: L.h, meta, scene });
+const r1 = (n: number): number => +n.toFixed(1);
 const S = new Studio();
 
 const NAVY = [0x070a1e, 0x0a1030, 0x0e1640, 0x141e52];
@@ -138,34 +142,20 @@ function home(): Record<string, Out> {
   for (let i = 0; i < 8; i++) b.box(0.42, 0.42, 0.7, i % 2 ? 0xe0a83c : 0x3c4356, { x: Math.cos((i / 8) * K.TAU) * 2.5, y: Math.sin((i / 8) * K.TAU) * 2.5 });
   b.pop();
   b.pop();
-  const ship = K.playerShip("sloop", 2);
-  ship.position.set(20.4, 1.0, cz + 3.8);
-  ship.rotation.y = 1.25;
-  ship.scale.multiplyScalar(0.95);
-  const ship2 = K.playerShip("junk", 1);
-  ship2.position.set(-19.6, 0.5, 3.4);
-  ship2.rotation.y = 0.7;
-  L.blit(S.shot([K.mesh(b), ship, ship2], HOME_CAM, W, H, { lamps: 1, shadow: 26, hemi: 1.1 }));
-  // vệt lửa dưới động cơ và quầng sáng
-  for (const [x, z] of [[-6.8, 5.6 + cz], [0, 6.9 + cz], [6.8, 5.6 + cz]] as const) {
-    const [px, py] = S.project(HOME_CAM, W, H, [x, -6.1, z]);
-    for (let k = 0; k < 20; k++) for (let i = -5; i <= 5; i++) if (Math.abs(i) < 6 * (1 - k / 21) && (rnd() < 0.85 - k * 0.03)) L.px(px + i, py + 3 + k, hex(k < 5 && Math.abs(i) < 3 ? 0xe8ffff : k < 12 ? 0x5ff0ff : 0x2a7ac8));
-    L.glow(px, py + 6, 26, 0x2a8ad8, 0.5);
-  }
-  // thiên thạch nhỏ trôi quanh
-  const rb = new Builder();
-  const rr = rand(5);
-  for (let i = 0; i < 26; i++) {
-    const a = rr() * K.TAU, d = 19 + rr() * 10;
-    const [qx, qy] = S.project(HOME_CAM, W, H, [Math.cos(a) * d * 1.05, 0, Math.sin(a) * d * 0.75]);
-    if (Math.hypot(qx - 548, qy - 40) < 100 || Math.hypot(qx - 60, qy - 236) < 34 || Math.abs(qx - 307) < 60 || Math.hypot(qx - 578, qy - 158) < 48) continue;
-    K.rock(rb, 40 + i, Math.cos(a) * d * 1.05, -3 + rr() * 5, Math.sin(a) * d * 0.75, 0.25 + rr() * 0.75, [0x8a80b4, 0x5c5288, 0x3a3260]);
-  }
-  const rocks = S.shot([K.mesh(rb)], HOME_CAM, W, H, { hemi: 0.8, sun: 1.6 });
-  const base = new Layer(W, H, new Uint8ClampedArray(L.d));
-  L.blit(rocks);
-  void base;
-  return { home: out(L) };
+  const at = (x: number, y: number, z: number): [number, number] => S.project(HOME_CAM, W, H, [x, y, z + cz]).map(r1) as [number, number];
+  // toạ độ cho cảnh động: đèn đỏ trên cột, cửa sổ trong vách, miệng động cơ dưới bụng, tâm vòng cập cảng
+  const scene = {
+    lamps: ([[-9.4, -8.2, 3.4], [9.6, -8.0, 3.0], [11.8, 6.4, 2.4], [-7.6, 9.0, 2.0]] as const).map(([x, z, hh]) => at(x, hh + 0.1, z)),
+    windows: Array.from({ length: 26 }, (_, i) => i).filter((i) => i % 4 !== 3).map((i) => {
+      const th = 0.25 + (i / 25) * (Math.PI - 0.5), k = R(th) * 0.985;
+      return at(Math.cos(th) * rx * k, -0.6, Math.sin(th) * rz * k);
+    }),
+    jets: ([[-6.8, 5.6], [0, 6.9], [6.8, 5.6]] as const).map(([x, z]) => at(x, -6.1, z)),
+    ring: at(20.2, 0.6, 3.6),
+  };
+  const station = S.shot([K.mesh(b)], HOME_CAM, W, H, { lamps: 1, shadow: 26, hemi: 1.1 });
+  // hai lớp: trời sao (đứng yên) và trạm (bập bềnh); tàu, lửa động cơ, thiên thạch trôi do cảnh động vẽ (src/ui/live/home.ts)
+  return { "home-sky": out(L), home: out(station, undefined, scene) };
 }
 
 // ---------------- phi thuyền ở Xưởng ----------------
@@ -240,19 +230,12 @@ function world(): Record<string, Out> {
   });
   const X = (p: number): number => (p / 100) * W, Y = (p: number): number => (p / 100) * H;
   // tinh lộ nối sáu vùng
-  const hub: [number, number][] = [[14, 64], [32, 26], [44, 74], [73, 24], [69, 61], [89.5, 59]];
-  for (let i = 0; i + 1 < hub.length; i++) {
-    const a = hub[i]!, c = hub[i + 1]!, n = 60, mx = (a[0] + c[0]) / 2 + (i % 2 ? 4 : -4), my = (a[1] + c[1]) / 2 - 7;
-    for (let k = 4; k < n - 4; k += 2) {
-      const t = k / n, x = (1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * mx + t * t * c[0], y = (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * my + t * t * c[1];
+  for (const C of WORLD_LANES)
+    for (let k = 4, n = 60; k < n - 4; k += 2) {
+      const [x, y] = onCurve(C, k / n);
       L.px(X(x), Y(y), hex(0x8fd8ff));
       L.px(X(x) + 1, Y(y), hex(0x4a8ac0));
     }
-  }
-  // 2: sét
-  bolt(L, X(27), Y(10), X(30), Y(40), 5);
-  bolt(L, X(37), Y(8), X(35.5), Y(34), 9);
-  bolt(L, X(22), Y(22), X(25), Y(42), 14);
   planet(L, X(33), Y(25), 13, { a: [0x2a1a50, 0x4a2e86, 0x7a50c0, 0xb48af0], b: [0x342060, 0x5e3a9c, 0x9468d4], seed: 40, scale: 2.2, bands: true, halo: 0x7a48d0 });
   // 4: hành tinh băng có vành đai
   planet(L, X(73), Y(23), 27, { a: [0x1c3a6a, 0x3a72a6, 0x7ab8d8, 0xc4ecf6, 0xffffff], b: [0x20467a, 0x4a8abc, 0x9ad2e8, 0xe4fbff], seed: 12, scale: 2.6, ring: { ramp: [0x20406c, 0x4a7eae, 0x9acce6, 0xeafcff], r0: 1.3, r1: 1.95, tilt: 0.32, rot: 0.3 }, halo: 0x3a8ac8 });
@@ -341,16 +324,17 @@ function region(name: string, chapter: number, R: Region): Record<string, Out> {
   const X = (p: number): number => (p / 100) * W, Y = (p: number): number => (p / 100) * H;
   const cam: Cam = { pitch: 40, yaw: 0, width: 50, at: [0, 0, 0] };
   const at = (px: number, py: number): [number, number] => S.ground(cam, W, H, X(px), Y(py), 0);
-  // tinh lộ: chấm sáng cong nhẹ nối các trạm
-  const r = rand(R.seed + 3), lane = hex(R.lane), dim: [number, number, number] = [lane[0] * 0.5, lane[1] * 0.5, lane[2] * 0.6];
-  for (let i = 0; i + 1 < nodes.length; i++) {
-    const a = nodes[i]!, c = nodes[i + 1]!, mx = (a[0] + c[0]) / 2 + (r() - 0.5) * 7, my = (a[1] + c[1]) / 2 + (r() - 0.5) * 12;
-    const n = Math.round(Math.hypot(X(c[0] - a[0]), Y(c[1] - a[1])) / 5);
+  // tinh lộ: chấm sáng cong nhẹ nối các trạm (đường cong ở src/ui/maps.ts, cảnh động cho tàu chạy đúng trên đó)
+  const lane = hex(R.lane), dim: [number, number, number] = [lane[0] * 0.5, lane[1] * 0.5, lane[2] * 0.6];
+  for (const C of lanes(chapter)) {
+    const n = Math.round(Math.hypot(X(C[4] - C[0]), Y(C[5] - C[1])) / 5);
     for (let k = 1; k < n; k++) {
-      const t = k / n, x = Math.round(X((1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * mx + t * t * c[0])), y = Math.round(Y((1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * my + t * t * c[1]));
+      const [px, py] = onCurve(C, k / n), x = Math.round(X(px)), y = Math.round(Y(py));
       for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) L.px(x + dx, y + dy, dx || dy ? dim : lane);
     }
   }
+  const r = rand(LANE_SEED[chapter]! + 3);
+  for (let i = 0; i + 1 < nodes.length; i++) r(), r();
   const b = new Builder(), objs: THREE.Object3D[] = [];
   const clear = (px: number, py: number, d: number): boolean => nodes.every((n) => Math.hypot(X(n[0] - px), Y(n[1] - py) * 1.3) > d);
   // thiên thạch rải thành dải chéo
@@ -477,7 +461,6 @@ function regions(): Record<string, Out> {
         { ramp: [0x14305e, 0x1e4a80, 0x2f6ea2], scale: 80, seed: 86, thr: 0.56, gain: 2.8, warp: 1.6 },
       ],
       back: (L) => {
-        for (const [a, c, d, e, s] of [[24, 4, 28, 40, 3], [47, 2, 43, 34, 6], [80, 6, 77, 50, 11], [58, 88, 55, 60, 15], [94, 50, 91, 84, 19]] as const) bolt(L, X(a), Y(c), X(d), Y(e), s);
         planet(L, X(51), Y(14), 16, { a: [0x1c1448, 0x3a2a80, 0x6a4cc0, 0xa88cf0], seed: 45, scale: 2, bands: true, halo: 0x6a40d0 });
       },
       boss: (at) => {
@@ -512,26 +495,20 @@ function splash(): Record<string, Out> {
   K.crystals(b, 3, -11.4, -4.2, -2, 1.5, 0x5ff0ff, 0x2a9ac8);
   K.crystals(b, 4, -20.8, -2.2, -2, 1.3, 0xc07aff, 0x7a48c8);
   for (let i = 0; i < 16; i++) b.box(0.36, 0.28, 0.2, i % 4 ? 0xffcf7a : 0x5ff0ff, { x: -22 + i * 0.86 + (i % 2) * 0.3, y: -4.6 - (i % 3) * 0.7, z: 1.4 }, 1.8);
-  for (let i = 0; i < 34; i++) {
-    const x = -23 + r() * 46, y = -10 + r() * 17;
-    if (x > 8 && y > 1) continue;
-    K.rock(b, 60 + i, x, y, -8, 0.2 + r() * r() * 1.3, [0x8a80b4, 0x564c84, 0x342c5c]);
-  }
-  L.blit(S.shot([K.mesh(b)], far, W, H, { lamps: 1, hemi: 0.95, sun: 1.7, sunCol: 0xffd0c0, from: [20, 22, 16], shadow: 30 }));
-  // ba tàu tuần tra đuổi phía sau, bắn tia đỏ
-  const chase = (id: string, x: number, y: number, s: number, yaw: number): void => {
+  const base = trim(S.shot([K.mesh(b)], far, W, H, { lamps: 1, hemi: 0.95, sun: 1.7, sunCol: 0xffd0c0, from: [20, 22, 16], shadow: 30 }));
+  const res: Record<string, Out> = { splash: out(L), "splash-base": out(base.L, undefined, { at: [base.x, base.y], windows: Array.from({ length: 16 }, (_, i) => S.project(far, W, H, [-22 + i * 0.86 + (i % 2) * 0.3, -4.5 - (i % 3) * 0.7, 1.4]).map(r1)) }) };
+  // tàu tuần tra đuổi theo: mỗi loại một tranh, gốc toạ độ là tâm tàu
+  const chase = (name: string, id: string, s: number, yaw: number): void => {
     const g = K.foeShip(id);
     g.rotation.set(0.05, yaw, -0.12, "YXZ");
     const cam: Cam = { pitch: 24, yaw: 0, width: W / s, at: [0, 0, 0] };
-    const p = S.shot([g], cam, W, H, { lamps: 1, hemi: 0.95, sunCol: 0xffd8c8, from: [18, 24, 14] });
+    const p = trim(S.shot([g], cam, W, H, { lamps: 1, hemi: 0.95, sunCol: 0xffd8c8, from: [18, 24, 14] }));
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     const [ax, ay] = S.project(cam, W, H, [-fx * 2.4, 0, -fz * 2.4]), [bx, by] = S.project(cam, W, H, [-fx * 5.4, 0, -fz * 5.4]);
-    flame(L, x + ax - W / 2, y + ay - H / 2, (bx - ax) * 0.8, (by - ay) * 0.8, s * 0.3, [0xfff0e0, 0xffa050, 0xd03a2a]);
-    L.blit(p, Math.round(x - W / 2), Math.round(y - H / 2));
+    res[name] = out(p.L, undefined, { at: [p.x - W / 2, p.y - H / 2], jets: [[ax - W / 2, ay - H / 2, s * 0.3, (bx - ax) * 0.8, (by - ay) * 0.8].map(r1)] });
   };
-  chase("navy_patrol", 446, 40, 9, 1.05);
-  chase("navy_captain", 424, 114, 12, 1.0);
-  chase("navy_patrol", 524, 136, 9, 1.1);
+  chase("splash-foe1", "navy_patrol", 9, 1.05);
+  chase("splash-foe2", "navy_captain", 12, 1.0);
   // tàu cướp biển lớn lao về phía người xem
   const yaw = 0.98, sc = 40, cam: Cam = { pitch: 27, yaw: 0, width: W / sc, at: [0, 0, 0] };
   const hero = K.playerShip("frigate", 4);
@@ -541,36 +518,43 @@ function splash(): Record<string, Out> {
   lootInto(hb, "chest", { x: -0.2, y: 0.32, z: 0.3, ry: -0.25, s: 1.15 });
   lootInto(hb, "ironbox", { x: 0.1, y: 0.84, z: 0.5, ry: 0.4, s: 1.1 });
   hero.add(K.mesh(hb));
-  const ox = 392, oy = 196;
-  const p = S.shot([hero], cam, W, H, { lamps: 1, hemi: 1.1, sun: 2.1, sunCol: 0xffe4d8, from: [18, 26, 16] });
-  for (const e of K.engineMounts("frigate")) {
+  const p = trim(S.shot([hero], cam, W, H, { lamps: 1, hemi: 1.1, sun: 2.1, sunCol: 0xffe4d8, from: [18, 26, 16] }));
+  const jets = K.engineMounts("frigate").map((e) => {
     const c = Math.cos(yaw), s = Math.sin(yaw), P = (z: number): [number, number] => S.project(cam, W, H, [e.x * c + z * s, e.y - e.x * 0.13, -e.x * s + z * c]);
     const a = P(e.z + 0.05), d = P(e.z - 1);
-    flame(L, a[0] + ox - W / 2, a[1] + oy - H / 2, (d[0] - a[0]) * 3.6, (d[1] - a[1]) * 3.6, e.r * sc * 1.15, [0xffffff, 0x9ff6ff, 0x3ab4f0, 0x2458b8]);
-    L.glow(a[0] + ox - W / 2, a[1] + oy - H / 2, 34, 0x3ab4f0, 0.5);
-  }
-  L.blit(p, ox - W / 2, oy - H / 2);
-  // tia đạn: đỏ bay sượt qua, xanh bắn trả
-  for (const [x0, y0, x1, y1, c, h] of [[482, 58, 516, 78, 0xff5a6a, 0xffd0d0], [462, 132, 484, 146, 0xff5a6a, 0xffd0d0], [452, 158, 480, 176, 0xff5a6a, 0xffd0d0], [300, 132, 284, 122, 0x5ff0ff, 0xffffff], [356, 146, 344, 130, 0x5ff0ff, 0xffffff]] as const) {
-    L.glow((x0 + x1) / 2, (y0 + y1) / 2, 16, c, 0.4);
-    L.line(x0, y0, x1, y1, c, 3);
-    L.line(x0, y0, x1, y1, h, 1);
-  }
-  return { splash: out(L) };
+    return [a[0] - W / 2, a[1] - H / 2, e.r * sc * 1.15, (d[0] - a[0]) * 3.6, (d[1] - a[1]) * 3.6].map(r1);
+  });
+  res["splash-ship"] = out(p.L, undefined, { at: [p.x - W / 2, p.y - H / 2], jets });
+  return res;
 }
 
-/** Lửa động cơ: hình nón nhọn dần, lõi sáng, mép xé hoà sắc. */
-function flame(L: Layer, x: number, y: number, dx: number, dy: number, r: number, ramp: number[]): void {
-  const len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, R = rand(Math.round(x * 7 + y));
-  for (let t = 0; t <= len; t += 0.5) {
-    const k = t / len, w = r * (1 - k) * (0.9 + 0.2 * R());
-    for (let j = -w; j <= w; j += 0.5) {
-      const q = Math.abs(j) / (r + 0.01) + k * 0.9;
-      if (k > 0.45 && R() < (k - 0.45) * 0.9) continue;
-      const i = Math.min(ramp.length - 1, Math.floor(q * ramp.length * 0.95));
-      L.px(x + ux * t - uy * j, y + uy * t + ux * j, hex(ramp[i]!));
+// ---------------- vật nhỏ cho cảnh động ----------------
+
+/** Tàu bay trên bản đồ và quanh trạm: 16 hướng mũi xếp thành một dải (hướng 0 = quay về người xem). */
+function flyers(): Record<string, Out> {
+  const r: Record<string, Out> = {}, N = FLY.cell;
+  const sheet = (name: string, make: () => THREE.Object3D, width: number, y = 0.25): void => {
+    const L = new Layer(N * FLY.dirs, N);
+    for (let k = 0; k < FLY.dirs; k++) {
+      const g = make();
+      g.rotation.y = (k / FLY.dirs) * K.TAU;
+      L.blit(S.shot([g], { pitch: FLY.pitch, yaw: 0, width, at: [0, y, 0] }, N, N, { lamps: 1, hemi: 1.25 }), k * N, 0);
     }
+    r[name] = out(L);
+  };
+  sheet("fly-sloop", () => K.playerShip("sloop", 2), 4.6);
+  sheet("fly-brig", () => K.playerShip("brig", 2), 5.0);
+  sheet("fly-frigate", () => K.playerShip("frigate", 2), 5.6);
+  sheet("fly-junk", () => K.playerShip("junk", 2), 5.6, 0.8);
+  sheet("fly-merchant", () => K.foeShip("merchant"), 6.4, 0.4);
+  sheet("fly-patrol", () => K.foeShip("navy_patrol"), 6.0);
+  // thiên thạch trôi: năm cỡ
+  for (const [i, rr] of [1.95, 1.35, 0.95, 0.65, 0.42].entries()) {
+    const b = new Builder();
+    K.rock(b, 70 + i * 3, 0, 0, 0, rr, [0x8a80b4, 0x5c5288, 0x3a3260]);
+    r[`rock-${i + 1}`] = out(trim(S.shot([K.mesh(b)], { pitch: 30, yaw: 0, width: 6, at: [0, 0, 0] }, 60, 60, { hemi: 0.85, sun: 1.7 })).L);
   }
+  return r;
 }
 
 // ---------------- trang bị, biểu tượng app ----------------
@@ -631,4 +615,4 @@ function trials(): Record<string, Out> {
   return r;
 }
 
-export const ALL: Record<string, () => Record<string, Out>> = { buildings, home, ships, world, regions, splash, gear, appIcon, trials };
+export const ALL: Record<string, () => Record<string, Out>> = { buildings, home, ships, world, regions, splash, flyers, gear, appIcon, trials };

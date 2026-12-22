@@ -1,5 +1,5 @@
-// Kiểm tra giao diện và sự kiện M1–M3 trên bản build: đảo nhà (6 công trình mở trang Xưởng tàu, Kho báu, Lò rèn,
-// Quán rượu, Chợ; hải đồ → bản đồ chương), mua tàu, xây công trình, thẻ lên cấp,
+// Kiểm tra giao diện và sự kiện trên bản build: trạm nhà (6 công trình mở trang Xưởng tàu, Kho báu, Lò rèn,
+// Quán rượu, Chợ; tinh đồ → bản đồ chương), cửa sổ chi tiết, bấm ra ngoài là đóng, không trang nào phải cuộn, mua tàu, xây công trình, thẻ lên cấp,
 // tàu buôn lưu động, cá voi, kho báu, Đô đốc Sắt, Kraken hai giai đoạn, kiểu đạn mới, báo cáo cuối chuyến; hằng ngày,
 // nhiệm vụ tuần, thành tựu, trang phục, tiến hóa tàu, chợ trạm, thử thách (vô tận, phó bản, tháp, săn boss, đấu trường), chơi chung.
 // Chụp ảnh vào .tmp/ui/ và báo lỗi console. Chạy: npm run ui-check (ONLY=desktop|mobile|iphone13mini, PART=sea|meta để chạy một phần)
@@ -11,7 +11,7 @@ const PORT = 4181;
 const OUT = ".tmp/ui";
 mkdirSync(OUT, { recursive: true });
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", String(PORT), "--strictPort", "--bypass-lock"], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 2500));
+for (let i = 0; i < 80; i++) { try { if ((await fetch(`http://localhost:${PORT}/`)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 250)); }
 
 const browser = await chromium.launch({
   args: ["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"],
@@ -41,6 +41,52 @@ async function run(name, width, height, touch) {
   };
   const ev = (f, a) => page.evaluate(f, a);
   const wait = (ms) => page.waitForTimeout(ms);
+  const shown = (id) => ev((i) => !document.getElementById(i).closest("[hidden]"), id);
+  /** Chạm vào chỗ trống bên ngoài cửa sổ đang mở: tìm điểm nằm ngoài khung cho trước, ngay trên màn hình. */
+  const tapOut = async (card) => {
+    await wait(260);
+    const at = await ev((sel) => {
+      const c = [...document.querySelectorAll(sel)].find((e) => !e.closest("[hidden]"));
+      if (!c) return null;
+      const q = c.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+      const P = [[q.left / 2, H * 0.62], [(q.right + W) / 2, H * 0.62], [W / 2, q.top / 2], [W * 0.75, q.top * 0.7], [W / 2, (q.bottom + H) / 2]];
+      return P.find(([x, y]) => x > 2 && y > 2 && x < W - 2 && y < H - 2 && (x < q.left - 2 || x > q.right + 2 || y < q.top - 2 || y > q.bottom + 2)) ?? null;
+    }, card);
+    if (!at) return false;
+    if (touch) await page.touchscreen.tap(at[0], at[1]);
+    else await page.mouse.click(at[0], at[1]);
+    await wait(160);
+    return true;
+  };
+  /** Cửa sổ id đang mở, bấm ra ngoài khung card thì đóng. */
+  const outCloses = async (id, card, msg) => {
+    const open = await shown(id), tap = await tapOut(card);
+    check(open && tap && !(await shown(id)), `bấm ra ngoài: đóng ${msg}`);
+  };
+  /** Trang đang mở nằm gọn trong khung: không cuộn, không phần nào bị cắt. */
+  const fits = async (msg) => {
+    const bad = await ev(() => {
+      const out = [];
+      for (const id of ["hubBody", "starterBox", "popC", "seBody"]) {
+        const e = document.getElementById(id);
+        if (!e || e.closest("[hidden]") || !e.clientHeight) continue;
+        if (e.scrollHeight > e.clientHeight + 2) out.push(`${id} phải cuộn ${e.scrollHeight}>${e.clientHeight}`);
+        const r = e.getBoundingClientRect();
+        for (const c of e.querySelectorAll("button, .chip, .cost, b, p, img")) {
+          const q = c.getBoundingClientRect();
+          if (q.width && q.height && (q.bottom > r.bottom + 2 || q.right > r.right + 2 || q.left < r.left - 2 || q.top < r.top - 2)) { out.push(`${id}: ${c.className || c.tagName} tràn ra ngoài`); break; }
+        }
+      }
+      return out;
+    });
+    check(!bad.length, `vừa một màn hình, không cuộn: ${msg}${bad.length ? ` (${bad.slice(0, 3).join("; ")})` : ""}`);
+  };
+  const rail = async (id) => { await page.click(`#hubRail button[data-id="${id}"]`); await wait(200); };
+  /** Mở cửa sổ chi tiết "loại:id" bằng chính ô trên trang. */
+  const pop = async (key) => { await page.locator(`#hubBody [data-act="pop"][data-id="${key}"]`).first().click(); await wait(200); };
+  const popAct = (a, more = "") => page.locator(`#popC button[data-act="${a}"]${more}`);
+  /** Chờ màn nhảy không gian xong và trận đã chạy. */
+  const inBattle = async () => { await page.waitForFunction(() => window.__rdl.mode === "play" && document.getElementById("warpO").hidden, null, { timeout: 20000 }); await wait(300); };
 
   if (!PART || PART === "sea") await sea();
   if (!PART || PART === "meta") await meta();
@@ -51,10 +97,24 @@ async function run(name, width, height, touch) {
   await wait(600);
   check(await ev(() => window.__rdl.mode === "starter" && !document.getElementById("starterO").hidden), "lần đầu: hiện màn chọn tàu");
   await shot("starter");
-  await page.click('.item.pick[data-id="sloop"] button');
+  await fits("chọn tàu đầu");
+  await page.click("#starterBox .skB.k-ult");
+  await wait(200);
+  await outCloses("popO", "#popC", "cửa sổ tuyệt kỹ ở màn chọn tàu");
+  check(await shown("starterO"), "màn chọn tàu vẫn mở sau khi đóng cửa sổ con");
+  await outCloses("starterO", "#starterO .card", "màn chọn tàu, về màn đầu");
+  check(await ev(() => window.__rdl.mode === "title"), "về lại màn đầu");
+  await page.click("#hubB");
+  await wait(500);
+  await page.click('#starterBox .picks button[data-id="sloop"]');
+  await page.click('#starterBox button[data-act="pick"]');
   await wait(600);
   check(await ev(() => window.__rdl.mode === "hub" && window.__rdl.profile.ship === "sloop"), "chọn Xuồng Tia Chớp, vào Hang ổ");
-  check(await page.locator("#hubQuest").isVisible() && (await page.locator("#hubQuest").innerText()).includes("Xuất kích màn 1-1"), "nhật ký thuyền trưởng: nhiệm vụ đầu tiên");
+  check(await page.locator("#hubQuest").isVisible() && (await page.locator("#hubQuest").innerText()).includes("Xuất kích 1-1"), "nhật ký thuyền trưởng: nhiệm vụ đầu tiên");
+  await page.click("#hubQuest .qCard");
+  await wait(200);
+  await shot("quest-pop");
+  await outCloses("popO", "#popC", "chi tiết nhiệm vụ");
   check((await page.locator("#homeBlds .bld").count()) === 6, "đảo nhà có 6 công trình");
   await shot("home");
   const bld = async (id) => {
@@ -64,7 +124,19 @@ async function run(name, width, height, touch) {
   };
   await bld("shipyard");
   check(await page.locator("#hubO").isVisible(), "chạm Xưởng tàu: mở trang Xưởng tàu");
+  await fits("Xưởng tàu");
   await shot("hub-ships");
+  await page.click("#hubBody .heroName");
+  await wait(200);
+  await shot("ship-pop");
+  await outCloses("popO", "#popC", "chi tiết tàu");
+  check(await shown("hubO"), "trang Xưởng tàu vẫn mở sau khi đóng cửa sổ con");
+  await outCloses("hubO", "#hubO .card", "trang Xưởng tàu, về trạm");
+  check(await ev(() => window.__rdl.mode === "hub"), "đang ở trạm");
+  await page.click("#setB");
+  await wait(150);
+  await shot("settings");
+  await outCloses("setP", "#setP .card", "cài đặt");
   // mở tính năng theo cấp: cấp 1 thì Quán rượu, Lò rèn khóa (cả lệnh lẫn giao diện)
   await bld("tavern");
   check((await page.locator("#hubBody .lockP").count()) === 1 && (await ev(() => document.querySelector('#homeBlds .bld[data-b="tavern"]').classList.contains("lock"))), "Quán rượu khóa ở cấp 1");
@@ -78,32 +150,42 @@ async function run(name, width, height, touch) {
   await ev(() => window.__rdl.grant(20000, 300, 300, 10, 12));
   await ev(() => { window.__rdl.profile.captain.level = 7; });
   for (const tab of ["forge", "build"]) {
-    await page.click(`#hubTabs button[data-tab="${tab}"]`);
-    await wait(250);
+    await rail(tab);
+    await fits(tab === "forge" ? "Vũ khí" : "Công trình");
     await shot(`hub-${tab}`);
   }
   await bld("tavern");
   check((await page.locator("#hubBody .lockP").count()) === 0, "cấp 7: Quán rượu mở");
+  await fits("Quán rượu");
   await shot("hub-tavern");
   await bld("shipyard");
   // xây công trình, thuê sĩ quan, học bản vẽ, đóng tàu
-  await page.click('#hubTabs button[data-tab="build"]');
+  await rail("build");
   for (const id of ["harbor", "lighthouse", "forge", "shipyard", "tavern"]) {
-    const b = page.locator(`#hubBody button[data-act="build"][data-id="${id}"]`);
+    await pop(`build:${id}`);
+    const b = popAct("build", ":not([disabled])");
     if (await b.count()) await b.click();
     await wait(120);
+    if (id === "harbor") await shot("build-pop");
+    await outCloses("popO", "#popC", `công trình ${id}`);
   }
   const lv = await ev(() => window.__rdl.profile.buildings);
   check(lv.harbor >= 1 && lv.lighthouse >= 1 && lv.forge >= 2 && lv.shipyard >= 2, `xây công trình: ${JSON.stringify(lv)}`);
   await bld("tavern");
-  await page.locator('#hubBody button[data-act="hire"][data-id="gunner"]').click();
+  await pop("officer:gunner");
+  await popAct("hire").click();
   await wait(150);
   check(await ev(() => window.__rdl.profile.crew.includes("gunner")), "thuê Pháo thủ, tự lên tàu");
+  await tapOut("#popC");
   await bld("forge");
-  await page.locator('#hubBody button[data-act="learn"][data-id="mortar"]').click();
+  await pop("weapon:mortar");
+  await shot("weapon-pop");
+  await popAct("learn").click();
   await wait(150);
   check(await ev(() => window.__rdl.profile.blueprints.includes("mortar")), "học bản vẽ Súng cối");
-  await page.click('#hubTabs button[data-tab="ships"]');
+  await tapOut("#popC");
+  await rail("ships");
+  await page.click('#hubBody .picks button[data-id="brig"]');
   await page.locator('#hubBody button[data-act="buyShip"][data-id="brig"]').click();
   await wait(700);
   check(await ev(() => window.__rdl.profile.ship === "brig" && window.__rdl.state.player.cls.id === "brig"), "đóng Tàu Lướt, tàu ở bến đổi theo");
@@ -112,10 +194,14 @@ async function run(name, width, height, touch) {
     await wait(400);
   }
   check(await ev(() => window.__rdl.profile.ships.brig?.level === 4), "nâng Tàu Lướt lên cấp 4 (mở ô boong)");
-  await page.click('#hubTabs button[data-tab="forge"]');
-  await page.selectOption('#hubBody select[data-id="deck"]', "mortar");
+  await pop("slots:brig");
+  await page.click('#popC .slotPin[data-id="deck"]');
+  await page.click('#popC .wt[value="mortar"]');
   await wait(200);
+  await fits("lắp vũ khí");
+  await shot("slots");
   check(await ev(() => window.__rdl.profile.equip.brig?.deck === "mortar"), "lắp sẵn Súng cối ở boong");
+  await outCloses("popO", "#popC", "lắp vũ khí");
   await shot("hub-after");
   const saved = await ev(() => JSON.parse(localStorage.getItem("rdl:profile") || "{}").ship);
   check(saved === "brig", "hồ sơ đã lưu vào máy");
@@ -125,6 +211,12 @@ async function run(name, width, height, touch) {
   check(await ev(() => window.__rdl.mode === "world") && (await page.locator("#worldO").isVisible()), "chạm Hải đăng: mở hải đồ thế giới");
   check((await page.locator("#worldMarks .rmark").count()) === 6 && (await page.locator("#worldMarks .rmark.locked").count()) === 4, "tinh đồ: 6 vùng, 4 vùng sắp mở");
   await shot("world");
+  await page.click("#worldInfoB");
+  await wait(150);
+  await outCloses("popO", "#popC", "giới thiệu vùng");
+  await outCloses("worldCard", "#worldCard", "thẻ vùng trên tinh đồ");
+  await page.click('#worldMarks .rmark[data-r="1"]');
+  await wait(200);
   await page.click("#worldGoB");
   await wait(400);
   check(await ev(() => window.__rdl.mode === "map") && (await page.locator("#mapPath .node").count()) === 10, "vào vùng 1: bản đồ chương 1, 10 nút màn");
@@ -310,7 +402,9 @@ async function run(name, width, height, touch) {
   await wait(300);
   if (await ev(() => window.__rdl.mode === "pause")) {
     await shot("pause");
-    await page.click("#resB");
+    await wait(300);
+    await outCloses("pauseO", "#pauseO .card", "tạm dừng, chơi tiếp");
+    check(await ev(() => window.__rdl.mode === "play"), "đóng bảng tạm dừng là chơi tiếp");
   }
   const goldBefore = await ev(() => window.__rdl.profile.res.gold);
   await ev(() => {
@@ -337,8 +431,19 @@ async function run(name, width, height, touch) {
   await wait(300);
   check(await page.locator("#stageP").isVisible(), "bảng thông tin màn 1-1");
   await shot("stage-panel");
+  await page.click("#stageInfoB");
+  await wait(150);
+  await fits("chi tiết màn");
+  await shot("stage-info");
+  await outCloses("popO", "#popC", "chi tiết màn");
+  await outCloses("stageP", "#stageP", "thẻ màn trên bản đồ");
+  await page.click('.node[data-stage="1-1"]');
+  await wait(200);
   await page.click("#sailStageB");
-  await wait(900);
+  await wait(250);
+  check(await shown("warpO"), "vào trận: màn chờ nhảy không gian");
+  await page.screenshot({ path: `${OUT}/${name}-warp.png` });
+  await inBattle();
   check(await ev(() => window.__rdl.mode === "play" && window.__rdl.state.stage?.def.id === "1-1"), "ra khơi màn 1-1");
   check(await page.locator("#obj").isVisible(), "dòng mục tiêu màn trên HUD");
   await shot("stage-play");
@@ -347,23 +452,25 @@ async function run(name, width, height, touch) {
   check(await ev(() => window.__rdl.mode === "end" && !document.getElementById("stageEndO").hidden), "bảng kết quả màn");
   check(await ev(() => (window.__rdl.profile.campaign.stars["1-1"] ?? 0) >= 1), "lưu sao màn 1-1");
   check(await ev(() => window.__rdl.profile.gear.items.length >= 1), "thắng màn rơi trang bị");
+  await fits("bảng kết quả màn");
   await shot("stage-win");
   await page.click("#seNextB");
   await wait(500);
   check(await ev(() => window.__rdl.mode === "map") && (await page.locator("#stageP").isVisible()), "màn tiếp: bản đồ mở sẵn bảng 1-2");
   await page.click("#sailStageB");
-  await wait(700);
+  await inBattle();
   await ev(() => { const R = window.__rdl; R.state.t = R.state.stage.def.time - 0.2; R.state.player.hp = R.state.player.cls.maxHp; R.fast(8); });
   await wait(600);
   check(await ev(() => window.__rdl.mode === "end" && window.__rdl.state.stage.result === "lost"), "hết giờ: thua màn");
   check(await ev(() => !(window.__rdl.profile.campaign.stars["1-2"] ?? 0)), "thua không có sao");
   await shot("stage-lose");
-  await page.click("#seHomeB");
-  await wait(500);
-  check(await ev(() => window.__rdl.mode === "hub"), "về đảo sau màn");
+  await wait(1000);
+  await outCloses("stageEndO", "#stageEndO .card", "bảng kết quả, về trạm");
+  await wait(300);
+  check(await ev(() => window.__rdl.mode === "hub"), "về trạm sau màn");
   // nhật ký: ra khơi xong thì nhận thưởng, sang nhiệm vụ kế
   const g0 = await ev(() => window.__rdl.profile.res.gold);
-  const claim = page.locator('#hubQuest button[data-act="claimQuest"]');
+  const claim = page.locator('#hubQuest .qCard[data-act="claimQuest"]');
   check((await claim.count()) === 1, "nhiệm vụ Ra khơi xong: hiện nút Nhận thưởng");
   await shot("hub-quest-done");
   if (await claim.count()) await claim.click();
@@ -374,23 +481,30 @@ async function run(name, width, height, touch) {
   await bld("vault");
   await wait(250);
   check((await page.locator("#hubBody .gslot").count()) === 6, "6 ô trang bị");
+  await fits("Trang bị");
   await page.locator("#hubBody .gtile").first().click();
   await wait(200);
-  const eqBtn = page.locator('#hubBody button[data-act="equipGear"]');
-  if (await eqBtn.count()) await eqBtn.first().click();
+  const nItems = await ev(() => window.__rdl.profile.gear.items.length);
+  await popAct("salvageAsk").click();
+  await wait(150);
+  check((await popAct("salvage").count()) === 1 && (await ev(() => window.__rdl.profile.gear.items.length)) === nItems, "phân rã phải chạm hai lần");
+  await shot("item-pop");
+  await popAct("equipGear").click();
   await wait(200);
   check(await ev(() => Object.keys(window.__rdl.profile.gear.equipped).length >= 1), "lắp một món trang bị");
   const before = await ev(() => JSON.stringify(window.__rdl.profile.gear.slotLv));
-  const enh = page.locator('#hubBody button[data-act="enhance"]:not([disabled])');
-  if (await enh.count()) await enh.first().click();
+  await pop(`slot:${await ev(() => Object.keys(window.__rdl.profile.gear.equipped)[0])}`);
+  await popAct("enhance", ":not([disabled])").click();
   await wait(200);
   check(await ev((b) => JSON.stringify(window.__rdl.profile.gear.slotLv) !== b, before), "cường hóa một ô");
+  await fits("ô trang bị");
   await shot("hub-gear");
+  await outCloses("popO", "#popC", "ô trang bị");
 
   // ---- nút Ra khơi: vào thẳng màn kế tiếp, HUD có dòng nhiệm vụ và nhãn chỉ đường ----
   await page.click("#hubHomeB");
   await page.click("#sailB");
-  await wait(700);
+  await inBattle();
   check(await ev(() => window.__rdl.mode === "play" && window.__rdl.state.stage?.def.id === "1-2"), "nút Ra khơi vào thẳng màn kế tiếp (1-2)");
   check(await page.locator("#questL").isVisible(), "dòng nhiệm vụ trên HUD");
   check((await page.locator("#tags .tag.quest").count()) === 1, "nhãn chỉ mục tiêu nhiệm vụ");
@@ -449,6 +563,9 @@ async function run(name, width, height, touch) {
     const home = async () => { if (await page.locator("#hubO").isVisible()) { await page.click("#hubHomeB"); await wait(150); } };
     const nav = async (id) => { await home(); await page.click(`.homeSide button[data-nav="${id}"]`); await wait(250); };
     const act = (a, id) => page.locator(`#hubBody button[data-act="${a}"]${id === undefined ? "" : `[data-id="${id}"]`}`);
+    await page.click("#coopSideB");
+    await wait(200);
+    await outCloses("coopO", "#coopO .card", "phòng Chơi chung");
     const P = (f, a) => ev(f, a);
 
     // hằng ngày: quà đăng nhập, bốn nhiệm vụ tuần, rương điểm
@@ -457,7 +574,12 @@ async function run(name, width, height, touch) {
     await act("claimLogin").click();
     await wait(150);
     check(await P((g) => window.__rdl.profile.res.gold > g, gold0), "nhận quà đăng nhập");
-    check((await act("claimWeekly").count()) === 4, "bốn nhiệm vụ tuần");
+    check((await page.locator("#hubBody .dRow").nth(2).locator(".qT").count()) === 4, "bốn nhiệm vụ tuần");
+    await fits("Hằng ngày");
+    await page.locator("#hubBody .qT:not(.can)").first().click();
+    await wait(200);
+    await shot("daily-pop");
+    await outCloses("popO", "#popC", "chi tiết nhiệm vụ ngày");
     await ev(() => { const M = window.__rdl.profile.meta; M.weekly.quests[0].prog = 9999; M.weekly.points = 60; M.day.points = 30; window.__rdl.hub(); });
     await nav("daily");
     await act("claimWeekly", 0).click();
@@ -470,23 +592,32 @@ async function run(name, width, height, touch) {
     check(await P(() => window.__rdl.profile.meta.day.chest && window.__rdl.profile.meta.weekly.chests.includes(0)), "mở rương ngày và rương tuần 60 điểm");
     await shot("daily");
     await nav("ach");
-    check((await page.locator("#hubBody .item").count()) >= 20, "trang thành tựu có danh sách");
+    check((await page.locator("#hubBody .aT").count()) === 40, "trang thành tựu: 40 huy hiệu trên một màn");
+    await fits("Thành tựu");
+    await page.locator("#hubBody .aT:not(.can)").last().click();
+    await wait(200);
+    await shot("ach-pop");
+    await outCloses("popO", "#popC", "chi tiết thành tựu");
     await shot("ach");
 
     // chợ: quà miễn phí, làm mới bằng Hồng Ngọc, mua một món
     await home();
     await page.click('#homeBlds .bld[data-b="market"]');
     await wait(250);
-    check((await page.locator("#hubBody .offer").count()) === 6, "chợ có 6 món");
-    const gift = page.locator("#hubBody .offer.cur button");
-    await gift.click();
+    check((await page.locator("#hubBody .offT").count()) === 6, "chợ có 6 món");
+    await fits("Chợ trạm");
+    await page.locator("#hubBody .offT .offPic").first().click();
+    await wait(200);
+    await shot("offer-pop");
+    await outCloses("popO", "#popC", "chi tiết món hàng");
+    await page.locator('#hubBody .offT.can button[data-act="marketBuy"]').click();
     await wait(150);
     check(await P(() => window.__rdl.profile.meta.market.stock.find((o) => o.id === "gift").sold), "nhận quà miễn phí ở chợ");
     const rub = await P(() => window.__rdl.profile.res.rubies);
     await act("marketRefresh").click();
     await wait(150);
     check(await P((r) => window.__rdl.profile.res.rubies === r - 10 && window.__rdl.profile.meta.market.rolls === 1, rub), "làm mới chợ tốn 10 Hồng Ngọc");
-    await page.locator('#hubBody .offer button[data-act="marketBuy"]:not([disabled]):not(.pri)').first().click();
+    await page.locator('#hubBody .offT button[data-act="marketBuy"]:not([disabled]):not(.pri)').first().click();
     await wait(150);
     check(await P(() => window.__rdl.profile.meta.market.stock.filter((o) => o.sold && o.id !== "gift").length === 1), "mua một món ở chợ");
     await shot("market");
@@ -495,27 +626,41 @@ async function run(name, width, height, touch) {
     await home();
     await page.click('#homeBlds .bld[data-b="shipyard"]');
     await wait(250);
-    check((await act("evolve", "brig").count()) === 2, "tàu cấp 4: hiện hai hướng tiến hóa");
+    await pop("evolve:brig");
+    check((await page.locator("#popC .evoC").count()) === 2, "tàu cấp 4: hiện hai hướng tiến hóa");
+    await fits("chọn hướng tiến hóa");
     await shot("evolve");
-    await act("evolve", "brig").first().click();
-    await wait(200);
+    await popAct("evolve").click();
+    await wait(400);
     check(await P(() => window.__rdl.profile.ships.brig.branch === "a" && window.__rdl.profile.ships.brig.level === 5), "tiến hóa hướng A, lên cấp 5");
     await act("level", "brig").click();
     await wait(200);
     check(await P(() => window.__rdl.profile.ships.brig.level === 6), "nâng tàu tiến hóa lên cấp 6");
-    const skin = page.locator('#hubBody button[data-act="buySkin"]:not([disabled])');
-    if (await skin.count()) {
-      const id = await skin.first().getAttribute("data-id");
-      await skin.first().click();
-      await wait(150);
-      await act("setSkin", id).click();
-      await wait(150);
-      check(await P((k) => window.__rdl.profile.meta.skins.on === k, id), `mua và mặc trang phục ${id}`);
-    } else check(false, "có trang phục mua được");
+    await pop("skins:");
+    await fits("trang phục");
+    let bought = "";
+    for (let i = 0; i < 8 && !bought; i++) {
+      await page.locator("#popC .skinT").nth(i).click();
+      await wait(120);
+      const b = popAct("buySkin", ":not([disabled])");
+      if (await b.count()) {
+        bought = await b.getAttribute("data-id");
+        await b.click();
+        await wait(200);
+      }
+    }
+    check(!!bought && (await P((k) => window.__rdl.profile.meta.skins.on === k, bought)), `mua và mặc trang phục ${bought}`);
     await shot("skins");
+    await outCloses("popO", "#popC", "trang phục");
+    await pop("drones:");
+    await popAct("drones").click();
+    await wait(200);
+    check(await P(() => window.__rdl.profile.drones === 1), "mua drone hộ tống");
+    await shot("drones");
+    await outCloses("popO", "#popC", "drone hộ tống");
 
     // thử thách: mở đủ năm tab, chơi mỗi loại một trận bằng nút thật
-    const tab = async (id) => { await nav("trial"); await page.click(`.segs button[data-id="${id}"]`); await wait(250); };
+    const tab = async (id) => { await nav("trial"); await rail(id); };
     const god = () => ev(() => { const st = window.__rdl.state; st.player.cls = { ...st.player.cls, maxHp: 1e7 }; st.player.hp = 1e7; st.player.invuln = 999; });
     const win = () => ev(() => { const R = window.__rdl; for (let k = 0; k < 80 && !R.state.stage.result; k++) { const st = R.state; for (const s of st.ships) if (s !== st.player && s.faction !== "merchant" && s.cls.id !== "gold_convoy" && !s.hidden) { s.shield = 0; s.hp = Math.min(s.hp, 1); s.hp = 0; } if (st.choice) R.pick(0); R.fast(2, (q) => q.stage.result); } return R.state.stage.result; });
     const endCard = async (msg) => { await ev(() => window.__rdl.fast(5)); await wait(500); check(await page.locator("#stageEndO").isVisible(), msg); };
@@ -523,12 +668,19 @@ async function run(name, width, height, touch) {
     const draw = async () => { maxDraw = Math.max(maxDraw, await ev(() => window.__rdl.drawCalls)); };
     await tab("endless");
     check((await act("playEndless").count()) === 1 && (await page.locator("#lbBox").count()) === 1, "tab Vô tận: nút chơi, bảng xếp hạng");
+    await fits("Vô tận");
+    await pop("name:");
+    await page.fill("#lbName", "Khoa Thử");
+    await popAct("setName").click();
+    await wait(200);
+    check(await P(() => window.__rdl.profile.meta.name === "Khoa Thử" && document.getElementById("popO").hidden), "đổi tên trên bảng xếp hạng");
     await shot("trial-endless");
     await tab("dungeon");
     check((await act("playTrial").count()) === 2, "hai phó bản ngày");
+    await fits("Phó bản ngày");
     await shot("trial-dungeon");
     await act("playTrial").first().click();
-    await wait(900);
+    await inBattle();
     check(await ev(() => window.__rdl.state.stage?.def.kind === "goldrush"), "vào phó bản Đột kích đoàn tàu vàng");
     await god();
     await ev(() => { const R = window.__rdl; for (let k = 0; k < 40 && R.state.stage.score < 400; k++) { const st = R.state, g = st.ships.find((s) => s.cls.id === "gold_convoy"); if (st.choice) R.pick(0); st.player.x = g.x - Math.cos(g.a) * 4.5; st.player.z = g.z + Math.sin(g.a) * 4.5; st.player.a = g.a; R.fast(0.5); } });
@@ -541,7 +693,7 @@ async function run(name, width, height, touch) {
     await shot("end-dungeon");
     await page.click("#seTrialB");
     await wait(400);
-    check(await ev(() => window.__rdl.mode === "hub" && !!document.querySelector('.segs button.on[data-id="dungeon"]')), "Về Thử thách: đúng tab Phó bản");
+    check(await ev(() => window.__rdl.mode === "hub" && !!document.querySelector('#hubRail button.on[data-id="dungeon"]')), "Về Thử thách: đúng tab Phó bản");
     // hết lượt: xem quảng cáo mẫu để thêm một lượt
     await ev(() => { window.__rdl.profile.meta.trials.runs.gold = 2; window.__rdl.hub(); });
     await tab("dungeon");
@@ -549,28 +701,32 @@ async function run(name, width, height, touch) {
     await wait(300);
     check((await page.locator("#adO").isVisible()) && (await inView("#adO .row button")), "hiện quảng cáo mẫu, nút nằm trong màn hình");
     await shot("ad");
+    await tapOut("#adO .adBox");
+    check((await shown("adO")) && (await shown("hubO")), "bấm ra ngoài khi đang xem quảng cáo: không mất gì");
     await page.locator("#adOkB:not([disabled])").click({ timeout: 15000 });
     await wait(300);
-    check(await P(() => window.__rdl.profile.meta.trials.extra.gold === 1) && (await act("playTrial").first().innerText()).includes("1 lượt"), "xem xong được thêm một lượt phó bản");
+    check(await P(() => window.__rdl.profile.meta.trials.extra.gold === 1) && (await page.locator("#hubBody .cardT").first().locator(".pips.runs i.on").count()) === 1, "xem xong được thêm một lượt phó bản");
     await tab("tower");
+    await fits("Tháp Vực Thẳm");
     await shot("trial-tower");
     await act("playTrial", "tw-1").click();
-    await wait(700);
+    await inBattle();
     await god();
     check((await win()) === "won", "thắng tầng 1 của tháp");
     await endCard("bảng kết quả tháp");
-    check(await P(() => window.__rdl.profile.meta.trials.tower === 1) && (await page.locator("#seNextB").innerText()).includes("tầng 2"), "lên tầng 2");
+    check(await P(() => window.__rdl.profile.meta.trials.tower === 1) && (await page.locator("#seNextB").innerText()).includes("Tầng 2"), "lên tầng 2");
     await page.click("#seNextB");
-    await wait(700);
+    await inBattle();
     check(await ev(() => window.__rdl.state.stage?.def.id === "tw-2" && window.__rdl.mode === "play"), "nút Lên tầng 2 vào thẳng trận");
     await ev(() => window.__rdl.hub());
     await wait(300);
     await tab("bosshunt");
-    check((await act("playTrial").count()) === 9 && (await page.locator("#hubBody .hunt.dim").count()) === 1, "ba boss đã hạ mở ba độ khó, boss chương 4 còn khóa");
+    check((await act("playTrial").count()) === 9 && (await page.locator("#hubBody .hunt.off").count()) === 1, "ba boss đã hạ mở ba độ khó, boss chương 4 còn khóa");
+    await fits("Săn boss");
     await shot("trial-hunt");
     const items = await P(() => window.__rdl.profile.gear.items.length);
     await act("playTrial", "bh-mothership-0").click();
-    await wait(700);
+    await inBattle();
     await god();
     await ev(() => window.__rdl.fast(30, (s) => s.ships.some((q) => q.cls.carrier)));
     await wait(400);
@@ -584,9 +740,10 @@ async function run(name, width, height, touch) {
     await wait(300);
     await tab("arena");
     check((await act("playTrial").count()) >= 1, "đấu trường có đối thủ");
+    await fits("Đấu trường");
     await shot("trial-arena");
     await act("playTrial").first().click();
-    await wait(700);
+    await inBattle();
     await god();
     await ev(() => { const s = window.__rdl.state.ships.find((x) => x.faction === "rival"); s.cls = { ...s.cls, maxHp: 1e7 }; s.hp = 1e7; window.__rdl.fast(46); });
     await ev(() => { const st = window.__rdl.state; st.player.x = 0; st.player.z = 9; });

@@ -2,11 +2,11 @@ import { DUNGEON_REWARD } from "../data/trials";
 import { skillMax } from "../core/game";
 import type { Ship, GameState, SkillId } from "../core/state";
 import { sfx } from "../audio/sfx";
-import { BALANCE } from "../data/balance";
 import { SHIPS, SKILL_INFO } from "../data/ships";
 import { TIPS } from "./tips";
 import { liveStars, runLength } from "../core/stage";
 import { ICONS, type IconName } from "./icons";
+import { KIND_ICON } from "./pages/trials";
 import { ULT, ULT_INFO, type UltId } from "../data/ultimates";
 
 // HUD bằng DOM phủ trên canvas: chữ sắc nét, dễ làm khả năng tiếp cận.
@@ -17,7 +17,9 @@ interface Mark {
   id: string;
   x: number;
   z: number;
-  text: string;
+  /** Biểu tượng (ui/icons.ts), chữ chỉ khi cần tên riêng hoặc con số. */
+  icon: string;
+  text?: string;
   cls: string;
   /** Chỉ hiện khi ngoài màn hình. */
   offOnly?: boolean;
@@ -135,9 +137,9 @@ export class Hud {
   sunk(seconds: number, lost: number): void {
     $("sunkO").hidden = false;
     $("sunkN").textContent = String(Math.ceil(seconds));
-    $("sunkL").textContent = lost ? `Mất ${lost} món hàng trên lưng tàu` : "";
+    $("sunkL").textContent = lost ? `Mất ${lost} món hàng` : "";
     this.tipI = (this.tipI + 1) % TIPS.length;
-    $("sunkTip").textContent = `Mẹo: ${TIPS[this.tipI]}`;
+    $("sunkTip").textContent = TIPS[this.tipI]!;
     this.sunkSec = Math.ceil(seconds);
   }
 
@@ -191,16 +193,17 @@ export class Hud {
     }
     const rem = Math.max(0, runLength(state) - state.t);
     const mmss = `${Math.floor(rem / 60)}:${String(Math.floor(rem % 60)).padStart(2, "0")}`;
-    const clock = state.endless ? "Vùng lặng" : state.stage ? `${state.stage.def.chapter ? `${state.stage.def.id} · còn` : "Còn"} ${mmss}` : `${mmss} tới nửa đêm`;
+    const clock = state.endless ? "Vùng lặng" : mmss;
     const p = me;
     const n = state.cargo.length, cap = state.player.cls.cargoCapacity;
-    const load = n === 0 ? "Khoang trống" : `${n}/${cap} món · ${n < 3 ? "nhẹ tênh" : n < cap - 1 ? "hơi nặng" : n < cap ? "nặng, chạy chậm" : "đầy lưng tàu"}`;
+    const load = `${n} trên ${cap} món hàng`;
     const key = `${clock}|${state.stats.gold}|${load}`;
     if (key !== this.last) {
       this.last = key;
       $("clockT").textContent = clock;
       $("goldN").textContent = String(state.stats.gold);
       $("cargoT").textContent = load;
+      $("cargoP").classList.toggle("full", n >= cap);
     }
     // hàng ô khoang: mỗi món trên boong một biểu tượng, ô trống mờ (giống thanh hàng của mẫu)
     const ck = `${state.cargo.join(",")}|${cap}`;
@@ -215,7 +218,8 @@ export class Hud {
       }
       $("cargoI").innerHTML = html;
     }
-    $("mark").style.left = `${(state.endless ? 0.3 : Math.min(1, state.t / runLength(state))) * 120}px`;
+    $("mark").style.left = `${(state.endless ? 0.3 : Math.min(1, state.t / runLength(state))) * 100}%`;
+    $("bar").classList.toggle("low", !state.endless && rem < 20);
     this.updateObjective(state);
     $("hullB").style.width = `${Math.max(0, (p.hp / p.cls.maxHp) * 100)}%`;
     const sh = $("shieldB");
@@ -223,7 +227,7 @@ export class Hud {
     sh.style.width = `${p.shieldMax > 0 ? Math.max(0, (p.shield / p.shieldMax) * 100) : 0}%`;
     sh.parentElement!.classList.toggle("down", p.shieldWait > 0);
     $("xpB").style.width = `${(state.xp / state.nextLevelXp) * 100}%`;
-    $("lvN").textContent = `Cấp ${state.level}`;
+    $("lvN").textContent = String(state.level);
     // sao truy nã (chế độ biển êm không có)
     const stars = Math.floor(state.wanted);
     const wk = state.endless ? "-" : String(stars);
@@ -264,7 +268,7 @@ export class Hud {
       this.bossKey = bk;
       $("boss").hidden = !boss;
       if (boss) {
-        $("bossN").textContent = bays ? `${boss.cls.name} · khiên: còn ${bays} ${boss.cls.boss === "storm" ? "trụ" : "khoang phóng"}` : boss.cls.name;
+        $("bossN").innerHTML = `${boss.cls.name}${bays ? ` <span class="bay">${ICONS.shield}</span>`.repeat(bays) : ""}`;
         $("bossB").style.width = `${Math.max(0, fill * 100)}%`;
         $("boss").classList.toggle("rush", rush >= 0);
       }
@@ -323,19 +327,15 @@ export class Hud {
     }
     const D = S.def;
     let text = "";
-    if (D.kind === "raid") text = `Chở về cảng ${S.progress}/${D.goal} món`;
+    if (D.kind === "raid" || D.kind === "fort") text = `${S.progress}/${D.goal}`;
     else if (D.kind === "fleet") {
       const left = S.waveIds.filter((id) => state.ships.some((s) => s.id === id && s.sinking === 0)).length;
-      text = S.wave < 0 ? `Đợt 1/${D.goal} sắp tới` : left ? `Đợt ${S.wave + 1}/${D.goal} · còn ${left} tàu` : S.progress >= D.goal ? "Sạch bóng địch!" : `Đợt ${S.wave + 2}/${D.goal} sắp tới`;
-    } else if (D.kind === "chase") text = "Hạ thuyền vàng";
-    else if (D.kind === "fort") text = `Phá tháp pháo ${S.progress}/${D.goal}`;
-    else if (D.kind === "goldrush") text = `Bắn đoàn tàu vàng · +${DUNGEON_REWARD.gold(D.power, S.score).gold!.toLocaleString("vi-VN")} vàng`;
-    else if (D.kind === "duel") text = state.ring?.warned ? "Vòng bão đang thu hẹp!" : `Đấu tay đôi · ${D.name}`;
-    else if (D.kind === "endless") text = S.wave < 0 ? `Vô tận · đợt 1 sắp tới · ${S.score} điểm` : `Vô tận · đợt ${S.wave + 1} · ${S.score} điểm`;
-    else {
-      const id = D.waves?.[0]?.[0] ?? "", nm = SHIPS[id]?.name ?? "boss";
-      text = S.wave < 0 ? `${nm} sắp tới...` : `Hạ ${nm}`;
-    }
+      text = left ? `${S.wave + 1}/${D.goal} · còn ${left}` : `${Math.min(D.goal, S.wave + 2)}/${D.goal}`;
+    } else if (D.kind === "chase") text = "Thuyền vàng";
+    else if (D.kind === "goldrush") text = `+${DUNGEON_REWARD.gold(D.power, S.score).gold!.toLocaleString("vi-VN")}`;
+    else if (D.kind === "duel") text = state.ring?.warned ? "Vòng bão thu hẹp!" : "1 chọi 1";
+    else if (D.kind === "endless") text = `Đợt ${Math.max(1, S.wave + 1)} · ${S.score.toLocaleString("vi-VN")}`;
+    else text = S.wave < 0 ? "Sắp tới..." : (SHIPS[D.waves?.[0]?.[0] ?? ""]?.name ?? "Boss");
     const st = liveStars(state);
     const key = `${text}|${st.join()}`;
     if (key === this.objKey) return;
@@ -343,6 +343,11 @@ export class Hud {
     this.objKey = key;
     box.hidden = false;
     $("objT").textContent = text;
+    const ico = ICONS[KIND_ICON[D.kind] as IconName];
+    if ($("objI").dataset.k !== D.kind) {
+      $("objI").dataset.k = D.kind;
+      $("objI").innerHTML = ico;
+    }
     $("objS").innerHTML = D.chapter === 0 ? "" : st.map((on, i) => `<i class="ic" title="${["Thắng màn", "Không nổ tàu", "Mục tiêu riêng"][i]}">${on ? ICONS.star : ICONS.starOff}</i>`).join("");
     if (grew) {
       box.classList.remove("up");
@@ -357,44 +362,39 @@ export class Hud {
   private updateTags(state: GameState, project: (x: number, y: number, z: number) => { x: number; y: number }, me: Ship): void {
     const marks: Mark[] = [];
     const mate = me === state.player ? state.ally : state.player;
-    if (mate && mate.sinking === 0) marks.push({ id: "mate", x: mate.x, z: mate.z, text: this.mate || "Đồng đội", cls: "mate" });
+    if (mate && mate.sinking === 0) marks.push({ id: "mate", x: mate.x, z: mate.z, icon: "coop", text: this.mate || "Đồng đội", cls: "mate" });
     for (const I of state.islands) {
       if (I.kind !== "treasure") continue;
       if (I.fort) {
-        if (state.stage && !state.stage.result && state.stage.progress < state.stage.def.goal) marks.push({ id: `i${I.id}`, x: I.x, z: I.z, text: "Pháo đài", cls: "nav", offOnly: true });
+        if (state.stage && !state.stage.result && state.stage.progress < state.stage.def.goal) marks.push({ id: `i${I.id}`, x: I.x, z: I.z, icon: "tower", cls: "nav", offOnly: true });
         continue;
       }
-      if (I.chests === 0 && Math.hypot(I.x - state.player.x, I.z - state.player.z) > 30) continue;
-      marks.push({ id: `i${I.id}`, x: I.dockX, z: I.dockZ, text: `${I.name} ${I.chests}/${I.maxChests}`, cls: "" });
+      if (I.chests === 0) continue;
+      marks.push({ id: `i${I.id}`, x: I.dockX, z: I.dockZ, icon: "chest", text: String(I.chests), cls: "" });
     }
     const n = state.cargo.length;
-    const homeName = state.stage ? "Cảng" : "Hang ổ";
-    const raid = state.stage?.def.kind === "raid";
-    if (state.stage?.def.kind !== "duel") marks.push({ id: "home", x: state.home.dockX, z: state.home.dockZ, text: n ? `${homeName} · ${raid ? "chở hàng về" : "cất vàng"}` : homeName, cls: n ? "gold" : "" });
+    if (state.stage?.def.kind !== "duel") marks.push({ id: "home", x: state.home.dockX, z: state.home.dockZ, icon: "base", text: n ? "Trả hàng" : "", cls: n ? "gold" : "" });
     for (const s of state.ships) {
       if (s.sinking > 0 || s.hidden || s.ghost) continue;
+      const at = { x: s.x, z: s.z };
       if (s.attach || s.cls.id === "fighter" || s.cls.id === "ghost_decoy") {
-        if (state.focusId === s.id) marks.push({ id: `f${s.id}`, x: s.x, z: s.z, text: "Mục tiêu", cls: "focus" });
+        if (state.focusId === s.id) marks.push({ id: `f${s.id}`, ...at, icon: "target", cls: "focus" });
         continue;
       }
-      if (s.cls.boss || s.cls.carrier) marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: s.cls.name, cls: "nav" });
-      else if (s.cls.id === "navy_admiral") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Đô đốc Sắt", cls: "nav" });
-      else if (s.cls.id === "navy_captain") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Tàu chỉ huy", cls: "nav" });
-      else if (s.faction === "rival") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: s.cls.name, cls: "nav" });
-      else if (s.cls.id === "gold_convoy") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Đoàn tàu vàng", cls: "gold" });
-      else if (s.cls.id === "gold_ship") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Thuyền vàng", cls: "gold" });
-      else if (s.cls.id === "fort_tower") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Tháp pháo", cls: "nav", offOnly: state.focusId !== s.id });
-      else if (s.faction === "navy") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: s.cls.name, cls: "nav", offOnly: state.focusId !== s.id });
-      if (s.faction === "trader") {
-        const robbed = !!state.happen.trader?.robbed;
-        marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: robbed ? "Tàu buôn bị cướp" : "Tàu buôn lưu động · cập mạn", cls: robbed ? "nav" : "trade" });
-      }
-      if (state.focusId === s.id && s.faction !== "trader") marks.push({ id: `f${s.id}`, x: s.x, z: s.z, text: "Mục tiêu", cls: "focus" });
+      const id = `s${s.id}`;
+      if (s.cls.boss || s.cls.carrier || s.cls.id === "navy_admiral") marks.push({ id, ...at, icon: "skull", cls: "nav" });
+      else if (s.cls.id === "navy_captain") marks.push({ id, ...at, icon: "crown", cls: "nav" });
+      else if (s.faction === "rival") marks.push({ id, ...at, icon: "swords", text: s.cls.name, cls: "nav" });
+      else if (s.cls.id === "gold_convoy" || s.cls.id === "gold_ship") marks.push({ id, ...at, icon: "coin", cls: "gold" });
+      else if (s.cls.id === "fort_tower") marks.push({ id, ...at, icon: "tower", cls: "nav", offOnly: state.focusId !== s.id });
+      else if (s.faction === "navy") marks.push({ id, ...at, icon: "foe", cls: "nav", offOnly: true });
+      if (s.faction === "trader") marks.push({ id, ...at, icon: "sack", text: state.happen.trader?.robbed ? "" : "Cập mạn mua hàng", cls: state.happen.trader?.robbed ? "nav" : "trade" });
+      if (state.focusId === s.id && s.faction !== "trader") marks.push({ id: `f${s.id}`, ...at, icon: "target", cls: "focus" });
     }
     const TR = state.happen.treasure;
-    if (TR) marks.push({ id: "treasure", x: TR.x, z: TR.z, text: TR.dig > 0 ? "Đang đào..." : "Kho báu bí mật", cls: "gold" });
+    if (TR) marks.push({ id: "treasure", x: TR.x, z: TR.z, icon: "map", text: TR.dig > 0 ? "Đang đào..." : "Kho báu", cls: "gold" });
     const K = state.happen.kraken;
-    if (K && K.phase >= 1 && K.phase < 4) marks.push({ id: "lair", x: K.x, z: K.z, text: K.phase === 1 ? "Vực Thẳm" : "Quái Xúc Tu!", cls: "nav", offOnly: K.phase > 1 });
+    if (K && K.phase >= 1 && K.phase < 4) marks.push({ id: "lair", x: K.x, z: K.z, icon: "tentacle", cls: "nav", offOnly: K.phase > 1 });
     // mục tiêu nhiệm vụ: nhãn sẵn có được tô vàng và luôn hiện; tàu buôn chưa có nhãn thì thêm
     const qt = this.questTarget;
     if (qt) {
@@ -404,7 +404,7 @@ export class Hud {
         m.offOnly = false;
       } else if (qt[0] === "s") {
         const s = state.ships.find((o) => `s${o.id}` === qt && o.sinking === 0);
-        if (s) marks.push({ id: qt, x: s.x, z: s.z, text: "Tàu buôn", cls: "quest" });
+        if (s) marks.push({ id: qt, x: s.x, z: s.z, icon: "sack", cls: "quest" });
       }
     }
     // vùng đặt nhãn: chừa góc trên (đồng hồ, vàng) và dải dưới (khoang hàng, nút kỹ năng)
@@ -431,7 +431,13 @@ export class Hud {
       }
       e.style.display = "";
       e.className = `tag ${m.cls}`;
-      (e.firstChild as HTMLElement).textContent = m.text;
+      const key = `${m.icon}|${m.text ?? ""}`;
+      if (e.dataset.k !== key) {
+        e.dataset.k = key;
+        const T = e.firstChild as HTMLElement;
+        T.innerHTML = `<b class="ic">${ICONS[m.icon as IconName] ?? ""}</b>`;
+        if (m.text) T.append(m.text);
+      }
       const lab: Lab = { e, x: tx, y: ty, w: e.offsetWidth || 120, h: e.offsetHeight || 26, tx, ty, edge: "" };
       if (on) lab.y -= 26;
       else {

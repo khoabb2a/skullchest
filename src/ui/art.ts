@@ -19,6 +19,12 @@ import crewNavigator from "../art/crew-navigator.png";
 import crewParrot from "../art/crew-parrot.png";
 import crewQuartermaster from "../art/crew-quartermaster.png";
 import crewSurgeon from "../art/crew-surgeon.png";
+import flyBrig from "../art/fly-brig.png";
+import flyFrigate from "../art/fly-frigate.png";
+import flyJunk from "../art/fly-junk.png";
+import flyMerchant from "../art/fly-merchant.png";
+import flyPatrol from "../art/fly-patrol.png";
+import flySloop from "../art/fly-sloop.png";
 import gAnchor from "../art/g-anchor.png";
 import gBowFigure from "../art/g-bow-figure.png";
 import gBowRam from "../art/g-bow-ram.png";
@@ -36,6 +42,7 @@ import gSpyglass from "../art/g-spyglass.png";
 import gWheelBrass from "../art/g-wheel-brass.png";
 import gWheelWood from "../art/g-wheel-wood.png";
 import home from "../art/home.png";
+import homeSky from "../art/home-sky.png";
 import iChestCursed from "../art/i-chest-cursed.png";
 import iChestGold from "../art/i-chest-gold.png";
 import iChestIron from "../art/i-chest-iron.png";
@@ -56,6 +63,11 @@ import region11 from "../art/region-1-1.png";
 import region12 from "../art/region-1-2.png";
 import region13 from "../art/region-1-3.png";
 import region21 from "../art/region-2-1.png";
+import rock1 from "../art/rock-1.png";
+import rock2 from "../art/rock-2.png";
+import rock3 from "../art/rock-3.png";
+import rock4 from "../art/rock-4.png";
+import rock5 from "../art/rock-5.png";
 import shipBrig1 from "../art/ship-brig-1.png";
 import shipBrig2 from "../art/ship-brig-2.png";
 import shipBrig3 from "../art/ship-brig-3.png";
@@ -165,6 +177,10 @@ import shipSloopBIce from "../art/ship-sloopB-ice.png";
 import shipSloopBNeon from "../art/ship-sloopB-neon.png";
 import shipSloopBNight from "../art/ship-sloopB-night.png";
 import splash from "../art/splash.png";
+import splashBase from "../art/splash-base.png";
+import splashFoe1 from "../art/splash-foe1.png";
+import splashFoe2 from "../art/splash-foe2.png";
+import splashShip from "../art/splash-ship.png";
 import tConvoy from "../art/t-convoy.png";
 import tTower from "../art/t-tower.png";
 import world from "../art/world.png";
@@ -196,6 +212,12 @@ export const ART = {
   "crew-parrot": { src: crewParrot, w: 102, h: 106 },
   "crew-quartermaster": { src: crewQuartermaster, w: 109, h: 105 },
   "crew-surgeon": { src: crewSurgeon, w: 92, h: 106 },
+  "fly-brig": { src: flyBrig, w: 640, h: 40 },
+  "fly-frigate": { src: flyFrigate, w: 640, h: 40 },
+  "fly-junk": { src: flyJunk, w: 640, h: 40 },
+  "fly-merchant": { src: flyMerchant, w: 640, h: 40 },
+  "fly-patrol": { src: flyPatrol, w: 640, h: 40 },
+  "fly-sloop": { src: flySloop, w: 640, h: 40 },
   "g-anchor": { src: gAnchor, w: 47, h: 53 },
   "g-bow-figure": { src: gBowFigure, w: 38, h: 52 },
   "g-bow-ram": { src: gBowRam, w: 55, h: 36 },
@@ -213,6 +235,7 @@ export const ART = {
   "g-wheel-brass": { src: gWheelBrass, w: 42, h: 58 },
   "g-wheel-wood": { src: gWheelWood, w: 42, h: 58 },
   "home": { src: home, w: 615, h: 283 },
+  "home-sky": { src: homeSky, w: 615, h: 283 },
   "i-chest-cursed": { src: iChestCursed, w: 60, h: 49 },
   "i-chest-gold": { src: iChestGold, w: 54, h: 49 },
   "i-chest-iron": { src: iChestIron, w: 55, h: 47 },
@@ -233,6 +256,11 @@ export const ART = {
   "region-1-2": { src: region12, w: 591, h: 295 },
   "region-1-3": { src: region13, w: 591, h: 295 },
   "region-2-1": { src: region21, w: 591, h: 295 },
+  "rock-1": { src: rock1, w: 45, h: 38 },
+  "rock-2": { src: rock2, w: 27, h: 23 },
+  "rock-3": { src: rock3, w: 18, h: 16 },
+  "rock-4": { src: rock4, w: 11, h: 11 },
+  "rock-5": { src: rock5, w: 8, h: 7 },
   "ship-brig-1": { src: shipBrig1, w: 176, h: 116 },
   "ship-brig-2": { src: shipBrig2, w: 176, h: 116 },
   "ship-brig-3": { src: shipBrig3, w: 176, h: 116 },
@@ -342,6 +370,10 @@ export const ART = {
   "ship-sloopB-neon": { src: shipSloopBNeon, w: 176, h: 116 },
   "ship-sloopB-night": { src: shipSloopBNight, w: 176, h: 116 },
   "splash": { src: splash, w: 615, h: 283 },
+  "splash-base": { src: splashBase, w: 205, h: 160 },
+  "splash-foe1": { src: splashFoe1, w: 42, h: 17 },
+  "splash-foe2": { src: splashFoe2, w: 56, h: 31 },
+  "splash-ship": { src: splashShip, w: 193, h: 100 },
   "t-convoy": { src: tConvoy, w: 137, h: 62 },
   "t-tower": { src: tTower, w: 76, h: 159 },
   "world": { src: world, w: 591, h: 295 },
