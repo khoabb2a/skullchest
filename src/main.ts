@@ -322,10 +322,11 @@ async function coopOpen(role: Role, room: string): Promise<void> {
   const tr = await openTransport(room, new URLSearchParams(location.search).get("coop") === "local");
   coop = { tr, room, role, peer: null, ls: null, waitT: 0 };
   tr.onMessage(onCoopMsg);
-  const where = tr.kind === "online" ? "qua mạng" : "trong máy này (thử bằng hai tab)";
-  if (role === "host") coopStatus(`Phòng ${room} (${where}). Gửi mã cho bạn rồi chờ bạn vào…`);
+  // không nối được máy chủ thì phòng chỉ nghe được giữa hai tab cùng máy: nói thẳng để người chơi khỏi gửi mã đi
+  const local = tr.kind === "online" ? "" : " Không nối được máy chủ nên phòng này chỉ dùng được giữa hai tab trên máy này.";
+  if (role === "host") coopStatus(local ? `Phòng ${room}.${local}` : `Phòng ${room}. Gửi mã cho bạn rồi chờ bạn vào…`);
   else {
-    coopStatus(`Đã vào phòng ${room} (${where}). Chờ chủ phòng xuất kích…`);
+    coopStatus(`Đã vào phòng ${room}.${local} Chờ chủ phòng xuất kích…`);
     tr.send({ t: "hello", from: "guest", name: profile.meta.name || `Thuyền trưởng ${profile.id.slice(-4)}`, loadout: loadoutFromProfile(profile) });
   }
   $("coopRow2").hidden = true;
