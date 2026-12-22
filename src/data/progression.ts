@@ -184,16 +184,16 @@ export interface ContractDef {
 }
 
 export const CONTRACTS: ContractDef[] = [
-  { kind: "sinkNavy", title: "Đánh chìm {n} tàu tuần tra", tiers: [{ n: 2, reward: { gold: 150, shards: 1 } }, { n: 3, reward: { gold: 230, shards: 1 } }, { n: 5, reward: { gold: 380, shards: 2 } }] },
+  { kind: "sinkNavy", title: "Bắn hạ {n} tàu tuần tra", tiers: [{ n: 2, reward: { gold: 150, shards: 1 } }, { n: 3, reward: { gold: 230, shards: 1 } }, { n: 5, reward: { gold: 380, shards: 2 } }] },
   { kind: "sinkMerchant", title: "Cướp {n} tàu buôn", tiers: [{ n: 3, reward: { gold: 100 } }, { n: 5, reward: { gold: 180, shards: 1 } }, { n: 8, reward: { gold: 300, shards: 1 } }] },
   { kind: "bigHaul", title: "Cất {n} món trong một lần cập cảng", tiers: [{ n: 4, reward: { gold: 150 } }, { n: 5, reward: { gold: 220, shards: 1 } }, { n: 6, reward: { gold: 320, shards: 1 } }] },
   { kind: "bankGold", title: "Cất {n} vàng trong một chuyến", tiers: [{ n: 400, reward: { gold: 120 } }, { n: 700, reward: { gold: 200, shards: 1 } }, { n: 1100, reward: { gold: 320, shards: 2 } }] },
-  { kind: "noSink", title: "Không để tàu chìm cả chuyến", tiers: [{ n: 1, reward: { gold: 160, shards: 1 } }] },
+  { kind: "noSink", title: "Không để nổ tàu cả chuyến", tiers: [{ n: 1, reward: { gold: 160, shards: 1 } }] },
   { kind: "treasure", title: "Đào kho báu bí mật", tiers: [{ n: 1, reward: { gold: 200, pearls: 1 } }] },
   { kind: "kraken", title: "Hạ Quái Xúc Tu Vực Thẳm", tiers: [{ n: 1, reward: { gold: 450, pearls: 2 } }], minCaptain: 2 },
   { kind: "wanted", title: "Bị truy nã {n} sao mà vẫn sống", tiers: [{ n: 2, reward: { gold: 150 } }, { n: 3, reward: { gold: 260, shards: 1 } }] },
   { kind: "trade", title: "Mua hàng của tàu buôn lưu động", tiers: [{ n: 1, reward: { gold: 90, shards: 1 } }] },
-  { kind: "admiral", title: "Đánh chìm Đô đốc Sắt", tiers: [{ n: 1, reward: { gold: 320, pearls: 1 } }] },
+  { kind: "admiral", title: "Bắn hạ Đô đốc Sắt", tiers: [{ n: 1, reward: { gold: 320, pearls: 1 } }] },
 ];
 
 /** Số hợp đồng đang nhận (Hải đăng cấp 1 thêm 1). */

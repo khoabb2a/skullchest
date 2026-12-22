@@ -332,7 +332,7 @@ export class Hud {
     this.objKey = key;
     box.hidden = false;
     $("objT").textContent = text;
-    $("objS").innerHTML = st.map((on, i) => `<i class="ic" title="${["Thắng màn", "Không chìm", "Mục tiêu riêng"][i]}">${on ? ICONS.star : ICONS.starOff}</i>`).join("");
+    $("objS").innerHTML = st.map((on, i) => `<i class="ic" title="${["Thắng màn", "Không nổ tàu", "Mục tiêu riêng"][i]}">${on ? ICONS.star : ICONS.starOff}</i>`).join("");
     if (grew) {
       box.classList.remove("up");
       void box.offsetWidth;

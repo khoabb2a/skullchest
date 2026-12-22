@@ -36,7 +36,7 @@ export interface QuestDef {
 export const QUESTS: QuestDef[] = [
   { id: "q_sail", kind: "play", n: 1, text: "Xuất kích màn 1-1", where: "map", reward: { gold: 50 } },
   { id: "q_chest", kind: "chests", n: 3, text: "Chất 3 rương ở trạm kho báu", where: "sea", reward: { gold: 60, wood: 5 } },
-  { id: "q_merchant", kind: "merchants", n: 2, text: "Đánh chìm 2 tàu buôn", where: "sea", reward: { gold: 80 } },
+  { id: "q_merchant", kind: "merchants", n: 2, text: "Bắn hạ 2 tàu buôn", where: "sea", reward: { gold: 80 } },
   { id: "q_card", kind: "cards", n: 1, text: "Lên cấp trong trận và chọn 1 thẻ", where: "sea", reward: { gold: 40 } },
   { id: "q_bank", kind: "delivered", n: 6, text: "Chở 6 món hàng về cảng", where: "sea", reward: { gold: 100 } },
   { id: "q_win1", kind: "win", n: 1, stage: "1-1", text: "Thắng màn 1-1", where: "map", reward: { gold: 60 }, gear: 1 },

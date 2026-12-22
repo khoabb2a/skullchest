@@ -605,7 +605,7 @@ function path(b: Builder, R: R, phi: number, fromK: number): void {
 
 // ---------------- cột mốc ----------------
 
-function skullRock(b: Builder, p: Place, s = 1, tint: number = PAL.bone, ears = false): void {
+export function skullRock(b: Builder, p: Place, s = 1, tint: number = PAL.bone, ears = false): void {
   // ngửa mặt lên ~17° để camera (cúi 56°) nhìn thấy hốc mắt
   b.push({ ...p, s: (p.s ?? 1) * s, rx: -0.3 });
   const shade = tint === PAL.bone ? PAL.boneShade : 0x9a9488;

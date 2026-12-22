@@ -18,7 +18,8 @@
     "gallery": "vite build && node tools/gallery.mjs",
     "stage-sim": "tsx tools/stage-sim.ts",
     "art": "node tools/art.mjs",
-    "coop-check": "tsx tools/coop-check.ts"
+    "coop-check": "tsx tools/coop-check.ts",
+    "art3d": "node tools/art3d.mjs"
   },
   "dependencies": {
     "@fontsource/vt323": "^5.3.1",

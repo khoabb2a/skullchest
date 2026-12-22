@@ -437,12 +437,12 @@ button.iconB .ic { width: 26px; height: 26px; }
 #hubMsg { position: fixed; left: 50%; bottom: calc(var(--b) + 72px); transform: translateX(-50%); z-index: 30; color: var(--gold); background: var(--navy); border: 2px solid var(--edge);
   box-shadow: 0 3px 0 var(--shadow); padding: 2px 12px; font-size: 21px; pointer-events: none; white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis; }
 
-/* ---- màn đầu: tranh hoàng hôn, chữ ở khoảng trời, nút trên mặt biển ---- */
-#titleO { background: #2b1d55; }
+/* ---- màn đầu: tranh phi thuyền giữa tinh vân, chữ ở khoảng trời sao, nút ở đáy ---- */
+#titleO { background: #0c1030; }
 #titleO .titleBox { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
   padding: max(var(--t), 3vh) var(--r) var(--b) var(--l); }
 #titleO .logo { font-size: clamp(46px, 12vh, 104px); margin: 0; }
-#titleO .tagline { margin: 4px 0 0; font-size: 21px; color: #fff3d6; text-shadow: 0 2px 0 var(--shadow), 0 0 10px rgba(43, 29, 85, 0.8); max-width: 560px; }
+#titleO .tagline { margin: 4px 0 0; font-size: 21px; color: #fff3d6; text-shadow: 0 2px 0 var(--shadow), 0 0 10px rgba(43, 29, 85, 0.8); max-width: 560px; text-wrap: balance; }
 #titleO .row { margin-top: auto; }
 #titleO .note { margin: 4px 0 0; font-size: 16px; opacity: 0.85; text-shadow: 0 2px 0 var(--shadow); }
 @media (max-height: 430px) { #titleO .tagline { font-size: 18px; } #titleO .note { font-size: 14px; margin: 2px 0 0; } #titleO .row button { min-height: 44px; font-size: 21px; padding: 4px 12px; } }
@@ -453,15 +453,15 @@ button.iconB .ic { width: 26px; height: 26px; }
 .bld img { width: 100%; height: auto; filter: drop-shadow(0 2px 0 rgba(11, 14, 34, 0.35)); }
 .bld:active { transform: translate(-50%, calc(-100% + 2px)); box-shadow: none; }
 .bld:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.bld .plate { position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; line-height: 0.85;
+#homeBlds .plate { position: absolute; z-index: 1; transform: translate(-50%, calc(-100% - 1px)); display: flex; flex-direction: column; align-items: center; line-height: 0.85;
   padding: 1px 8px 2px; background: var(--navy); border: 2px solid var(--edge); box-shadow: 0 2px 0 var(--shadow); white-space: nowrap; pointer-events: none; }
-.bld .plate b { font-weight: 400; font-size: 19px; color: var(--ink); }
-.bld .plate small { font-size: 15px; color: var(--gold); }
-.bld.dot .plate::after { content: ""; position: absolute; top: -6px; right: -6px; width: 12px; height: 12px; background: #ff4b3e; border: 2px solid var(--navy); border-radius: 50%; }
-.bld .lk { display: none; position: absolute; left: 50%; top: 4%; width: 22px; height: 22px; transform: translateX(-50%); filter: drop-shadow(0 2px 0 var(--shadow)); }
+#homeBlds .plate b { font-weight: 400; font-size: 19px; color: var(--ink); }
+#homeBlds .plate small { font-size: 15px; color: var(--gold); display: flex; align-items: center; gap: 4px; }
+#homeBlds .plate.dot::after { content: ""; position: absolute; top: -6px; right: -6px; width: 12px; height: 12px; background: #ff4b3e; border: 2px solid var(--navy); border-radius: 50%; }
+#homeBlds .plate .lk { display: none; width: 13px; height: 13px; }
 .bld.lock img { filter: grayscale(0.55) brightness(0.82) drop-shadow(0 2px 0 rgba(11, 14, 34, 0.35)); }
-.bld.lock .lk { display: block; }
-.bld.lock .plate small { color: #aab3d6; }
+#homeBlds .plate.lock .lk { display: block; }
+#homeBlds .plate.lock small { color: #aab3d6; }
 .homeTop .cap { display: flex; align-items: center; gap: 6px; margin: 0; padding: 2px 10px 2px 2px; background: var(--navy); border: 2px solid var(--edge); box-shadow: 0 3px 0 var(--shadow); font-size: 18px; flex: none; }
 .cap .lvl { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 40px; height: 38px; background: var(--red); border: 2px solid var(--shadow); line-height: 0.8; color: #fff; }
 .cap .lvl small { font-size: 13px; }
@@ -494,8 +494,8 @@ button.side.dot::after { content: ""; position: absolute; top: -5px; right: -5px
 .setP { position: absolute; top: calc(var(--t) + 52px); right: var(--r); z-index: 6; display: flex; flex-direction: column; gap: 6px; padding: 8px; }
 .setP button { font-size: 20px; min-height: 44px; text-align: left; }
 @media (max-height: 430px) {
-  .bld .plate b { font-size: 17px; }
-  .bld .plate small { font-size: 13px; }
+  #homeBlds .plate b { font-size: 17px; }
+  #homeBlds .plate small { font-size: 13px; }
   .homeTop .res span { font-size: 18px; padding: 0 5px; }
   .home .qt b { font-size: 17px; }
   .home .qBox { padding: 4px 6px; gap: 2px 6px; }
@@ -513,8 +513,8 @@ button.side.dot::after { content: ""; position: absolute; top: -5px; right: -5px
 .hubTop .back { min-height: 40px; }
 @media (max-height: 430px) { .hubTop h2 { font-size: 24px; } .hubTop .res { font-size: 18px; } .hubTop .res span:nth-child(n + 5) { display: none; } }
 
-/* tàu nhìn ngang ở Xưởng tàu và màn chọn tàu đầu (thân tàu là tranh, buồm và dây vẽ bằng code) */
-.shipPic { display: flex; justify-content: center; margin: -8px -8px 2px; background: linear-gradient(#2c3c7c, #1d3f72 70%); border-bottom: 2px solid var(--edge); }
+/* phi thuyền ở Xưởng và màn chọn tàu đầu (thân tàu là tranh chụp mô hình 3D, sao và lửa động cơ vẽ bằng code) */
+.shipPic { display: flex; justify-content: center; margin: -8px -8px 2px; background: radial-gradient(ellipse at 40% 45%, #2a2c74, #141a48 55%, #0c1030); border-bottom: 2px solid var(--edge); }
 canvas.shipArt { display: block; width: 100%; max-width: 250px; height: auto; image-rendering: pixelated; }
 @media (max-height: 460px) {
   .items:has(.shipPic) { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
@@ -704,7 +704,8 @@ button.chest:disabled { cursor: default; transform: none; }
 /* Trang phục: ô màu */
 .skins { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .skin { width: 104px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; }
-.skin i { width: 70px; height: 26px; display: block; border: 2px solid var(--shadow); }
+.skin .skinPic { width: 92px; height: auto; }
+.skin i { width: 70px; height: 5px; display: block; border: 1px solid var(--shadow); }
 .skin.on { outline: 3px solid #5ff0ff; }
 
 /* hồi sinh bằng quảng cáo, khung quảng cáo mẫu của bản web */

@@ -12,7 +12,7 @@ export const KIND_INFO: Record<StageKind, { name: string; icon: string; desc: st
   chase: { name: "Đuổi tàu", icon: "coin", desc: "Hạ thuyền vàng đang bỏ chạy, tàu hộ tống sẽ chặn đường." },
   fort: { name: "Chiếm trạm", icon: "b_lighthouse", desc: "Phá hết tháp pháo canh trạm. Né vòng đỏ đạn cối." },
   boss: { name: "Boss chương", icon: "star", desc: "Đánh bại kẻ cầm đầu vùng không gian." },
-  endless: { name: "Vô tận", icon: "swords", desc: "Đợt địch mạnh dần không giới hạn, hiểm họa đổi theo đợt. Chìm lần 3 là hết, tính điểm." },
+  endless: { name: "Vô tận", icon: "swords", desc: "Đợt địch mạnh dần không giới hạn, hiểm họa đổi theo đợt. Nổ tàu lần 3 là hết, tính điểm." },
 };
 
 /** Sao thứ 3 của màn: còn ≥ value% máu lúc thắng, xong trong value giây, hoặc một lần cập bến cất ≥ value món. */
@@ -118,7 +118,7 @@ export const STAGES: StageDef[] = [
     goal: 1, merchants: 1, patrols: [], wanted: false, escorts: 1,
     star3: { kind: "time", value: 105 }, power: 145,
     reward: { gold: 140 }, first: { gold: 220, iron: 8 },
-    tip: "Thuyền vàng chạy vòng quanh vịnh. Cắt đường, đừng đuổi sau đuôi.",
+    tip: "Thuyền vàng chạy vòng quanh khu vực. Cắt đường, đừng đuổi sau đuôi.",
   },
   {
     id: "1-5", chapter: 1, n: 5, name: "Pháo Đài Cát Sao", kind: "fort", seed: 105, time: 210,
@@ -134,7 +134,7 @@ export const STAGES: StageDef[] = [
     goal: 10, merchants: 4, patrols: [{ at: 50, count: 1 }, { at: 160, count: 2 }], wanted: true, whaleAt: 95,
     star3: { kind: "haul", value: 5 }, power: 175,
     reward: { gold: 130, wood: 8 }, first: { gold: 260, wood: 16, iron: 10 },
-    tip: "Cướp nhiều là bị truy nã. Cá voi sao trồi lên thì giảm buồm năng lượng giữ hàng.",
+    tip: "Cướp nhiều là bị truy nã. Cá voi sao trồi lên thì giảm ga để giữ hàng.",
   },
   {
     id: "1-7", chapter: 1, n: 7, name: "Tinh Lộ Sương Mù", kind: "fleet", seed: 107, time: 230,

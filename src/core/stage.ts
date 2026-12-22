@@ -130,7 +130,7 @@ export function giveUp(state: GameState): boolean {
   const S = state.stage;
   if (!S || S.revive <= 0) return false;
   S.revive = 0;
-  lose(state, `Tàu chìm lần thứ ${state.stats.timesSunk}`);
+  lose(state, `Tàu nổ lần thứ ${state.stats.timesSunk}`);
   return true;
 }
 
@@ -158,7 +158,7 @@ export function stagePlayerSunk(state: GameState): boolean {
       state.events.push({ type: "reviveOffer" });
       return true;
     }
-    lose(state, `Tàu chìm lần thứ ${state.stats.timesSunk}`);
+    lose(state, `Tàu nổ lần thứ ${state.stats.timesSunk}`);
     return true;
   }
   return false;
@@ -237,7 +237,7 @@ export function stepStage(state: GameState, dt: number): void {
     S.revive -= dt;
     if (S.revive <= 0) {
       S.revive = 0;
-      lose(state, `Tàu chìm lần thứ ${state.stats.timesSunk}`);
+      lose(state, `Tàu nổ lần thứ ${state.stats.timesSunk}`);
     }
     return;
   }

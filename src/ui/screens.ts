@@ -23,7 +23,7 @@ import { icon, portrait } from "./icons";
 import { ART } from "./art";
 import { artImg, CHEST_ART, gearArt } from "./itemArt";
 import { CHAPTER_MAPS, HOME_BUILDINGS, mountScene, widthPct, WORLD_LAYOUT } from "./maps";
-import { mountShips, shipArtHtml } from "./shipArt";
+import { mountShips, shipArtHtml, shipArtName } from "./shipArt";
 import { shipOutline, shipTopColor } from "../render/ships";
 import { CHAPTER_NAMES, REGIONS, regionOfChapter } from "../data/regions";
 
@@ -35,7 +35,7 @@ const ic = (name: string): string => `<i class="ic">${icon(name)}</i>`;
 
 export const RARITY: Record<Rarity, string> = { common: "Thường", rare: "Hiếm", epic: "Sử thi" };
 const RES_ICON: Record<keyof Resources, string> = { gold: "coin", wood: "wood", iron: "iron", pearls: "pearl", shards: "shard", rubies: "ruby" };
-const RES_NAME: Record<keyof Resources, string> = { gold: "vàng", wood: "gỗ", iron: "thép", pearls: "Ngọc Sao", shards: "mảnh bản vẽ", rubies: "Hồng Ngọc" };
+const RES_NAME: Record<keyof Resources, string> = { gold: "vàng", wood: "sợi carbon", iron: "thép", pearls: "Ngọc Sao", shards: "mảnh bản vẽ", rubies: "Hồng Ngọc" };
 
 /** Giá: từng loại tài nguyên một biểu tượng; thiếu thì tô đỏ. */
 export function costHtml(c: Cost, have?: Resources): string {
@@ -140,12 +140,12 @@ function bars(n: number): string {
 }
 
 /** Thẻ giới thiệu một dòng tàu: thanh chỉ số, nội tại, kỹ năng riêng, số ô vũ khí. */
-export function shipCardHtml(id: string, level = 1): string {
+export function shipCardHtml(id: string, level = 1, skin = "base"): string {
   const S = SHIPS[id]!;
   const r = ratings()[id]!;
   const sk = SKILL_INFO[S.skill ?? "focusVolley"];
   const slots = shipAt(id, level).hardpoints.length;
-  return `<div class="shipPic">${shipArtHtml(id)}</div><h3>${ic(`s_${id}`)}<span>${esc(S.name)}<br><span class="note">${esc(S.role ?? "")}</span></span></h3>
+  return `<div class="shipPic">${shipArtHtml(id, level, skin)}</div><h3>${ic(`s_${id}`)}<span>${esc(S.name)}<br><span class="note">${esc(S.role ?? "")}</span></span></h3>
     <div class="statbars">${STAT_NAMES.map((n, k) => `<span>${n}</span>${bars(r[k]!)}`).join("")}</div>
     <p class="stats">Máu ${S.maxHp} · Giáp ${S.armor} · Chở ${S.cargoCapacity} món · ${slots} ô vũ khí</p>
     <p><b class="gold">Nội tại:</b> ${esc(S.passiveDesc ?? "")}</p>
@@ -288,8 +288,10 @@ export class HubScreen {
     const box = $("homeBlds");
     box.innerHTML = HOME_BUILDINGS.map(
       (B) =>
-        `<button class="bld" data-b="${B.id}" style="left:${B.x}%;top:${B.y}%;width:${widthPct(B.art, "home").toFixed(2)}%" aria-label="${esc(B.name)}: ${esc(B.sub)}">${artImg(B.art)}<span class="plate"><b>${esc(B.name)}</b><small>${esc(B.sub)}</small></span><i class="ic lk">${icon("lock")}</i></button>`,
-    ).join("");
+        `<button class="bld" data-b="${B.id}" style="left:${B.x}%;top:${B.y}%;width:${widthPct(B.art, "home").toFixed(2)}%" aria-label="${esc(B.name)}: ${esc(B.sub)}">${artImg(B.art)}</button>`,
+    ).join("") +
+      // bảng tên nằm ở lớp riêng phía trên để công trình hàng trước không che
+      HOME_BUILDINGS.map((B) => `<span class="plate" data-p="${B.id}" style="left:${B.x}%;top:${B.y}%"><b>${esc(B.name)}</b><small>${esc(B.sub)}<i class="ic lk">${icon("lock")}</i></small></span>`).join("");
     box.querySelectorAll<HTMLButtonElement>(".bld").forEach((b) => (b.onclick = () => this.tapBuilding(b.dataset.b!)));
     document.querySelectorAll<HTMLButtonElement>(".homeSide button[data-nav]").forEach((b) => (b.onclick = () => this.open(b.dataset.nav as HubNav)));
     $("mapB").onclick = () => this.go("world");
@@ -335,6 +337,9 @@ export class HubScreen {
       const locked = !!B.feature && (!featureOpen(p, B.feature) || !FEATURES.find((f) => f.id === B.feature)!.ready);
       b.classList.toggle("dot", !!bDot[B.id] && !locked);
       b.classList.toggle("lock", locked);
+      const plate = $("homeBlds").querySelector(`.plate[data-p="${B.id}"]`)!;
+      plate.classList.toggle("dot", !!bDot[B.id] && !locked);
+      plate.classList.toggle("lock", locked);
       const lv = B.building ? p.buildings[B.building] ?? 0 : 0;
       b.title = `${B.name}${lv ? ` cấp ${lv}` : ""}: ${B.sub}${locked ? " (chưa mở)" : ""}`;
     });
@@ -466,7 +471,7 @@ export class HubScreen {
         } else act += `<p class="note">Cấp cao nhất hiện có. Tiến hóa hai hướng mở ở bản sau.</p>`;
       }
       void shipMods;
-      return `<div class="item${cur ? " cur" : ""}${!own ? " dim" : ""}">${shipCardHtml(id, Math.max(1, lv)).replace("</h3>", own ? ` <span class="badge">Cấp ${lv}</span></h3>` : "</h3>")}${act}</div>`;
+      return `<div class="item${cur ? " cur" : ""}${!own ? " dim" : ""}">${shipCardHtml(id, Math.max(1, lv), own ? p.meta.skins.on : "base").replace("</h3>", own ? ` <span class="badge">Cấp ${lv}</span></h3>` : "</h3>")}${act}</div>`;
     });
     return `${p.ships[p.ship] ? this.slots(p) : ""}${this.dronesHtml(p)}${this.skinsHtml(p)}<div class="items">${items.join("")}</div><p class="note">Xưởng phi thuyền cấp ${p.buildings.shipyard}. Vũ khí tháo ra lắp sang tàu khác được, miễn phí.</p>`;
   }
@@ -515,7 +520,7 @@ export class HubScreen {
     const M = p.meta, hex = (n: number): string => `#${n.toString(16).padStart(6, "0")}`;
     const cards = SKINS.map((S) => {
       const own = skinOwned(M, S.id), on = M.skins.on === S.id;
-      const sw = S.id === "base" ? "linear-gradient(90deg,#56658a,#3c4a66)" : `linear-gradient(90deg,${hex(S.top)},${hex(S.hull)})`;
+      const ship = p.ship || "sloop", art = shipArtName(ship, S.id === "base" ? Math.max(1, shipLevel(p, ship)) : 4, S.id);
       const lock = S.ach ? (ACHIEVEMENTS.find((a) => a.id === S.ach)?.name ?? "") : "";
       const btn = on
         ? `<span class="badge">Đang dùng</span>`
@@ -524,7 +529,7 @@ export class HubScreen {
           : S.price
             ? `${costHtml(S.price, p.res)}<button data-act="buySkin" data-id="${S.id}" ${canAfford(p, S.price) ? "" : "disabled"}>Mua</button>`
             : `<span class="note">Thành tựu: ${esc(lock)}</span>`;
-      return `<div class="skin item${on ? " on" : ""}"><i style="background:${sw};box-shadow:inset 0 -6px 0 ${hex(S.glow)}"></i><b>${esc(S.name)}</b>${btn}</div>`;
+      return `<div class="skin item${on ? " on" : ""}">${artImg(art, "skinPic")}<i style="background:${hex(S.glow)}"></i><b>${esc(S.name)}</b>${btn}</div>`;
     }).join("");
     return `<div class="sect">Trang phục phi thuyền</div><div class="skins">${cards}</div>`;
   }
@@ -712,7 +717,7 @@ export function currentChapter(p: Profile): number {
 // ---------------- hải đồ thế giới ----------------
 
 /**
- * Sương mù pixel phủ các vùng chưa mở: nhiễu giá trị 2 tầng, mờ dần ra mép khung vùng, 3 bậc màu (không hoà sắc),
+ * Mây tinh vân tím phủ các vùng chưa mở: nhiễu giá trị 2 tầng, mờ dần ra mép khung vùng, 3 bậc màu (không hoà sắc),
  * vẽ ở nửa độ phân giải tranh rồi phóng kiểu pixel. Vẽ bằng code, không cần ảnh.
  */
 function drawFog(cv: HTMLCanvasElement, w: number, h: number, boxes: [number, number, number, number][]): void {
@@ -733,7 +738,7 @@ function drawFog(cv: HTMLCanvasElement, w: number, h: number, boxes: [number, nu
     const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
     return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
   };
-  const tones: [number, number, number, number][] = [[176, 186, 210, 110], [206, 214, 230, 165], [236, 240, 248, 196]];
+  const tones: [number, number, number, number][] = [[46, 38, 104, 120], [66, 54, 138, 176], [92, 78, 172, 206]];
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       let v = -1;
@@ -918,14 +923,14 @@ export class MapScreen {
         <h3><i class="ic">${icon(K.icon)}</i>${d.id} · ${esc(d.name)} <span class="badge">${esc(K.name)}</span></h3>
         <p class="tip">${esc(d.tip)}</p>
         <p><b class="gold">Mục tiêu:</b> ${esc(goalText(d))} · ${fmtTime(d.time)}</p>
-        <div class="starsL">${starRow(st >= 1, "Thắng màn")}${starRow(st >= 2, "Không chìm lần nào")}${starRow(st >= 3, star3Text(d.star3))}</div>
+        <div class="starsL">${starRow(st >= 1, "Thắng màn")}${starRow(st >= 2, "Không nổ tàu lần nào")}${starRow(st >= 3, star3Text(d.star3))}</div>
       </div>
       <div class="spSide">
         <p><b class="gold">Thưởng:</b> ${costHtml(d.reward)}</p>
         ${st === 0 ? `<p><b class="gold">Lần đầu:</b> ${costHtml(d.first)}</p>` : ""}
         <p class="pw">Lực chiến ${d.power} · của bạn <b class="${ok ? "okc" : near ? "gold" : "noc"}">${pw}</b></p>
         ${ok ? "" : `<p class="note">${near ? "Lái khéo vẫn qua được" : "Nên nâng tàu, trang bị trước"}</p>`}
-        <button class="pri sailS" id="sailStageB"><span>RA KHƠI</span></button>
+        <button class="pri sailS" id="sailStageB"><span>XUẤT KÍCH</span></button>
       </div>`;
     box.hidden = false;
     $("mapPath").querySelectorAll<HTMLButtonElement>(".node").forEach((b) => b.classList.toggle("sel", b.dataset.stage === id));
@@ -941,7 +946,7 @@ export class MapScreen {
 
 export function stageEndHtml(d: StageDef, stars: [boolean, boolean, boolean], won: boolean, r: RunReport | null): string {
   const starRow = (on: boolean, text: string): string => `<span><i class="ic">${icon(on ? "star" : "starOff")}</i>${esc(text)}</span>`;
-  const list = `<div class="starsL">${starRow(won && stars[0], "Thắng màn")}${starRow(won && stars[1], "Không chìm lần nào")}${starRow(won && stars[2], star3Text(d.star3))}</div>`;
+  const list = `<div class="starsL">${starRow(won && stars[0], "Thắng màn")}${starRow(won && stars[1], "Không nổ tàu lần nào")}${starRow(won && stars[2], star3Text(d.star3))}</div>`;
   if (!r) return list;
   const S = r.stage;
   const got = r.gold + r.wood + r.iron + r.pearls + r.shards > 0 ? costHtml({ gold: r.gold, wood: r.wood, iron: r.iron, pearls: r.pearls, shards: r.shards }) : "Không có hàng nào";

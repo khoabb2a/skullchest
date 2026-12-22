@@ -630,13 +630,13 @@ function showEnd(): void {
   const S = state.stats;
   const rows: [string, string | number][] = [
     ["Tàu buôn bị cướp", S.sunkMerchants],
-    ["Tàu đội tuần tra bị chìm", S.sunkNavy],
-    ...(S.sunkAdmiral ? ([["Đô đốc Sắt", "đã chìm"]] as [string, string][]) : []),
+    ["Tàu tuần tra bị hạ", S.sunkNavy],
+    ...(S.sunkAdmiral ? ([["Đô đốc Sắt", "đã bị hạ"]] as [string, string][]) : []),
     ...(S.krakenKilled ? ([["Quái Xúc Tu Vực Thẳm", "đã hạ"]] as [string, string][]) : []),
     ...(S.treasures ? ([["Kho báu bí mật", S.treasures]] as [string, number][]) : []),
     ["Chuyến hàng lớn nhất", `${S.biggestHaul} món`],
     ["Hàng mất trong không gian", `${S.lostCargo} món`],
-    ["Số lần chìm tàu", S.timesSunk],
+    ["Số lần nổ tàu", S.timesSunk],
     ["Truy nã cao nhất", `${S.wantedPeak} sao`],
     ["Cấp trong chuyến", state.level],
   ];
@@ -821,9 +821,9 @@ function handleEvents(events: GameEvent[]): void {
             sfx.horn(0.9);
           } else hud.toast(`${coop?.peer?.name ?? "Đồng đội"} nổ tung, trở lại sau ${Math.ceil(state.allyRespawn)} giây`, 2.4, true);
         } else if (e.faction === "merchant") hud.toast("Cướp được tàu buôn!");
-        else if (s?.cls.id === "navy_admiral") hud.toast("Đô đốc Sắt đã chìm! Chiến lợi phẩm lớn", 3, true);
-        else if (e.faction === "navy") hud.toast("Đánh chìm tàu tuần tra!");
-        else if (e.faction === "trader") hud.toast("Tàu buôn lưu động chìm, hàng trôi khắp nơi!");
+        else if (s?.cls.id === "navy_admiral") hud.toast("Đô đốc Sắt đã bị hạ! Chiến lợi phẩm lớn", 3, true);
+        else if (e.faction === "navy") hud.toast("Bắn hạ tàu tuần tra!");
+        else if (e.faction === "trader") hud.toast("Tàu buôn lưu động nổ tung, hàng trôi khắp nơi!");
         else if (s?.cls.id === "tentacle") hud.toast("Chặt đứt một xúc tu!", 1.4);
         break;
       }
@@ -887,7 +887,7 @@ function handleEvents(events: GameEvent[]): void {
         break;
       case "whaleWarn":
         sfx.horn(1.2);
-        hud.toast("Cá voi sao trồi lên! Sóng lớn sắp tới: giảm buồm năng lượng giữ hàng", 3, true);
+        hud.toast("Cá voi sao trồi lên! Sóng xung kích sắp tới: giảm ga để giữ hàng", 3, true);
         break;
       case "whaleWave":
         view.addShake(0.15);
@@ -896,18 +896,18 @@ function handleEvents(events: GameEvent[]): void {
       case "whaleHit":
         if (e.dropped) {
           view.addShake(0.3);
-          hud.toast("Sóng lớn hất rơi một món!", 2, true);
-        } else hud.toast("Vượt sóng an toàn", 1.4);
+          hud.toast("Sóng xung kích hất rơi một món!", 2, true);
+        } else hud.toast("Giữ hàng an toàn", 1.4);
         break;
       case "trader":
         sfx.bell();
-        hud.toast("Tàu buôn lưu động thả neo gần đây!", 2.6, true);
+        hud.toast("Tàu buôn lưu động vừa ghé gần đây!", 2.6, true);
         break;
       case "traderOpen":
         openTrade();
         break;
       case "traderLeft":
-        hud.toast("Tàu buôn lưu động đã nhổ neo rời đi", 2);
+        hud.toast("Tàu buôn lưu động đã rời đi", 2);
         break;
       case "robbed":
         sfx.bell();
@@ -937,12 +937,12 @@ function handleEvents(events: GameEvent[]): void {
       case "krakenWake":
         sfx.horn(0.6);
         view.addShake(0.5);
-        hud.toast("KRAKEN THỨC GIẤC! Né vùng đỏ, chặt xúc tu", 3, true);
+        hud.toast("QUÁI XÚC TU THỨC GIẤC! Né vùng đỏ, bắn đứt xúc tu", 3, true);
         break;
       case "krakenPhase":
         sfx.horn(0.55);
         view.addShake(0.45);
-        hud.toast("Quái Xúc Tu nổi đầu! Xoáy nước đang kéo tàu vào", 3, true);
+        hud.toast("Quái Xúc Tu lộ đầu! Xoáy hấp dẫn đang kéo tàu vào", 3, true);
         break;
       case "slam": {
         view.stardust(e.x, 0.6, e.z, 24, 0xa070ff);

@@ -1,6 +1,6 @@
-// Ảnh AI → ảnh pixel cho giao diện 2D (đảo nhà, hải đồ, bản đồ vùng, công trình, biểu tượng, thân tàu nhìn ngang).
+// Ảnh AI → ảnh pixel cho giao diện 2D. Hiện chỉ còn biểu tượng vật phẩm và chân dung phi hành đoàn dùng tranh AI.
 // Nguồn: art/src/*.webp (ảnh gốc từ ChatGPT/Gemini, giữ lại để chạy lại khi đổi thông số).
-// Đích: src/art/*.png (Vite gắn hash khi build), src/ui/art.ts (tự sinh: đường dẫn + kích thước), public/icons/* (biểu tượng app).
+// Đích: src/art/*.png (Vite gắn hash khi build), src/ui/art.ts (tự sinh: đường dẫn + kích thước).
 //
 // Mỗi ảnh:
 // 1. Hạ về lưới pixel đều: chia khối f×f, mỗi khối lấy điểm ảnh gần trung vị nhất (giữ nét viền, không nhòe như lấy trung bình).
@@ -8,37 +8,22 @@
 // 2. Tấm sprite nền hồng #FF00FF: tách nền, gọt viền hồng còn sót, cắt theo cột × hàng ở các khe trống rộng nhất, bỏ phần thừa.
 // 3. Nén bảng màu ≤ 256 màu, không hoà sắc (libimagequant qua sharp).
 // Chạy: npm run art
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import sharp from "sharp";
+import { writeIndex } from "./art-index.mjs";
 
 const SRC = "art/src";
 const OUT = "src/art";
-const ICONS = "public/icons";
 mkdirSync(OUT, { recursive: true });
-mkdirSync(ICONS, { recursive: true });
 
-/** Ảnh nền: hệ số hạ f (ảnh cao ~880 px → ~295 dòng, khớp độ phân giải cảnh 3D ~300 dòng). */
-const MAPS = [
-  { src: "world", out: "world", f: 3 },
-  { src: "region-1-1", out: "region-1-1", f: 3 },
-  { src: "region-1-2", out: "region-1-2", f: 3 },
-  { src: "region-1-3", out: "region-1-3", f: 3 },
-  { src: "home-island", out: "home", f: 3 },
-  { src: "splash", out: "splash", f: 3 },
-];
+/**
+ * Tranh nền, công trình, phi thuyền, trang bị, biểu tượng app giờ dựng bằng code (npm run art3d, tools/artlab).
+ * Muốn thay lại bằng ảnh AI: đặt file vào art/src/, thêm vào danh sách dưới đây rồi bỏ nhóm tương ứng ở tools/artlab/scenes.ts.
+ */
+const MAPS = [];
 
 /** Tấm sprite nền hồng: số cột × hàng, tên từng ô theo thứ tự đọc (trái → phải, trên → dưới). */
 const SHEETS = [
-  { src: "buildings", f: 6, cols: 3, rows: 2, names: ["b-lighthouse", "b-forge", "b-vault", "b-shipyard", "b-market", "b-tavern"] },
-  {
-    src: "icons-gear", f: 4, cols: 4, rows: 4,
-    names: [
-      "g-cannon-bronze", "g-cannon-iron", "g-cannon-double", "g-cannon-storm",
-      "g-sail-canvas", "g-sail-red", "g-sail-skull", "g-sail-gold",
-      "g-hull-wood", "g-hull-iron", "g-bow-ram", "g-bow-figure",
-      "g-wheel-wood", "g-wheel-brass", "g-spyglass", "g-anchor",
-    ],
-  },
   {
     src: "icons-items", f: 4, cols: 4, rows: 4,
     names: [
@@ -48,7 +33,6 @@ const SHEETS = [
       "i-chest-wood", "i-chest-iron", "i-chest-gold", "i-chest-cursed",
     ],
   },
-  { src: "hulls", f: 3, cols: 3, rows: 1, names: ["hull-sloop", "hull-brig", "hull-galleon"] },
   { src: "crew", f: 4, cols: 4, rows: 2, names: ["crew-cook", "crew-lookout", "crew-gunner", "crew-navigator", "crew-carpenter", "crew-surgeon", "crew-quartermaster", "crew-parrot"] },
 ];
 
@@ -216,11 +200,8 @@ async function writePng(img, ch, file) {
     .toFile(file);
 }
 
-const index = {};
-let bytes = 0;
-const add = (name, img) => {
-  index[name] = { w: img.w, h: img.h };
-};
+let done = 0;
+const add = () => done++;
 
 for (const M of MAPS) {
   const img = medoid(await load(M.src), M.f);
@@ -251,30 +232,5 @@ for (const S of SHEETS) {
     }
 }
 
-// biểu tượng app (PWA, màn hình chính iOS/Android): giữ mịn, không hạ lưới
-for (const [size, file] of [[512, "icon-512.png"], [192, "icon-192.png"], [180, "apple-touch-icon.png"], [32, "favicon-32.png"]]) {
-  await sharp(readFileSync(`${SRC}/app-icon.webp`)).resize(size, size, { kernel: "lanczos3" }).png({ compressionLevel: 9 }).toFile(`${ICONS}/${file}`);
-}
-
-const names = Object.keys(index).sort();
-const ident = (n) => n.replace(/-(\w)/g, (_, c) => c.toUpperCase());
-const ts = `// Tự sinh bởi tools/art.mjs (npm run art) — đừng sửa tay.
-// Ảnh pixel cho giao diện 2D; Vite gắn hash vào tên file khi build.
-${names.map((n) => `import ${ident(n)} from "../art/${n}.png";`).join("\n")}
-
-export interface ArtInfo {
-  src: string;
-  /** Kích thước ảnh (pixel nghệ thuật, sau khi hạ lưới). */
-  w: number;
-  h: number;
-}
-
-export const ART = {
-${names.map((n) => `  "${n}": { src: ${ident(n)}, w: ${index[n].w}, h: ${index[n].h} },`).join("\n")}
-} satisfies Record<string, ArtInfo>;
-
-export type ArtName = keyof typeof ART;
-`;
-writeFileSync("src/ui/art.ts", ts);
-for (const n of names) bytes += readFileSync(`${OUT}/${n}.png`).length;
-console.log(`art: ${names.length} ảnh, ${(bytes / 1024).toFixed(0)} KB → ${OUT}/, src/ui/art.ts; biểu tượng app → ${ICONS}/`);
+const { count, bytes } = writeIndex();
+console.log(`art: ${done} ảnh từ tranh AI; src/art có ${count} ảnh, ${(bytes / 1024).toFixed(0)} KB`);
