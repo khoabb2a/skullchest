@@ -1,5 +1,5 @@
 import { skillMax } from "../core/game";
-import type { GameState, SkillId } from "../core/state";
+import type { Ship, GameState, SkillId } from "../core/state";
 import { sfx } from "../audio/sfx";
 import { BALANCE } from "../data/balance";
 import { SKILL_INFO } from "../data/ships";
@@ -155,7 +155,9 @@ export class Hud {
     setTimeout(() => e.remove(), 1000);
   }
 
-  update(state: GameState, dt: number, project: (x: number, y: number, z: number) => { x: number; y: number }): void {
+  /** me = tàu của máy này (khách trong phòng chơi chung lái tàu đồng đội). */
+  update(state: GameState, dt: number, project: (x: number, y: number, z: number) => { x: number; y: number }, me: Ship = state.player): void {
+    const guest = me !== state.player;
     if (this.toastT > 0) {
       this.toastT -= dt;
       if (this.toastT <= 0) {
@@ -168,13 +170,13 @@ export class Hud {
       }
     }
     // đếm ngược hồi sinh: số to nảy mỗi giây, 3 giây cuối có tiếng tích tắc
-    const sinking = state.player.sinking > 0;
+    const sinking = me.sinking > 0;
     if (!sinking && !$("sunkO").hidden) {
       $("sunkO").hidden = true;
       this.sunkSec = -1;
     }
     if (sinking && !$("sunkO").hidden) {
-      const sec = Math.max(1, Math.ceil(state.respawnTimer));
+      const sec = Math.max(1, Math.ceil(guest ? state.allyRespawn : state.respawnTimer));
       if (sec !== this.sunkSec) {
         this.sunkSec = sec;
         const n = $("sunkN");
@@ -189,8 +191,8 @@ export class Hud {
     const rem = Math.max(0, runLength(state) - state.t);
     const mmss = `${Math.floor(rem / 60)}:${String(Math.floor(rem % 60)).padStart(2, "0")}`;
     const clock = state.endless ? "Vùng lặng" : state.stage ? `${state.stage.def.id} · còn ${mmss}` : `${mmss} tới nửa đêm`;
-    const p = state.player;
-    const n = state.cargo.length, cap = p.cls.cargoCapacity;
+    const p = me;
+    const n = state.cargo.length, cap = state.player.cls.cargoCapacity;
     const load = n === 0 ? "Khoang trống" : `${n}/${cap} món · ${n < 3 ? "nhẹ tênh" : n < cap - 1 ? "hơi nặng" : n < cap ? "nặng, chạy chậm" : "đầy lưng tàu"}`;
     const key = `${clock}|${state.stats.gold}|${load}`;
     if (key !== this.last) {
@@ -262,7 +264,7 @@ export class Hud {
       }
     }
     if (this.ultId) {
-      const U = state.ult, full = U.charge >= ULT.max, key = `${Math.floor(U.charge)}|${U.time > 0}`;
+      const U = guest ? state.allyUlt : state.ult, full = U.charge >= ULT.max, key = `${Math.floor(U.charge)}|${U.time > 0}`;
       if (key !== this.ultKey) {
         this.ultKey = key;
         const b = $("ultB");
@@ -273,11 +275,11 @@ export class Hud {
       }
     }
     for (const [s, b] of this.skillEls) {
-      const cd = state.skillCooldown[s], max = skillMax(state, s);
+      const cd = guest && s === "windSurge" ? state.allySurgeCd : state.skillCooldown[s], max = skillMax(state, s);
       b.style.setProperty("--cd", `${(cd / max) * 100}%`);
       b.classList.toggle("off", cd > 0 || (s === "patch" && state.cargo.length === 0));
     }
-    this.updateTags(state, project);
+    this.updateTags(state, project, me);
   }
 
   private objKey = "";
@@ -338,8 +340,13 @@ export class Hud {
     }
   }
 
-  private updateTags(state: GameState, project: (x: number, y: number, z: number) => { x: number; y: number }): void {
+  /** Tên người chơi kia (chơi chung). */
+  mate = "";
+
+  private updateTags(state: GameState, project: (x: number, y: number, z: number) => { x: number; y: number }, me: Ship): void {
     const marks: Mark[] = [];
+    const mate = me === state.player ? state.ally : state.player;
+    if (mate && mate.sinking === 0) marks.push({ id: "mate", x: mate.x, z: mate.z, text: this.mate || "Đồng đội", cls: "mate" });
     for (const I of state.islands) {
       if (I.kind !== "treasure") continue;
       if (I.fort) {

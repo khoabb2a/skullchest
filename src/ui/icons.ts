@@ -573,6 +573,20 @@ export const ICONS = {
     "..gg....gg..",
     "............",
   ]),
+  coop: svg([
+    "............",
+    "..bb........",
+    ".bTTb.......",
+    ".bTTb...bb..",
+    "..bb...bTTb.",
+    ".bbbb..bTTb.",
+    "bTTTTb..bb..",
+    "bTTTTb.bbbb.",
+    "bTTTTbbTTTTb",
+    ".bbbb.bTTTTb",
+    "......bTTTTb",
+    ".......bbbb.",
+  ]),
 } as const;
 
 export type IconName = keyof typeof ICONS;

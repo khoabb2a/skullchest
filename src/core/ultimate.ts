@@ -4,33 +4,45 @@ import { damageShip } from "./actions";
 import { explode, hitShip, hostile, hostileTo, targetable, type HitFn } from "./combat";
 import { collectLoot } from "./game";
 import { hazardBlast } from "./hazard";
-import type { GameState, Ship } from "./state";
+import type { GameState, Ship, UltState } from "./state";
+import { dcos, dsin, hypot } from "./math";
 
 // Tuyệt kỹ: thanh năng lượng nạp bằng giao tranh (sát thương gây ra, tàu địch bị hạ, hàng chở về), đầy thì dùng một lần.
 // Kích hoạt là hành động ngoài bước (main.ts gọi qua act() và ghi "ult" vào nhật ký trận) nên chạy lại khớp.
 
-export function ultOf(state: GameState): UltId | null {
-  return state.baseCls.ultimate ?? null;
+/** Người dùng tuyệt kỹ: tàu ta, và tàu đồng đội khi chơi chung (mỗi tàu một thanh năng lượng riêng). */
+interface Caster {
+  ship: Ship;
+  U: UltState;
+  id: UltId;
+}
+
+function casters(state: GameState): Caster[] {
+  const out: Caster[] = [];
+  if (state.baseCls.ultimate) out.push({ ship: state.player, U: state.ult, id: state.baseCls.ultimate });
+  if (state.ally?.cls.ultimate) out.push({ ship: state.ally, U: state.allyUlt, id: state.ally.cls.ultimate });
+  return out;
 }
 
 /** Hàm trúng đạn chung: đạn phe ta nạp năng lượng theo sát thương gây ra. */
 export function hitter(state: GameState): HitFn {
   return (target, dmg, faction) => {
-    if (faction === "player" && target !== state.player && target.alive && target.sinking === 0 && target.invuln <= 0) chargeUlt(state, dmg * ULT.perDamage);
+    if (faction === "player" && target.faction !== "player" && target.alive && target.sinking === 0 && target.invuln <= 0) chargeUlt(state, dmg * ULT.perDamage);
     damageShip(state, target, dmg);
   };
 }
 
 export function chargeUlt(state: GameState, amount: number): void {
-  const U = state.ult;
-  if (U.time > 0 || !ultOf(state) || U.charge >= ULT.max) return;
-  U.charge = Math.min(ULT.max, U.charge + amount * (1 + state.mods.ultCharge));
-  if (U.charge >= ULT.max) state.events.push({ type: "ultReady" });
+  for (const { ship, U } of casters(state)) {
+    if (U.time > 0 || U.charge >= ULT.max) continue;
+    U.charge = Math.min(ULT.max, U.charge + amount * (1 + state.mods.ultCharge));
+    if (U.charge >= ULT.max) state.events.push({ type: "ultReady", ally: ship === state.ally });
+  }
 }
 
 /** Tàu bị hạ: nạp theo tàu địch của người chơi (tàu lớn gấp 3). */
 export function chargeKill(state: GameState, s: Ship): void {
-  if (s === state.player || !hostileTo(state, "player", s)) return;
+  if (s.faction === "player" || !hostileTo(state, "player", s)) return;
   chargeUlt(state, ULT.perKill * (s.cls.maxHp >= 1000 ? 3 : 1));
 }
 
@@ -43,7 +55,7 @@ function nearestFoe(state: GameState, x: number, z: number, range: number, skip?
   let best: Ship | null = null, bd = range;
   for (const o of state.ships) {
     if (!targetable(o) || !hostile(state, p, o) || skip?.(o)) continue;
-    const d = Math.hypot(o.x - x, o.z - z);
+    const d = hypot(o.x - x, o.z - z);
     if (!skip && state.focusId === o.id && d <= range) return o;
     if (d < bd) {
       bd = d;
@@ -53,9 +65,11 @@ function nearestFoe(state: GameState, x: number, z: number, range: number, skip?
   return best;
 }
 
-export function useUltimate(state: GameState): boolean {
-  const p = state.player, U = state.ult, id = ultOf(state);
-  if (!id || state.over || !p.alive || p.sinking > 0 || U.charge < ULT.max || U.time > 0) return false;
+export function useUltimate(state: GameState, ally = false): boolean {
+  const c = casters(state).find((o) => (o.ship === state.ally) === ally);
+  if (!c) return false;
+  const { ship: p, U, id } = c;
+  if (state.over || !p.alive || p.sinking > 0 || U.charge < ULT.max || U.time > 0) return false;
   const stretch = 1 + state.mods.ultTime;
   let ex = p.x, ez = p.z;
   const pts: number[] = [];
@@ -91,14 +105,14 @@ export function useUltimate(state: GameState): boolean {
     U.time = ULT.meteor.duration * stretch;
     U.tick = 0;
   } else {
-    U.x = ex = p.x + Math.sin(p.a) * ULT.hole.ahead;
-    U.z = ez = p.z + Math.cos(p.a) * ULT.hole.ahead;
+    U.x = ex = p.x + dsin(p.a) * ULT.hole.ahead;
+    U.z = ez = p.z + dcos(p.a) * ULT.hole.ahead;
     U.time = ULT.hole.duration * stretch;
     U.tick = 0;
   }
   U.charge = 0;
   U.used++;
-  state.events.push({ type: "ult", ult: id, x: ex, z: ez, pts });
+  state.events.push({ type: "ult", ult: id, x: ex, z: ez, pts, ally });
   return true;
 }
 
@@ -106,8 +120,12 @@ export function useUltimate(state: GameState): boolean {
 const anchored = (o: Ship): boolean => o.faction === "monster" || o.cls.model === "tower" || o.cls.radius >= 1.2;
 
 export function stepUltimate(state: GameState, dt: number, onHit: HitFn): void {
-  const U = state.ult, id = ultOf(state), p = state.player;
-  if (U.time <= 0 || !id) return;
+  for (const c of casters(state)) stepCaster(state, c, dt, onHit);
+}
+
+function stepCaster(state: GameState, c: Caster, dt: number, onHit: HitFn): void {
+  const { U, id, ship: p } = c;
+  if (U.time <= 0) return;
   if (!p.alive || p.sinking > 0) {
     U.time = 0;
     return;
@@ -119,7 +137,7 @@ export function stepUltimate(state: GameState, dt: number, onHit: HitFn): void {
     U.tick -= dt;
     if (U.tick > 0) return;
     U.tick += B.tick;
-    const fx = Math.sin(p.a), fz = Math.cos(p.a);
+    const fx = dsin(p.a), fz = dcos(p.a);
     const x0 = p.x + fx * p.cls.radius, z0 = p.z + fz * p.cls.radius;
     for (const o of state.ships) {
       if (!targetable(o) || !hostile(state, p, o)) continue;
@@ -139,14 +157,14 @@ export function stepUltimate(state: GameState, dt: number, onHit: HitFn): void {
         U.z = t.z;
       }
       const a = state.rng.range(0, Math.PI * 2), r = U.left === 1 ? 0 : state.rng.range(0, M.spread);
-      state.strikes.push({ id: state.nextId++, x: U.x + Math.cos(a) * r, z: U.z + Math.sin(a) * r, t: 0, delay: M.fall, r: M.aoe, damage: M.damage * pw, armorPen: M.armorPen, faction: "player", kind: "meteor" });
+      state.strikes.push({ id: state.nextId++, x: U.x + dcos(a) * r, z: U.z + dsin(a) * r, t: 0, delay: M.fall, r: M.aoe, damage: M.damage * pw, armorPen: M.armorPen, faction: "player", kind: "meteor" });
       U.left--;
     }
   } else if (id === "hole") {
     const H = ULT.hole;
     for (const o of state.ships) {
       if (!targetable(o) || !hostile(state, p, o) || anchored(o)) continue;
-      const dx = U.x - o.x, dz = U.z - o.z, d = Math.hypot(dx, dz);
+      const dx = U.x - o.x, dz = U.z - o.z, d = hypot(dx, dz);
       if (d > H.radius || d < 0.35) continue;
       const k = (H.pull * (1 - d / H.radius) * dt) / d;
       o.x += dx * k;
@@ -157,12 +175,12 @@ export function stepUltimate(state: GameState, dt: number, onHit: HitFn): void {
       U.tick += H.tick;
       for (const o of state.ships) {
         if (!targetable(o) || !hostile(state, p, o)) continue;
-        if (Math.hypot(o.x - U.x, o.z - U.z) < H.radius * 0.6 + o.cls.radius * 0.5) hitShip(state, o, H.dps * H.tick * pw, H.armorPen, crit(state), 0, [], "player", o.x, o.z, onHit);
+        if (hypot(o.x - U.x, o.z - U.z) < H.radius * 0.6 + o.cls.radius * 0.5) hitShip(state, o, H.dps * H.tick * pw, H.armorPen, crit(state), 0, [], "player", o.x, o.z, onHit);
       }
     }
     for (let i = state.loot.length - 1; i >= 0; i--) {
       const L = state.loot[i]!;
-      const dx = U.x - L.x, dz = U.z - L.z, d = Math.hypot(dx, dz);
+      const dx = U.x - L.x, dz = U.z - L.z, d = hypot(dx, dz);
       if (d > H.lootRadius) continue;
       if (d < H.collect) {
         if (collectLoot(state, i)) continue;

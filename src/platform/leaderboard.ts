@@ -4,7 +4,7 @@ import { loadText, saveText } from "./storage";
 // Khoá publishable là khoá công khai cho ứng dụng chạy trên máy khách; đặt VITE_SUPABASE_URL / VITE_SUPABASE_KEY để đổi.
 // Không gọi được máy chủ thì dùng bảng trong máy (các lần chơi của chính người chơi).
 
-const env = import.meta.env as Record<string, string | undefined>;
+const env: Record<string, string | undefined> = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 const URL = env.VITE_SUPABASE_URL ?? "https://conuowirffpxtbthcvpl.supabase.co";
 const KEY = env.VITE_SUPABASE_KEY ?? "sb_publishable_zomLzMGVHNHqfl-fNbNAoA_s8CSuY2w";
 const LOCAL = "lbLocal";

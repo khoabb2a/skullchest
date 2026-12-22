@@ -47,6 +47,17 @@
   <div id="choiceO" hidden><div class="chHead"><span>Lên cấp! Chọn một</span></div><div id="choiceRow"></div></div>
 </div>
 
+<div class="ov dlg" id="coopO" hidden>
+  <div class="card coopBox" role="dialog" aria-labelledby="coopH">
+    <h2 id="coopH">Chơi chung hai người</h2>
+    <p>Hai phi thuyền cùng một màn: hàng, thẻ và phần thưởng chung; mỗi người một tàu, một tuyệt kỹ.</p>
+    <div class="roomCode" id="coopRoom" hidden></div>
+    <p class="note" id="coopSt" aria-live="polite"></p>
+    <div class="row"><button class="pri" id="coopNewB">Tạo phòng</button><input id="coopCode" maxlength="4" size="6" placeholder="MÃ" aria-label="Mã phòng" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="coopJoinB">Vào phòng</button></div>
+    <div class="row" id="coopRow2" hidden><button class="pri glow" id="coopGoB">Xuất kích cùng đồng đội</button></div>
+    <div class="row"><button id="coopCloseB">Đóng</button></div>
+  </div>
+</div>
 <div class="ov" id="reviveO" hidden>
   <div class="pnl adBox">
     <h2>Tàu chìm lần cuối</h2>
@@ -124,11 +135,12 @@
     <button data-nav="daily" class="side"><b class="ic" data-icon="log"></b><span>Hằng ngày</span></button>
     <button data-nav="ach" class="side"><b class="ic" data-icon="star"></b><span>Thành tựu</span></button>
     <button data-nav="endless" class="side"><i class="ic lk" data-icon="lock"></i><b class="ic" data-icon="swords"></b><span>Vô tận</span></button>
+    <button id="coopSideB" class="side"><b class="ic" data-icon="coop"></b><span>Chơi chung</span></button>
     <button data-nav="trial" class="side"><i class="ic lk" data-icon="lock"></i><b class="ic" data-icon="swords"></b><span>Thử thách</span></button>
   </div>
   <div class="homeFoot">
     <button id="mapB" class="side" aria-label="Tinh đồ"><b class="ic" data-icon="map"></b><span>Tinh đồ</span></button>
-    <button class="pri sail" id="sailB"><span>RA KHƠI</span><small id="sailNext"></small></button>
+    <button class="pri sail" id="sailB"><span>XUẤT KÍCH</span><small id="sailNext"></small></button>
   </div>
   <div id="setP" class="setP pnl" hidden>
     <button id="setSndB">Âm thanh: bật</button>

@@ -451,7 +451,9 @@ export interface CommandResult {
 }
 
 export function captainNeed(level: number): number {
-  return Math.round(CAPTAIN.base * Math.pow(CAPTAIN.growth, level - 1));
+  let v: number = CAPTAIN.base;
+  for (let i = 1; i < level; i++) v *= CAPTAIN.growth;
+  return Math.round(v);
 }
 
 /** Áp một lệnh lên bản sao hồ sơ. Không bao giờ sửa hồ sơ truyền vào. */

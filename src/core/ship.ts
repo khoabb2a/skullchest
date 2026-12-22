@@ -1,6 +1,6 @@
 import { BALANCE } from "../data/balance";
 import type { ShipClassDef } from "../data/types";
-import { angDiff, clamp, DEG, fwdX, fwdZ, heading, type Rng } from "./math";
+import { angDiff, clamp, datan2, dcos, DEG, dsin, fwdX, fwdZ, heading, hypot, type Rng } from "./math";
 import type { GameState, Island, Ship } from "./state";
 import { islandDistance, islandRadiusAt } from "./world";
 import { ULT } from "../data/ultimates";
@@ -52,7 +52,9 @@ export function maxSpeed(state: GameState, s: Ship): number {
     if (state.windSurge > 0) return v * BALANCE.skills.windSurge.speedMult;
   }
   // Pháo Đầu Lâu: tàu chậm lại trong lúc bắn tia
-  const beam = s === state.player && state.ult.time > 0 && state.baseCls.ultimate === "beam" ? ULT.beam.slow : 1;
+  const firing = (s === state.player && state.ult.time > 0) || (s === state.ally && state.allyUlt.time > 0);
+  const beam = firing && s.cls.ultimate === "beam" ? ULT.beam.slow : 1;
+  if (s === state.ally && state.allySurge > 0) return v * BALANCE.skills.windSurge.speedMult * beam;
   return v * (1 - tornSails(s)) * beam;
 }
 
@@ -109,16 +111,16 @@ const PROBES: [number, number][] = [
 /** Đẩy tàu ra khỏi đảo, trượt theo mép. Trả về true nếu va mạnh. */
 export function collide(state: GameState, s: Ship): boolean {
   let hard = false;
-  const fx = Math.sin(s.a), fz = Math.cos(s.a), r = s.cls.radius;
+  const fx = dsin(s.a), fz = dcos(s.a), r = s.cls.radius;
   for (const I of state.islands) {
-    if (Math.hypot(s.x - I.x, s.z - I.z) > I.r * 1.25 + r * 2.5) continue;
+    if (hypot(s.x - I.x, s.z - I.z) > I.r * 1.25 + r * 2.5) continue;
     // mỗi đảo chỉ xử lý điểm dò lún sâu nhất (để lực đẩy và hãm tốc không cộng dồn)
     let pen = 0, nx = 0, nz = 0;
     for (const [off, pr] of PROBES) {
       const px = s.x + fx * off * r, pz = s.z + fz * off * r;
       const dx = px - I.x, dz = pz - I.z;
-      const d = Math.hypot(dx, dz) || 0.001;
-      const lim = islandRadiusAt(I, Math.atan2(dz, dx)) * (I.kind === "rock" ? 1 : 0.92) + pr * r;
+      const d = hypot(dx, dz) || 0.001;
+      const lim = islandRadiusAt(I, datan2(dz, dx)) * (I.kind === "rock" ? 1 : 0.92) + pr * r;
       if (lim - d > pen) {
         pen = lim - d;
         nx = dx / d;
@@ -134,7 +136,7 @@ export function collide(state: GameState, s: Ship): boolean {
     s.v *= 1 - clamp(into, 0, 1) * 0.65;
   }
   const R = state.radius;
-  const d = Math.hypot(s.x, s.z);
+  const d = hypot(s.x, s.z);
   if (d > R) {
     s.x *= R / d;
     s.z *= R / d;
@@ -145,14 +147,14 @@ export function collide(state: GameState, s: Ship): boolean {
 /** Hướng lái tới (tx, tz), có né đảo đơn giản. */
 export function avoidHeading(state: GameState, s: Ship, tx: number, tz: number): number {
   let dx = tx - s.x, dz = tz - s.z;
-  const L = Math.hypot(dx, dz) || 1;
+  const L = hypot(dx, dz) || 1;
   dx /= L;
   dz /= L;
   for (const I of state.islands) {
     const dist = islandDistance(I, s.x, s.z);
     const lim = 5 + I.r * 0.3;
     if (dist < lim) {
-      const ex = s.x - I.x, ez = s.z - I.z, e = Math.hypot(ex, ez) || 1;
+      const ex = s.x - I.x, ez = s.z - I.z, e = hypot(ex, ez) || 1;
       const w = ((lim - dist) / lim) * 2.4;
       dx += (ex / e) * w;
       dz += (ez / e) * w;
@@ -164,7 +166,7 @@ export function avoidHeading(state: GameState, s: Ship, tx: number, tz: number):
 export function randomTarget(rng: Rng, state: GameState, s: Ship): void {
   for (let k = 0; k < 60; k++) {
     const a = rng.range(0, Math.PI * 2), d = rng.range(15, state.radius - 12);
-    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const x = dcos(a) * d, z = dsin(a) * d;
     if (state.islands.every((I) => islandDistance(I, x, z) > 5)) {
       s.ai.tx = x;
       s.ai.tz = z;
@@ -174,5 +176,5 @@ export function randomTarget(rng: Rng, state: GameState, s: Ship): void {
 }
 
 export function nearIsland(I: Island, x: number, z: number, r: number): boolean {
-  return Math.hypot(I.dockX - x, I.dockZ - z) < r;
+  return hypot(I.dockX - x, I.dockZ - z) < r;
 }

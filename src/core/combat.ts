@@ -4,7 +4,7 @@ import { inNebula } from "./hazard";
 import type { Faction, HardpointDef, StatusEffectType } from "../data/types";
 import { CARD_RULES, ELEMENT_DURATION, SYNERGY } from "../data/upgrades";
 import { WEAPON_LEVEL, WEAPONS } from "../data/weapons";
-import { angDiff, DEG, fwdX, fwdZ, heading, rightX, rightZ } from "./math";
+import { angDiff, dcos, DEG, dsin, fwdX, fwdZ, heading, hypot, rightX, rightZ } from "./math";
 import type { GameState, Ship, StatusRoll, Weapon } from "./state";
 
 /** Phe nào bắn phe nào (theo phe). Tàu buôn lưu động chỉ thành mục tiêu khi người chơi cướp. */
@@ -57,7 +57,7 @@ function pickTarget(state: GameState, s: Ship, h: HardpointDef, range: number): 
   let bestD = Infinity;
   for (const o of state.ships) {
     if (!targetable(o) || !hostile(state, s, o)) continue;
-    const d = Math.hypot(o.x - hx, o.z - hz);
+    const d = hypot(o.x - hx, o.z - hz);
     if (d > range + o.cls.radius) continue;
     if (!inArc(s, h, o.x, o.z)) continue;
     const focused = s.faction === "player" && state.focusId === o.id;
@@ -95,7 +95,7 @@ export function fireParams(state: GameState, s: Ship, wpn: Weapon, crowd = false
     statuses: W.status ? [{ ...W.status, power: BASE_POWER[W.status.type] }] : [],
     vsSlowed: 0,
   };
-  if (s !== state.player) return base;
+  if (s.faction !== "player") return base;
   const m = state.mods, T = state.tags, lv = wpn.level - 1;
   let damage = W.damage * (1 + m.damage) * (1 + WEAPON_LEVEL.damage * lv);
   if (T.blackpowder >= 4 && W.tags.includes("blackpowder")) damage *= 1 + SYNERGY.blackpowder.four.damage;
@@ -133,27 +133,27 @@ function fireAt(state: GameState, s: Ship, h: HardpointDef, wpn: Weapon, t: Ship
     state.events.push({ type: "fire", x: hx, z: hz, a: s.a + Math.PI, faction: s.faction, weaponId: wpn.weaponId });
     return;
   }
-  const dist = Math.hypot(t.x - hx, t.z - hz);
+  const dist = hypot(t.x - hx, t.z - hz);
   const tt = dist / w.projectileSpeed;
   const px = t.x + fwdX(t.a) * t.v * tt * 0.85;
   const pz = t.z + fwdZ(t.a) * t.v * tt * 0.85;
   const base = heading(px - hx, pz - hz);
-  const pd = Math.hypot(px - hx, pz - hz);
+  const pd = hypot(px - hx, pz - hz);
   for (let i = 0; i < w.count; i++) {
     const spread = (w.count > 1 ? (i / (w.count - 1) - 0.5) * w.spreadDeg : 0) * DEG + state.rng.range(-1, 1) * w.spreadDeg * 0.25 * DEG;
     const a = base + spread;
     // đạn cầu vồng của địch: vòng đỏ báo trước điểm rơi để người chơi kịp né
     if (w.lob && s.faction !== "player") {
       const life = Math.max(0.4, pd / w.projectileSpeed);
-      state.telegraphs.push({ id: state.nextId++, x: hx + Math.sin(a) * w.projectileSpeed * life, z: hz + Math.cos(a) * w.projectileSpeed * life, r: Math.max(1.2, fp.aoe), t: life, total: life });
+      state.telegraphs.push({ id: state.nextId++, x: hx + dsin(a) * w.projectileSpeed * life, z: hz + dcos(a) * w.projectileSpeed * life, r: Math.max(1.2, fp.aoe), t: life, total: life });
     }
     state.projectiles.push({
       id: state.nextId++,
       ownerId: s.id,
       faction: s.faction,
       x: hx, z: hz,
-      vx: Math.sin(a) * w.projectileSpeed,
-      vz: Math.cos(a) * w.projectileSpeed,
+      vx: dsin(a) * w.projectileSpeed,
+      vz: dcos(a) * w.projectileSpeed,
       age: 0,
       // đạn vòng cầu rơi đúng điểm ngắm; đạn thẳng bay quá tầm một chút
       life: w.lob ? Math.max(0.4, pd / w.projectileSpeed) : (fp.range + 1) / w.projectileSpeed,
@@ -176,7 +176,7 @@ export function autoFire(state: GameState, s: Ship, dt: number, force = false, d
   const shocked = s.statuses.some((st) => st.type === "shock");
   const burning = s.statuses.some((st) => st.type === "burn");
   // nội tại Tàu Lướt: +15% tốc độ bắn khi có từ 2 địch trong 7 đơn vị
-  const crowd = s === state.player && s.cls.passive === "crowdFire" && state.ships.filter((o) => targetable(o) && hostile(state, s, o) && Math.hypot(o.x - s.x, o.z - s.z) < 7).length >= 2;
+  const crowd = s === state.player && s.cls.passive === "crowdFire" && state.ships.filter((o) => targetable(o) && hostile(state, s, o) && hypot(o.x - s.x, o.z - s.z) < 7).length >= 2;
   for (const wpn of s.weapons) {
     const h = s.cls.hardpoints.find((hp) => hp.id === wpn.hardpointId);
     const w = WEAPONS[wpn.weaponId];
@@ -216,7 +216,7 @@ export function applyStatuses(state: GameState, target: Ship, rolls: StatusRoll[
       let best: Ship | null = null, bd = CARD_RULES.shockChainRange;
       for (const o of state.ships) {
         if (o === target || !targetable(o) || !hostileTo(state, attacker, o)) continue;
-        const d = Math.hypot(o.x - target.x, o.z - target.z);
+        const d = hypot(o.x - target.x, o.z - target.z);
         if (d < bd) {
           bd = d;
           best = o;
@@ -242,7 +242,7 @@ export function explode(state: GameState, x: number, z: number, r: number, base:
   state.events.push({ type: "boom", x, z, r, faction });
   for (const s of state.ships) {
     if (s.id === skip || !targetable(s) || !hostileTo(state, faction, s)) continue;
-    if (Math.hypot(s.x - x, s.z - z) < r + s.cls.radius * 0.5) hitShip(state, s, base, pen, crit, 0, rolls, faction, s.x, s.z, onHit);
+    if (hypot(s.x - x, s.z - z) < r + s.cls.radius * 0.5) hitShip(state, s, base, pen, crit, 0, rolls, faction, s.x, s.z, onHit);
   }
 }
 
@@ -258,7 +258,7 @@ export function stepProjectiles(state: GameState, dt: number, onHit: HitFn): voi
     if (!p.lob && p.age > 0.08) {
       for (const s of state.ships) {
         if (s.id === p.ownerId || !targetable(s) || !hostileTo(state, p.faction, s)) continue;
-        if (Math.hypot(s.x - p.x, s.z - p.z) < R + s.cls.radius * 0.4) {
+        if (hypot(s.x - p.x, s.z - p.z) < R + s.cls.radius * 0.4) {
           hitShip(state, s, p.damage, p.armorPen, p.crit, p.vsSlowed, p.statuses, p.faction, p.x, p.z, onHit);
           if (p.aoe > 0) explode(state, p.x, p.z, p.aoe, p.damage * 0.6, p.armorPen, p.crit, p.statuses, p.faction, s.id, onHit);
           done = true;
@@ -284,7 +284,7 @@ export function stepMines(state: GameState, dt: number, onHit: HitFn): void {
     if (m.age > 0.6)
       for (const s of state.ships) {
         if (!targetable(s) || !hostileTo(state, m.faction, s)) continue;
-        if (Math.hypot(s.x - m.x, s.z - m.z) < m.trigger + s.cls.radius * 0.5) {
+        if (hypot(s.x - m.x, s.z - m.z) < m.trigger + s.cls.radius * 0.5) {
           boom = true;
           break;
         }

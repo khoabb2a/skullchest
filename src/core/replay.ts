@@ -29,6 +29,8 @@ export function quantize(i: PlayerInput): PlayerInput {
 interface Frame {
   s: number;
   i: PlayerInput;
+  /** Đầu vào của đồng đội (chơi chung). */
+  j?: PlayerInput;
 }
 
 export interface ReplayAction {
@@ -42,6 +44,8 @@ export interface ReplayLog {
   seed: number;
   stage: string | null;
   loadout: Loadout;
+  /** Chơi chung: cấu hình tàu đồng đội. */
+  ally?: Loadout;
   frames: Frame[];
   actions: ReplayAction[];
   steps: number;
@@ -53,17 +57,21 @@ const same = (a: PlayerInput, b: PlayerInput): boolean => JSON.stringify(a) === 
 export class Recorder {
   readonly log: ReplayLog;
   private last: PlayerInput = emptyInput();
+  private lastJ: PlayerInput = emptyInput();
   steps = 0;
 
-  constructor(seed: number, stage: string | null, loadout: Loadout) {
+  constructor(seed: number, stage: string | null, loadout: Loadout, ally?: Loadout) {
     this.log = { v: 1, seed, stage, loadout: structuredClone(loadout), frames: [], actions: [], steps: 0, hash: "" };
+    if (ally) this.log.ally = structuredClone(ally);
   }
 
-  /** Ghi đầu vào của bước sắp chạy (đã làm tròn) rồi tăng đếm bước. */
-  input(i: PlayerInput): void {
-    if (!same(i, this.last) || i.skills.length) {
-      this.log.frames.push({ s: this.steps, i });
+  /** Ghi đầu vào của bước sắp chạy (đã làm tròn; j là đầu vào đồng đội khi chơi chung) rồi tăng đếm bước. */
+  input(i: PlayerInput, j?: PlayerInput): void {
+    const jd = !!j && !same(j, this.lastJ);
+    if (!same(i, this.last) || i.skills.length || jd) {
+      this.log.frames.push(j ? { s: this.steps, i, j } : { s: this.steps, i });
       this.last = i;
+      if (j) this.lastJ = j;
     }
     this.steps++;
   }
@@ -96,7 +104,7 @@ function doAction(st: GameState, A: ReplayAction): void {
   if (A.a === "card") chooseCard(st, A.i ?? 0);
   else if (A.a === "buy") buyOffer(st, A.i ?? 0);
   else if (A.a === "rob") robTrader(st);
-  else if (A.a === "ult") useUltimate(st);
+  else if (A.a === "ult") useUltimate(st, A.i === 1);
   else if (A.a === "revive") reviveNow(st);
   else if (A.a === "giveUp") giveUp(st);
   else endRun(st);
@@ -105,9 +113,10 @@ function doAction(st: GameState, A: ReplayAction): void {
 /** Chạy lại một nhật ký từ đầu; trả về trạng thái cuối (so stateHash với log.hash). */
 export function replay(log: ReplayLog): GameState {
   const stage = log.stage ? stageById(log.stage) : undefined;
-  const st = createGame({ seed: log.seed, loadout: structuredClone(log.loadout), stage });
+  const st = createGame({ seed: log.seed, loadout: structuredClone(log.loadout), stage, ally: log.ally ? structuredClone(log.ally) : undefined });
   let fi = 0, ai = 0;
   let cur: PlayerInput = emptyInput();
+  let curJ: PlayerInput = emptyInput();
   for (let s = 0; s < log.steps; s++) {
     while (ai < log.actions.length && log.actions[ai]!.s <= s) {
       const A = log.actions[ai++]!;
@@ -115,10 +124,12 @@ export function replay(log: ReplayLog): GameState {
     }
     let inp = cur;
     if (fi < log.frames.length && log.frames[fi]!.s === s) {
-      cur = log.frames[fi++]!.i;
+      const F = log.frames[fi++]!;
+      cur = F.i;
+      if (F.j) curJ = F.j;
       inp = cur;
     } else inp = { ...cur, skills: [] as SkillId[] };
-    step(st, structuredClone(inp), BALANCE.fixedDt);
+    step(st, structuredClone(inp), BALANCE.fixedDt, log.ally ? structuredClone(curJ) : null);
   }
   while (ai < log.actions.length) {
     const A = log.actions[ai++]!;

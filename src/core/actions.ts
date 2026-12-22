@@ -1,7 +1,7 @@
 import { BALANCE } from "../data/balance";
 import type { CargoKind, LootKind, ShipClassDef } from "../data/types";
 import { openChoice } from "./cards";
-import { TAU } from "./math";
+import { dcos, dsin, TAU } from "./math";
 import { createShip, randomTarget } from "./ship";
 import type { GameState, Ship } from "./state";
 import { freeSeaPoint } from "./world";
@@ -38,7 +38,7 @@ export function addCargo(state: GameState, kind: CargoKind): boolean {
 export function dropLoot(state: GameState, x: number, z: number, kinds: LootKind[], grace: number, spread = 1.9): void {
   for (const kind of kinds) {
     const a = state.rng.range(0, TAU), d = state.rng.range(1.2, 1.2 + spread * 0.75);
-    state.loot.push({ id: state.nextId++, kind, x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, age: 0, grace });
+    state.loot.push({ id: state.nextId++, kind, x: x + dcos(a) * d, z: z + dsin(a) * d, age: 0, grace });
   }
 }
 
@@ -110,6 +110,10 @@ export function sinkShip(state: GameState, s: Ship): void {
   s.sinking = 0.001;
   s.hidden = false;
   state.events.push({ type: "sunk", x: s.x, z: s.z, shipId: s.id, faction: s.faction });
+  if (s === state.ally) {
+    state.allyRespawn = BALANCE.respawn.base;
+    return;
+  }
   if (s === state.player) {
     const lost = state.cargo.length;
     state.stats.lostCargo += lost;

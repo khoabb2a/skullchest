@@ -1,6 +1,6 @@
 import { SHIPS } from "../data/ships";
 import { spawnShip } from "./actions";
-import { TAU } from "./math";
+import { datan2, dcos, dsin, TAU } from "./math";
 import type { GameState, Ship } from "./state";
 
 // Mẫu hạm (boss chương 1): khoang phóng gắn quanh thân, thả tiêm kích và tàu tuần tra theo nhịp; còn khoang nào thì
@@ -22,7 +22,7 @@ export function spawnCarrier(state: GameState, s: Ship): void {
 function placeAttached(state: GameState, b: Ship, parent: Ship): void {
   const A = b.attach!;
   // offset.x dương = mạn phải: phải = (−cos a, sin a), mũi = (sin a, cos a)
-  const ca = Math.cos(parent.a), sa = Math.sin(parent.a);
+  const ca = dcos(parent.a), sa = dsin(parent.a);
   b.x = parent.x - ca * A.x + sa * A.z;
   b.z = parent.z + sa * A.x + ca * A.z;
   b.a = parent.a;
@@ -73,8 +73,8 @@ export function stepCarriers(state: GameState, dt: number): void {
       if (K.fighters.length < C.maxFighters) {
         const b = bays[K.k++ % bays.length]!;
         const a = state.rng.range(0, TAU);
-        const f = spawnShip(state, SHIPS[C.fighter]!, [b.x + Math.cos(a) * 0.8, b.z + Math.sin(a) * 0.8]);
-        f.a = Math.atan2(b.x - s.x, b.z - s.z);
+        const f = spawnShip(state, SHIPS[C.fighter]!, [b.x + dcos(a) * 0.8, b.z + dsin(a) * 0.8]);
+        f.a = datan2(b.x - s.x, b.z - s.z);
         f.v = SHIPS[C.fighter]!.maxSpeed * 0.8;
         K.fighters.push(f.id);
         state.events.push({ type: "launch", x: b.x, z: b.z });
@@ -86,7 +86,7 @@ export function stepCarriers(state: GameState, dt: number): void {
       if (K.patrols.length < C.maxPatrols) {
         const b = bays[K.k++ % bays.length]!;
         const pt = spawnShip(state, SHIPS[C.patrol]!, [b.x + (b.x - s.x) * 1.6, b.z + (b.z - s.z) * 1.6]);
-        pt.a = Math.atan2(b.x - s.x, b.z - s.z);
+        pt.a = datan2(b.x - s.x, b.z - s.z);
         K.patrols.push(pt.id);
         state.events.push({ type: "launch", x: b.x, z: b.z });
       }

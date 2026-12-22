@@ -11,7 +11,7 @@ import { applyCommand, currentStage, defaultLoadout, loadoutFromProfile, parsePr
 import { nextStage, stageById } from "./data/stages";
 import { currentQuest, questDone, questProgress, questTarget } from "./core/quests";
 import { stageCounts } from "./core/result";
-import { emptyInput, type GameEvent, type GameState } from "./core/state";
+import { emptyInput, type GameEvent, type GameState, type Loadout, type Ship } from "./core/state";
 import { quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/replay";
 import { BALANCE } from "./data/balance";
 import { ULT, ULT_INFO } from "./data/ultimates";
@@ -21,6 +21,7 @@ import { submitScore } from "./platform/leaderboard";
 import { buyNoAds, showRewarded } from "./platform/ads";
 import { ADS } from "./data/ads";
 import { giveUp, reviveNow } from "./core/stage";
+import { Lockstep, openTransport, roomCode, type CoopMsg, type Role, type Transport } from "./net/coop";
 import { regionOfChapter } from "./data/regions";
 import { useUltimate } from "./core/ultimate";
 import { setupHazard } from "./core/hazard";
@@ -190,8 +191,12 @@ function useSkillNow(s: Parameters<typeof useSkill>[1]): boolean {
 /** Nút / phím tuyệt kỹ: hành động ngoài bước, ghi vào nhật ký trận. */
 function useUltNow(): void {
   if (mode !== "play" || state.choice) return;
-  if (state.ult.charge < ULT.max) {
+  if ((isGuest() ? state.allyUlt : state.ult).charge < ULT.max) {
     hud.toast("Tuyệt kỹ chưa đầy: đánh địch, hạ tàu, chở hàng về cảng để nạp", 1.4, true);
+    return;
+  }
+  if (coop?.ls) {
+    coop.ls.action("ult", isGuest() ? 1 : 0);
     return;
   }
   if (act(() => useUltimate(state))) recorder?.action("ult");
@@ -208,7 +213,7 @@ let force3d = false;
 
 function hideOverlays(): void {
   force3d = false;
-  for (const id of ["titleO", "starterO", "homeO", "hubO", "worldO", "mapO", "endO", "stageEndO", "pauseO", "tradeO", "installO", "setP"]) $(id).hidden = true;
+  for (const id of ["titleO", "starterO", "homeO", "hubO", "worldO", "mapO", "endO", "stageEndO", "pauseO", "tradeO", "installO", "setP", "coopO", "reviveO", "adO"]) $(id).hidden = true;
   showChoice(null, pickCard);
   shownChoice = null;
   input.cardKeys = false;
@@ -273,6 +278,163 @@ function toMap(select?: string, region?: number): void {
 }
 
 /** Ra khơi một màn của chương. */
+// ---------------- chơi chung ----------------
+
+/** Phiên chơi chung: kênh phòng, vai, đồng đội; ls có khi đang trong trận. */
+let coop: { tr: Transport; room: string; role: Role; peer: { name: string; loadout: Loadout } | null; ls: Lockstep | null; waitT: number } | null = null;
+
+function coopStatus(t: string): void {
+  $("coopSt").textContent = t;
+}
+
+async function coopOpen(role: Role, room: string): Promise<void> {
+  coopLeave();
+  coopStatus("Đang nối phòng…");
+  const tr = await openTransport(room, new URLSearchParams(location.search).get("coop") === "local");
+  coop = { tr, room, role, peer: null, ls: null, waitT: 0 };
+  tr.onMessage(onCoopMsg);
+  const where = tr.kind === "online" ? "qua mạng" : "trong máy này (thử bằng hai tab)";
+  if (role === "host") coopStatus(`Phòng ${room} (${where}). Gửi mã cho bạn rồi chờ bạn vào…`);
+  else {
+    coopStatus(`Đã vào phòng ${room} (${where}). Chờ chủ phòng xuất kích…`);
+    tr.send({ t: "hello", from: "guest", name: profile.meta.name || `Thuyền trưởng ${profile.id.slice(-4)}`, loadout: loadoutFromProfile(profile) });
+  }
+  $("coopRow2").hidden = true;
+  $("coopRoom").textContent = room;
+  $("coopRoom").hidden = false;
+}
+
+function onCoopMsg(m: CoopMsg): void {
+  const C = coop;
+  if (!C) return;
+  if (m.t === "hello" && m.from !== C.role) {
+    C.peer = { name: m.name, loadout: m.loadout };
+    if (C.role === "host") {
+      coopStatus(`Đồng đội: ${m.name} lái ${m.loadout.ship.name}. Sẵn sàng xuất kích màn ${currentStage(profile)}.`);
+      $("coopRow2").hidden = false;
+      C.tr.send({ t: "hello", from: "host", name: profile.meta.name || `Thuyền trưởng ${profile.id.slice(-4)}`, loadout: loadoutFromProfile(profile) });
+    } else coopStatus(`Chủ phòng: ${m.name}. Chờ chủ phòng xuất kích…`);
+  } else if (m.t === "start" && C.role === "guest") startCoop(m);
+  else if (C.ls) C.ls.receive(m);
+}
+
+function coopLeave(): void {
+  if (!coop) return;
+  if (coop.ls) coop.ls.leave();
+  else {
+    coop.tr.send({ t: "bye", from: coop.role });
+    coop.tr.close();
+  }
+  coop = null;
+  view.follow = null;
+}
+
+/** Bắt đầu trận chơi chung (chủ phòng gửi lệnh start, khách nhận rồi gọi cùng hàm). */
+function startCoop(m: Extract<CoopMsg, { t: "start" }>): void {
+  const C = coop, def = stageById(m.stage);
+  if (!C || !def) return;
+  C.ls = new Lockstep(C.tr, C.role);
+  recorder = new Recorder(m.seed, m.stage, m.host, m.guest);
+  state = createGame({ seed: m.seed, loadout: structuredClone(m.host), stage: def, ally: structuredClone(m.guest) });
+  view.follow = C.role === "guest" ? state.ally!.id : null;
+  view.titleFocus = null;
+  view.setWorld(state, {});
+  snapshot();
+  input.clear();
+  hideOverlays();
+  hud.clearToasts();
+  mode = "play";
+  acc = 0;
+  hud.show(true);
+  hud.setSignature(state.loadout.signature);
+  hud.setUltimate((C.role === "host" ? state.baseCls.ultimate : state.ally!.cls.ultimate) ?? null);
+  hud.mate = C.peer?.name ?? "";
+  shownChoice = null;
+  $("skills").classList.toggle("guest", C.role === "guest");
+  input.signature = state.loadout.signature;
+  hud.toast(`Chơi chung ${def.id} ${def.name}: ${goalLine(def.id)}${C.role === "guest" ? " · bạn lái tàu đồng đội" : ""}`, 3.4, true);
+  sfx.bell();
+}
+
+/** Một khung khi chơi chung: hẹn đầu vào của máy này, chạy các bước đã đủ đầu vào hai bên. */
+function coopFrame(dt: number): void {
+  const L = coop!.ls!;
+  acc += dt * (state.choice ? CARD_RULES.slowMo : 1);
+  while (acc >= DT) {
+    acc -= DT;
+    L.schedule(quantize(input.read()));
+  }
+  L.flush();
+  let n = 0;
+  while (L.ready() && n++ < 8) {
+    const { host, guest, acts } = L.next();
+    snapshot();
+    for (const A of acts) coopAct(A);
+    recorder?.input(host, guest);
+    step(state, host, DT, guest);
+    handleEvents(state.events);
+    L.stepped(() => stateHash(state));
+    if (mode !== "play") break;
+  }
+  const w = L.waiting();
+  if (w > 2 && performance.now() - coop!.waitT > 3000) {
+    coop!.waitT = performance.now();
+    hud.toast("Đang chờ đồng đội…", 1.5, true);
+  }
+  if (L.desync || L.peerLeft || w > 20) {
+    hud.toast(L.desync ? "Lệch với máy đồng đội: kết thúc trận chung" : "Đồng đội đã rời phòng", 2.5, true);
+    endRun(state);
+    showCoopEnd();
+  }
+}
+
+/** Hành động ngoài bước của trận chung, áp dụng đúng bước đã hẹn trên cả hai máy. */
+function coopAct(A: { who: Role; a: string; i?: number }): void {
+  recorder?.action(A.a as Parameters<Recorder["action"]>[0], A.i);
+  if (A.a === "card" && state.choice) {
+    if (act(() => chooseCard(state, A.i ?? 0))) sfx.card();
+  } else if (A.a === "ult") act(() => useUltimate(state, A.i === 1));
+  else if (A.a === "revive") act(() => reviveNow(state));
+  else if (A.a === "giveUp") act(() => giveUp(state));
+}
+
+/** Hết trận chung: mỗi máy nhận phần thưởng chung vào hồ sơ của mình (như một chuyến), không tính sao màn. */
+function showCoopEnd(): void {
+  if (mode === "end") return;
+  mode = "end";
+  hideOverlays();
+  hud.show(false);
+  const S = state.stage!, won = S.result === "won";
+  lastReplay = recorder?.finish(state) ?? null;
+  recorder = null;
+  const r = runCommand({ t: "finishRun", result: runResult(state) });
+  $("seH").textContent = won ? `Chơi chung: thắng ${S.def.id}!` : `Chơi chung: thua ${S.def.id}`;
+  $("stageEndO").classList.toggle("won", won);
+  $("seStars").innerHTML = "";
+  $("seWhy").textContent = won ? "Phần thưởng chung đã vào kho của bạn." : S.reason;
+  $("seBody").innerHTML = stageEndHtml(S.def, [false, false, false], false, r.report ?? null);
+  $("seNextB").hidden = true;
+  ($("seAdB") as HTMLButtonElement).hidden = true;
+  const host = coop?.role === "host" && !!coop.peer && !coop.ls?.peerLeft;
+  $("seAgainB").hidden = !host;
+  $("seAgainB").onclick = () => coopGo();
+  coop && (coop.ls = null);
+  $("skills").classList.remove("guest");
+  view.follow = null;
+  $("stageEndO").hidden = false;
+  if (won) sfx.level();
+  else sfx.horn(0.8);
+}
+
+/** Chủ phòng xuất kích màn kế tiếp của mình cùng đồng đội. */
+function coopGo(): void {
+  const C = coop;
+  if (!C || C.role !== "host" || !C.peer) return;
+  const m: Extract<CoopMsg, { t: "start" }> = { t: "start", seed: (Math.random() * 1e9) | 0, stage: currentStage(profile), host: loadoutFromProfile(profile), guest: C.peer.loadout };
+  C.tr.send(m);
+  startCoop(m);
+}
+
 /** Ngày hôm nay theo giờ máy, dạng YYYY-MM-DD (nhiệm vụ ngày, quà đăng nhập). */
 function localDate(): string {
   const d = new Date(), z = (n: number): string => String(n).padStart(2, "0");
@@ -488,6 +650,10 @@ function showEnd(): void {
 }
 
 function togglePause(): void {
+  if (coop?.ls) {
+    hud.toast("Đang chơi chung: không tạm dừng được", 1.4);
+    return;
+  }
   if (mode === "play") {
     mode = "pause";
     $("pauseC").innerHTML = state.stage ? `<p>${state.stage.def.id} ${state.stage.def.name}: ${goalLine(state.stage.def.id)}</p>` : "";
@@ -512,12 +678,17 @@ function act<T>(f: () => T): T {
 function pickCard(i: number): void {
   if (mode !== "play" || !state.choice) return;
   unlockAudio();
+  if (coop?.ls) {
+    if (coop.role === "host") coop.ls.action("card", i);
+    else hud.toast("Chủ phòng chọn thẻ cho cả đội", 1.4, true);
+    return;
+  }
   recorder?.action("card", i);
   if (act(() => chooseCard(state, i))) sfx.card();
 }
 
 function openTrade(): void {
-  if (mode !== "play") return;
+  if (mode !== "play" || coop?.ls) return;
   mode = "trade";
   $("tradeO").hidden = false;
   renderTrade();
@@ -541,18 +712,24 @@ function closeTrade(): void {
 
 // ---------------- sự kiện lõi → hình, tiếng, chữ ----------------
 
+/** Máy này là khách trong trận chơi chung (lái tàu đồng đội). */
+const isGuest = (): boolean => !!coop?.ls && coop.role === "guest" && !!state.ally;
+/** Tàu của máy này. */
+const myShip = (): Ship => (isGuest() ? state.ally! : state.player);
+
 const LOOT_TEXT: Record<string, string> = { chest: "+1 rương", crate: "+1 thùng", ironbox: "+1 hòm thép", map: "+1 mảnh bản đồ", pearl: "+1 Ngọc Tinh Linh", shard: "+1 mảnh bản vẽ" };
 
 function handleEvents(events: GameEvent[]): void {
-  const p = state.player;
+  const p = myShip();
   for (const e of events) {
     switch (e.type) {
       case "ult":
-        view.ultStart(e.ult, e.x, e.z, e.pts);
+        view.ultStart(e.ult, e.x, e.z, e.pts, e.ally);
         ({ chain: sfx.zap, beam: sfx.beam, meteor: sfx.meteor, hole: sfx.hole })[e.ult]();
         hud.toast(`${ULT_INFO[e.ult].name}!`, 1.2);
         break;
       case "ultReady":
+        if (e.ally !== isGuest()) break;
         sfx.ultReady();
         hud.toast("Tuyệt kỹ đã đầy năng lượng", 1.4);
         break;
@@ -585,7 +762,10 @@ function handleEvents(events: GameEvent[]): void {
         sfx.swivel();
         break;
       case "reviveOffer":
-        showReviveOffer();
+        // chơi chung: chủ phòng hồi sinh luôn (không quảng cáo), khách chờ
+        if (coop?.ls) {
+          if (coop.role === "host") coop.ls.action("revive");
+        } else showReviveOffer();
         break;
       case "strike":
         view.ultImpact(e.x, e.z, e.r);
@@ -634,7 +814,13 @@ function handleEvents(events: GameEvent[]): void {
         view.spawnFx("bigExplosion", e.x, 0.4, e.z);
         view.addShake(0.25);
         const s = state.ships.find((o) => o.id === e.shipId);
-        if (e.faction === "merchant") hud.toast("Cướp được tàu buôn!");
+        if (s && s === state.ally) {
+          if (isGuest()) {
+            hud.clearToasts();
+            hud.sunk(state.allyRespawn, 0);
+            sfx.horn(0.9);
+          } else hud.toast(`${coop?.peer?.name ?? "Đồng đội"} nổ tung, trở lại sau ${Math.ceil(state.allyRespawn)} giây`, 2.4, true);
+        } else if (e.faction === "merchant") hud.toast("Cướp được tàu buôn!");
         else if (s?.cls.id === "navy_admiral") hud.toast("Đô đốc Sắt đã chìm! Chiến lợi phẩm lớn", 3, true);
         else if (e.faction === "navy") hud.toast("Đánh chìm tàu tuần tra!");
         else if (e.faction === "trader") hud.toast("Tàu buôn lưu động chìm, hàng trôi khắp nơi!");
@@ -683,11 +869,16 @@ function handleEvents(events: GameEvent[]): void {
         hud.toast("Đô đốc Sắt xuất kích săn bạn!", 3, true);
         break;
       case "playerSunk":
+        if (isGuest()) {
+          hud.toast(`${coop?.peer?.name ?? "Chủ phòng"} nổ tung, trở lại sau ${Math.ceil(e.seconds)} giây`, 2.4, true);
+          break;
+        }
         hud.clearToasts();
         hud.sunk(e.seconds, e.lost);
         sfx.horn(0.9);
         break;
       case "respawn":
+        if (isGuest()) break;
         sfx.bell();
         hud.toast(`Tàu mới xuất kích! Miễn thương ${BALANCE.respawn.invuln} giây`, 1.8, true);
         break;
@@ -789,7 +980,8 @@ function handleEvents(events: GameEvent[]): void {
         if (e.won) sfx.level();
         break;
       case "end":
-        if (state.stage) showStageEnd();
+        if (coop?.ls) showCoopEnd();
+        else if (state.stage) showStageEnd();
         else showEnd();
         break;
       default:
@@ -812,7 +1004,13 @@ $("hubB").onclick = () => {
   toHub();
 };
 $("sailB").onclick = () => sail(currentStage(profile));
-$("seHomeB").onclick = toHub;
+$("seHomeB").onclick = () => {
+  if (coop && !coop.ls) {
+    coopLeave();
+    $("seAgainB").hidden = false;
+  }
+  toHub();
+};
 $("hubBackB").onclick = toTitle;
 // bảng cài đặt trên đảo: âm thanh, toàn màn hình, cài app, về màn đầu
 $("setB").onclick = () => {
@@ -826,6 +1024,20 @@ $("setSndB").onclick = () => {
   runCommand({ t: "setSound", on: audioOn() });
   $("setSndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
   $("sndB").textContent = `Âm thanh: ${audioOn() ? "bật" : "tắt"}`;
+};
+$("coopSideB").onclick = () => {
+  $("coopO").hidden = false;
+  if (!coop) coopStatus("Tạo phòng rồi gửi mã cho bạn, hoặc nhập mã phòng của bạn rồi bấm Vào phòng.");
+};
+$("coopNewB").onclick = () => void coopOpen("host", roomCode());
+$("coopJoinB").onclick = () => {
+  const code = ($("coopCode") as HTMLInputElement).value.trim().toUpperCase();
+  if (/^[A-Z]{4}$/.test(code)) void coopOpen("guest", code);
+  else coopStatus("Mã phòng gồm 4 chữ cái.");
+};
+$("coopGoB").onclick = () => coopGo();
+$("coopCloseB").onclick = () => {
+  $("coopO").hidden = true;
 };
 $("noAdsB").onclick = async () => {
   if (profile.noAds) {
@@ -915,7 +1127,8 @@ function frame(now: number): void {
   last = now;
   playMusic(moodNow());
   if (mode !== "play") sfx.engineOff();
-  if (mode === "play") {
+  if (mode === "play" && coop?.ls) coopFrame(dt);
+  else if (mode === "play") {
     // đang chọn thẻ: thời gian chậm lại nhưng vẫn lái được
     acc += dt * (state.choice ? CARD_RULES.slowMo : 1);
     while (acc >= DT) {
@@ -927,12 +1140,6 @@ function frame(now: number): void {
       handleEvents(state.events);
       if (mode !== "play") break;
     }
-    sfx.engine(state.player.sinking > 0 || !state.player.alive ? 0 : state.player.v / Math.max(1, state.player.cls.maxSpeed));
-    if (mode === "play" && state.choice !== shownChoice) {
-      shownChoice = state.choice;
-      showChoice(state.choice, pickCard);
-      input.cardKeys = !!state.choice;
-    }
   } else if (mode === "starter") {
     // màn chọn tàu đầu: thế giới 3D vẫn chạy, tàu đang xem đứng ở bến
     acc += dt;
@@ -940,6 +1147,15 @@ function frame(now: number): void {
       acc -= DT;
       snapshot();
       step(state, emptyInput(), DT);
+    }
+  }
+  if (mode === "play") {
+    const me = myShip();
+    sfx.engine(me.sinking > 0 || !me.alive ? 0 : me.v / Math.max(1, me.cls.maxSpeed));
+    if (state.choice !== shownChoice) {
+      shownChoice = state.choice;
+      showChoice(state.choice, pickCard);
+      input.cardKeys = !!state.choice;
     }
   }
   // màn đầu, đảo nhà, hải đồ, bản đồ chương là tranh 2D phủ kín: không vẽ cảnh 3D phía sau (đỡ tốn pin)
@@ -951,7 +1167,7 @@ function frame(now: number): void {
   }
   if (mode === "play" || mode === "trade") {
     updateQuestHud(dt);
-    hud.update(state, dt, (x, y, z) => view.project(x, y, z));
+    hud.update(state, dt, (x, y, z) => view.project(x, y, z), myShip());
   }
   requestAnimationFrame(frame);
 }

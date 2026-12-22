@@ -39,7 +39,7 @@ export class UltFx {
   private readonly one = new THREE.Vector3(1, 1, 1);
   private holeK = 0;
 
-  constructor(world: THREE.Object3D, private readonly overlay: THREE.Object3D, private readonly sparks: Sparks, private readonly host: Host) {
+  constructor(world: THREE.Object3D, private readonly overlay: THREE.Object3D, private readonly sparks: Sparks, private readonly host: Host, private readonly ally = false) {
     // tia: lõi trắng xanh nhô cao hơn lớp ngoài xanh lơ (nhìn từ trên thấy sọc sáng giữa), dài 1 đơn vị theo +z rồi nhân tỉ lệ
     const b = new Builder();
     b.box(1, 0.2, 1, PAL.plasma, { y: 0, z: 0.5 }, 2.0);
@@ -115,12 +115,13 @@ export class UltFx {
   }
 
   update(state: GameState, player: THREE.Object3D | null, t: number, dt: number): void {
-    const U = state.ult, id = state.baseCls.ultimate, on = U.time > 0 && !!player && state.player.sinking === 0;
+    const me = this.ally && state.ally ? state.ally : state.player;
+    const U = this.ally ? state.allyUlt : state.ult, id = this.ally ? me.cls.ultimate : state.baseCls.ultimate, on = U.time > 0 && !!player && me.sinking === 0;
     // tia Pháo Đầu Lâu
     const beamOn = on && id === "beam";
     this.beam.visible = beamOn;
     if (beamOn && player) {
-      const a = player.rotation.y, r = state.player.cls.radius;
+      const a = player.rotation.y, r = me.cls.radius;
       this.beam.position.set(player.position.x + Math.sin(a) * r, player.position.y + 0.15, player.position.z + Math.cos(a) * r);
       this.beam.rotation.y = a;
       const w = ULT.beam.width * (0.86 + 0.14 * Math.sin(t * 46));
@@ -154,7 +155,8 @@ export class UltFx {
           this.sparks.spawn(sx, HOVER, sz, { vx: tx * 4 + ix * 5, vy: 0, vz: tz * 4 + iz * 5, life: 0.7, size: 0.18, grow: -0.2, color: Math.random() < 0.6 ? 0xb070ff : 0x4fe0d8 });
         }
     }
-    // thiên thạch đang rơi và vòng báo chỗ rơi
+    // thiên thạch đang rơi và vòng báo chỗ rơi (dùng chung cả đội: chỉ bộ của tàu ta vẽ)
+    if (this.ally) return;
     let n = 0;
     for (const s of state.strikes) {
       const k = Math.min(1, s.t / s.delay);

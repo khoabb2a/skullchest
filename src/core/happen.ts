@@ -4,7 +4,7 @@ import type { CargoKind, LootKind } from "../data/types";
 import { WEAPONS } from "../data/weapons";
 import { addCargo, addWanted, damageShip, dropLoot, gainXp, spawnShip } from "./actions";
 import { openChoice } from "./cards";
-import { fwdX, fwdZ, TAU } from "./math";
+import { datan2, dcos, dsin, fwdX, fwdZ, hypot, TAU } from "./math";
 import { maxSpeed } from "./ship";
 import type { GameState, Happenings, TentacleState, TradeOffer } from "./state";
 import { freeSeaPoint, islandDistance, islandRadiusAt } from "./world";
@@ -48,8 +48,8 @@ function openWater(state: GameState, cx: number, cz: number, rMin: number, rMax:
   let best: [number, number] = [cx + rMin, cz], bestD = -1;
   for (let k = 0; k < 60; k++) {
     const a = state.rng.range(0, TAU), d = state.rng.range(rMin, rMax);
-    const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-    if (Math.hypot(x, z) > state.radius - 12 || Math.hypot(x - state.home.x, z - state.home.z) < minHome) continue;
+    const x = cx + dcos(a) * d, z = cz + dsin(a) * d;
+    if (hypot(x, z) > state.radius - 12 || hypot(x - state.home.x, z - state.home.z) < minHome) continue;
     const di = Math.min(...state.islands.map((I) => islandDistance(I, x, z)));
     if (di >= minIsland) return [x, z];
     if (di > bestD) {
@@ -81,7 +81,7 @@ function stepWhale(state: GameState, dt: number): void {
     }
   } else {
     W.r += E.waveSpeed * dt;
-    const d = Math.hypot(p.x - W.x, p.z - W.z);
+    const d = hypot(p.x - W.x, p.z - W.z);
     if (!W.passed && d < W.r && p.sinking === 0) {
       W.passed = true;
       // sóng lớn: chở nhiều mà chạy nhanh thì rơi 1 món (giảm tốc để giữ chồng hàng)
@@ -141,7 +141,7 @@ function stepTrader(state: GameState): void {
     state.events.push({ type: "traderLeft" });
     return;
   }
-  const d = Math.hypot(p.x - s.x, p.z - s.z);
+  const d = hypot(p.x - s.x, p.z - s.z);
   if (!T.docked && p.sinking === 0 && d < E.traderDock + s.cls.radius && p.v < BALANCE.cargo.dockMaxSpeed) {
     T.docked = true;
     state.events.push({ type: "traderOpen" });
@@ -205,11 +205,11 @@ function revealTreasure(state: GameState): void {
   const rocks = state.islands.filter((I) => I.kind === "rock");
   if (!rocks.length) return;
   const score = (d: number): number => -Math.abs(d - 40);
-  const I = rocks.slice().sort((a, b) => score(Math.hypot(b.x - p.x, b.z - p.z)) - score(Math.hypot(a.x - p.x, a.z - p.z)))[0]!;
+  const I = rocks.slice().sort((a, b) => score(hypot(b.x - p.x, b.z - p.z)) - score(hypot(a.x - p.x, a.z - p.z)))[0]!;
   // chỗ đào ở mép cát quay về phía tâm vịnh (tàu tới được)
-  const th = Math.atan2(-I.z, -I.x);
+  const th = datan2(-I.z, -I.x);
   const r = islandRadiusAt(I, th) * 0.92;
-  state.happen.treasure = { islandId: I.id, x: I.x + Math.cos(th) * r, z: I.z + Math.sin(th) * r, dig: 0 };
+  state.happen.treasure = { islandId: I.id, x: I.x + dcos(th) * r, z: I.z + dsin(th) * r, dig: 0 };
   state.events.push({ type: "treasureMap", x: state.happen.treasure.x, z: state.happen.treasure.z });
 }
 
@@ -217,7 +217,7 @@ function stepTreasure(state: GameState, dt: number): void {
   const T = state.happen.treasure;
   if (!T) return;
   const p = state.player, E = BALANCE.events;
-  if (p.sinking === 0 && Math.hypot(p.x - T.x, p.z - T.z) < E.digRadius + p.cls.radius && p.v < E.digMaxSpeed) {
+  if (p.sinking === 0 && hypot(p.x - T.x, p.z - T.z) < E.digRadius + p.cls.radius && p.v < E.digMaxSpeed) {
     T.dig += dt;
     if (T.dig >= E.digSeconds) {
       const extra: LootKind[] = [];
@@ -253,7 +253,7 @@ function stepKraken(state: GameState, dt: number): void {
     return;
   }
   const alive = p.sinking === 0 && p.alive;
-  const dP = Math.hypot(p.x - K.x, p.z - K.z);
+  const dP = hypot(p.x - K.x, p.z - K.z);
   if (K.phase === 1) {
     if (alive && dP < B.awakenRadius) awaken(state, K);
     return;
@@ -354,11 +354,11 @@ function stepTentacle(state: GameState, K: K, t: TentacleState, dt: number): voi
   if (t.mode === "down") {
     s.hidden = true;
     s.rise = Math.max(0, s.rise - dt * 3);
-    if (t.t <= 0 && alive && Math.hypot(p.x - K.x, p.z - K.z) < B.leaveRadius) {
+    if (t.t <= 0 && alive && hypot(p.x - K.x, p.z - K.z) < B.leaveRadius) {
       // nhắm vào chỗ tàu sắp tới, trong vùng Kraken với tới
       let tx = p.x + fwdX(p.a) * p.v * 0.9 + state.rng.range(-1.2, 1.2);
       let tz = p.z + fwdZ(p.a) * p.v * 0.9 + state.rng.range(-1.2, 1.2);
-      const d = Math.hypot(tx - K.x, tz - K.z);
+      const d = hypot(tx - K.x, tz - K.z);
       if (d > B.domain) {
         tx = K.x + ((tx - K.x) / d) * B.domain;
         tz = K.z + ((tz - K.z) / d) * B.domain;
@@ -375,7 +375,7 @@ function stepTentacle(state: GameState, K: K, t: TentacleState, dt: number): voi
   } else if (t.mode === "warn") {
     if (t.t <= 0) {
       removeTelegraph(state, t.telegraphId);
-      const hit = alive && Math.hypot(p.x - t.tx, p.z - t.tz) < B.slamRadius + p.cls.radius * 0.6;
+      const hit = alive && hypot(p.x - t.tx, p.z - t.tz) < B.slamRadius + p.cls.radius * 0.6;
       if (hit) damageShip(state, p, B.slamDamage);
       state.events.push({ type: "slam", x: t.tx, z: t.tz, hit });
       t.mode = "up";

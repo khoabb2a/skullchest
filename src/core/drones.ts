@@ -4,7 +4,7 @@ import type { CargoKind } from "../data/types";
 import { WEAPONS } from "../data/weapons";
 import { isCargo } from "./actions";
 import { hostile, targetable } from "./combat";
-import { heading } from "./math";
+import { dcos, dsin, heading, hypot } from "./math";
 import type { GameState } from "./state";
 
 // Drone hộ tống: bay vòng quanh tàu ta; thấy hàng trôi trong tầm thì bay đi gắp rồi mang về khoang (khoang đầy thì thôi);
@@ -30,7 +30,7 @@ export function setupDrones(state: GameState): void {
 }
 
 const moveTo = (d: Drone, x: number, z: number, step: number): number => {
-  const dx = x - d.x, dz = z - d.z, dist = Math.hypot(dx, dz);
+  const dx = x - d.x, dz = z - d.z, dist = hypot(dx, dz);
   if (dist <= step || dist === 0) {
     d.x = x;
     d.z = z;
@@ -57,7 +57,7 @@ export function stepDrones(state: GameState, dt: number): void {
       let best = -1, bd: number = DRONES.fetchRange;
       for (const Lt of state.loot) {
         if (Lt.grace > 0 || !isCargo(Lt.kind) || state.drones.some((o) => o.loot === Lt.id)) continue;
-        const dp = Math.hypot(Lt.x - p.x, Lt.z - p.z);
+        const dp = hypot(Lt.x - p.x, Lt.z - p.z);
         if (dp < R0 || dp > bd) continue;
         bd = dp;
         best = Lt.id;
@@ -90,7 +90,7 @@ export function stepDrones(state: GameState, dt: number): void {
     } else {
       // bay vòng: điểm trên vòng tròn quanh tàu, mỗi drone lệch pha
       const a = state.t * 1.7 + (i * Math.PI * 2) / state.drones.length;
-      moveTo(d, p.x + Math.cos(a) * DRONES.orbit, p.z + Math.sin(a) * DRONES.orbit, step);
+      moveTo(d, p.x + dcos(a) * DRONES.orbit, p.z + dsin(a) * DRONES.orbit, step);
     }
     // bắn tia nhỏ vào tàu địch gần nhất
     d.cd -= dt;
@@ -98,7 +98,7 @@ export function stepDrones(state: GameState, dt: number): void {
     let t = null, td: number = DRONES.fireRange;
     for (const o of state.ships) {
       if (!targetable(o) || !hostile(state, p, o)) continue;
-      const dd = Math.hypot(o.x - d.x, o.z - d.z) - o.cls.radius * 0.5;
+      const dd = hypot(o.x - d.x, o.z - d.z) - o.cls.radius * 0.5;
       if (dd < td) {
         td = dd;
         t = o;
@@ -107,9 +107,9 @@ export function stepDrones(state: GameState, dt: number): void {
     if (!t) return;
     d.cd = DRONES.cooldown;
     const W = WEAPONS.drone_laser!, a = heading(t.x - d.x, t.z - d.z), v = DRONES.projectileSpeed;
-    const dist = Math.hypot(t.x - d.x, t.z - d.z);
+    const dist = hypot(t.x - d.x, t.z - d.z);
     state.projectiles.push({
-      id: state.nextId++, ownerId: p.id, faction: "player", x: d.x, z: d.z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, age: 0, life: dist / v + 0.15,
+      id: state.nextId++, ownerId: p.id, faction: "player", x: d.x, z: d.z, vx: dsin(a) * v, vz: dcos(a) * v, age: 0, life: dist / v + 0.15,
       damage: L.damage * (1 + state.mods.damage), armorPen: W.armorPen, weaponId: "drone_laser", lob: false, aoe: 0,
       crit: BALANCE.combat.critChance + state.mods.crit, statuses: [], vsSlowed: 0,
     });

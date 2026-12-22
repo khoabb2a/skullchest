@@ -3,7 +3,7 @@ import { SHIPS } from "../data/ships";
 import { STAGE_RESPAWNS, SWEEP_RADIUS, type StageDef } from "../data/stages";
 import type { CargoKind } from "../data/types";
 import { isCargo, spawnShip } from "./actions";
-import { TAU } from "./math";
+import { datan2, dcos, dsin, hypot, TAU } from "./math";
 import type { GameState, Ship, StageState } from "./state";
 import { freeSeaPoint, islandRadiusAt } from "./world";
 import { chargeUlt } from "./ultimate";
@@ -42,9 +42,9 @@ export function setupStage(state: GameState): void {
     for (let k = 0; k < n; k++) {
       const a = I.dockAngle + Math.PI / n + (k / n) * TAU;
       const r = islandRadiusAt(I, a) + 1.3;
-      const t = spawnShip(state, SHIPS.fort_tower!, [I.x + Math.cos(a) * r, I.z + Math.sin(a) * r]);
+      const t = spawnShip(state, SHIPS.fort_tower!, [I.x + dcos(a) * r, I.z + dsin(a) * r]);
       t.v = 0;
-      t.a = Math.atan2(Math.cos(a), Math.sin(a));
+      t.a = datan2(dcos(a), dsin(a));
       S.targets.push(t.id);
     }
   }
@@ -90,8 +90,8 @@ function stepEndless(state: GameState): void {
   S.waveIds = list.map((id, k) => {
     const base = SHIPS[id]!;
     const a = (k / list.length) * TAU;
-    const s = spawnShip(state, { ...base, maxHp: Math.round(base.maxHp * hp) }, [cx + Math.cos(a) * 3.5 * Math.min(1, k), cz + Math.sin(a) * 3.5 * Math.min(1, k)]);
-    s.a = Math.atan2(p.x - s.x, p.z - s.z);
+    const s = spawnShip(state, { ...base, maxHp: Math.round(base.maxHp * hp) }, [cx + dcos(a) * 3.5 * Math.min(1, k), cz + dsin(a) * 3.5 * Math.min(1, k)]);
+    s.a = datan2(p.x - s.x, p.z - s.z);
     if (s.cls.carrier) spawnCarrier(state, s);
     return s.id;
   });
@@ -106,8 +106,8 @@ function spawnWave(state: GameState): void {
   const [cx, cz] = freeSeaPoint(state.rng, state.islands, state.radius * 0.55, state.radius - 10, p.x, p.z, state.radius * 0.6);
   S.waveIds = list.map((id, k) => {
     const a = (k / Math.max(1, list.length)) * TAU;
-    const s = spawnShip(state, SHIPS[id]!, [cx + Math.cos(a) * 3.5 * Math.min(1, k), cz + Math.sin(a) * 3.5 * Math.min(1, k)]);
-    s.a = Math.atan2(p.x - s.x, p.z - s.z);
+    const s = spawnShip(state, SHIPS[id]!, [cx + dcos(a) * 3.5 * Math.min(1, k), cz + dsin(a) * 3.5 * Math.min(1, k)]);
+    s.a = datan2(p.x - s.x, p.z - s.z);
     if (s.cls.carrier) spawnCarrier(state, s);
     return s.id;
   });
@@ -186,7 +186,7 @@ function win(state: GameState): void {
   state.cargo = [];
   for (let i = state.loot.length - 1; i >= 0; i--) {
     const L = state.loot[i]!;
-    if (isCargo(L.kind) && Math.hypot(L.x - p.x, L.z - p.z) < SWEEP_RADIUS) {
+    if (isCargo(L.kind) && hypot(L.x - p.x, L.z - p.z) < SWEEP_RADIUS) {
       S.swept.push(L.kind as CargoKind);
       state.loot.splice(i, 1);
     }

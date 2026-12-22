@@ -1,6 +1,7 @@
 import { QUESTS, type QuestDef, type QuestKind } from "../data/quests";
 import type { Profile } from "./profile";
 import type { GameState } from "./state";
+import { hypot } from "./math";
 
 // Nhật ký thuyền trưởng: tiến độ nhiệm vụ dẫn dắt. Nhiệm vụ trong trận đếm dồn qua các màn (bộ đếm trong hồ sơ,
 // cộng khi hết màn); khi đang chơi thì cộng thêm phần của màn hiện tại (live) để HUD báo ngay.
@@ -66,7 +67,7 @@ export function questTarget(state: GameState, q: QuestDef | null): string | null
   let best = "";
   let bd = Infinity;
   const consider = (id: string, x: number, z: number): void => {
-    const d = Math.hypot(x - p.x, z - p.z);
+    const d = hypot(x - p.x, z - p.z);
     if (d < bd) {
       bd = d;
       best = id;

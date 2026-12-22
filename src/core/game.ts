@@ -5,10 +5,10 @@ import { refreshPlayer, skillCooldown } from "./cards";
 import { autoFire, hostile, stepMines, stepProjectiles, stepStatuses, targetable } from "./combat";
 import { WEAPONS } from "../data/weapons";
 import { addMapPiece, planHappenings, stepHappenings } from "./happen";
-import { angDiff, heading, makeRng } from "./math";
+import { angDiff, dcos, dsin, heading, hypot, makeRng } from "./math";
 import { defaultLoadout } from "./profile";
 import { avoidHeading, createShip, maxSpeed, nearIsland, randomTarget, steerManual, steerToward } from "./ship";
-import type { GameState, Loadout, PlayerInput, Ship, SkillId } from "./state";
+import { emptyInput, type GameState, type Loadout, type PlayerInput, type Ship, type SkillId } from "./state";
 import { newStageState, setupStage, stageDelivered, stepStage } from "./stage";
 import { generateIslands, islandDistance, OPEN_SEA } from "./world";
 import { hitter, stepStrikes, stepUltimate } from "./ultimate";
@@ -27,6 +27,8 @@ export interface NewGameOptions {
   loadout?: Loadout;
   /** Màn chơi (bản đồ, mục tiêu, địch theo màn). Bỏ trống = biển mở (Biển êm). */
   stage?: StageDef;
+  /** Chơi chung: cấu hình tàu của người chơi thứ hai (đồng đội). */
+  ally?: Loadout;
 }
 
 export function createGame(opts: NewGameOptions = {}): GameState {
@@ -70,6 +72,12 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     hazard: { id: null, next: 0, storm: 0, warned: false, zones: [] },
     drones: [],
     extraLives: 0,
+    ally: null,
+    allyLoadout: null,
+    allyRespawn: 0,
+    allyUlt: { charge: 0, time: 0, tick: 0, x: 0, z: 0, target: -1, left: 0, used: 0 },
+    allySurge: 0,
+    allySurgeCd: 0,
     carriers: [],
     focusId: null,
     xp: 0,
@@ -101,6 +109,13 @@ export function createGame(opts: NewGameOptions = {}): GameState {
   };
   refreshPlayer(state);
   player.hp = player.cls.maxHp;
+  if (opts.ally) {
+    const A = opts.ally;
+    const ally = createShip(state.nextId++, A.ship, home.dockX + 2.6, home.dockZ + 1, 0, A.weapons, A.weaponLevel);
+    state.ally = ally;
+    state.allyLoadout = A;
+    state.ships.push(ally);
+  }
   state.happen = planHappenings(state);
   if (state.stage) setupStage(state);
   else for (let i = 0; i < BALANCE.spawn.merchants; i++) spawnShip(state, SHIPS.merchant!);
@@ -110,7 +125,7 @@ export function createGame(opts: NewGameOptions = {}): GameState {
 }
 
 /** Một bước mô phỏng cố định. Sự kiện cho phần vẽ/âm thanh nằm trong state.events (xóa đầu mỗi bước). */
-export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.fixedDt): void {
+export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.fixedDt, allyInput: PlayerInput | null = null): void {
   state.events.length = 0;
   if (state.over) return;
   state.t += dt;
@@ -119,10 +134,13 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
     return;
   }
   if (input.focusId !== null) state.focusId = input.focusId;
+  if (allyInput && allyInput.focusId !== null) state.focusId = allyInput.focusId;
   state.calm += dt;
 
   stepPlayer(state, input, dt);
-  for (const s of state.ships) if (s !== state.player) stepAi(state, s, dt);
+  if (state.ally) stepAlly(state, allyInput ?? emptyInput(), dt);
+  stepDocks(state, dt);
+  for (const s of state.ships) if (s !== state.player && s !== state.ally) stepAi(state, s, dt);
   stepHappenings(state, dt);
   stepHazard(state, dt);
   stepDrones(state, dt);
@@ -166,20 +184,20 @@ export function endRun(state: GameState): void {
  * húc đầu đứng im. Lao gần như thẳng vào bờ thì chọn phía tiếp tuyến gần mũi tàu hiện tại.
  */
 function coastAssist(state: GameState, s: Ship, want: number): number {
-  let dx = Math.sin(want), dz = Math.cos(want);
+  let dx = dsin(want), dz = dcos(want);
   for (const I of state.islands) {
     if (islandDistance(I, s.x, s.z) > BALANCE.steer.coastAssist) continue;
-    const L = Math.hypot(s.x - I.x, s.z - I.z) || 1;
+    const L = hypot(s.x - I.x, s.z - I.z) || 1;
     const nx = (s.x - I.x) / L, nz = (s.z - I.z) / L;
     const dot = dx * nx + dz * nz;
     if (dot >= 0) continue;
     let tx = dx - nx * dot, tz = dz - nz * dot;
-    if (Math.hypot(tx, tz) < 0.2) {
-      const side = Math.sign(Math.sin(s.a) * -nz + Math.cos(s.a) * nx) || 1;
+    if (hypot(tx, tz) < 0.2) {
+      const side = Math.sign(dsin(s.a) * -nz + dcos(s.a) * nx) || 1;
       tx = -nz * side;
       tz = nx * side;
     }
-    const k = Math.hypot(tx, tz) || 1;
+    const k = hypot(tx, tz) || 1;
     dx = tx / k;
     dz = tz / k;
   }
@@ -200,23 +218,7 @@ function stepPlayer(state: GameState, input: PlayerInput, dt: number): void {
     return;
   }
 
-  let hard: boolean;
-  const mv = input.move;
-  const m = mv ? Math.min(1, Math.hypot(mv.x, mv.z)) : 0;
-  if (mv && m > 0.01) {
-    // lái theo hướng: quay mũi về hướng muốn đi; lệch nhiều thì tự giảm ga để vòng quay hẹp lại
-    const want = coastAssist(state, p, heading(mv.x, mv.z));
-    const off = Math.abs(angDiff(p.a, want));
-    const S = BALANCE.steer;
-    const k = off > S.sharpTurn ? S.sharpTurnSpeed : 1 - (off / S.sharpTurn) * S.turnSlow;
-    hard = steerToward(state, p, want, maxSpeed(state, p) * m * k, dt);
-  } else if (input.target) {
-    const dx = input.target.x - p.x, dz = input.target.z - p.z;
-    const d = Math.hypot(dx, dz);
-    hard = d > 1.2 ? steerToward(state, p, coastAssist(state, p, heading(dx, dz)), d > 3 ? 99 : 1.2, dt) : steerToward(state, p, p.a, 0, dt);
-  } else {
-    hard = steerManual(state, p, input.turn, input.throttle, dt);
-  }
+  const hard = drive(state, p, input, dt);
   if (hard) {
     damageShip(state, p, BALANCE.ship.rockDamage);
     state.events.push({ type: "rock" });
@@ -228,7 +230,66 @@ function stepPlayer(state: GameState, input: PlayerInput, dt: number): void {
   // Thợ mộc: tự hồi máu khi không giao tranh
   if (state.mods.regen > 0 && state.calm > BALANCE.ship.calmRegenAfter && p.hp < p.cls.maxHp)
     p.hp = Math.min(p.cls.maxHp, p.hp + p.cls.maxHp * state.mods.regen * dt);
-  stepDocks(state, dt);
+}
+
+/** Lái một tàu theo đầu vào (hướng cần lái, điểm chuột, hoặc ga + bánh lái). Trả về true nếu va đá. */
+function drive(state: GameState, p: Ship, input: PlayerInput, dt: number): boolean {
+  const mv = input.move;
+  const m = mv ? Math.min(1, hypot(mv.x, mv.z)) : 0;
+  if (mv && m > 0.01) {
+    // lái theo hướng: quay mũi về hướng muốn đi; lệch nhiều thì tự giảm ga để vòng quay hẹp lại
+    const want = coastAssist(state, p, heading(mv.x, mv.z));
+    const off = Math.abs(angDiff(p.a, want));
+    const S = BALANCE.steer;
+    const k = off > S.sharpTurn ? S.sharpTurnSpeed : 1 - (off / S.sharpTurn) * S.turnSlow;
+    return steerToward(state, p, want, maxSpeed(state, p) * m * k, dt);
+  }
+  if (input.target) {
+    const dx = input.target.x - p.x, dz = input.target.z - p.z;
+    const d = hypot(dx, dz);
+    return d > 1.2 ? steerToward(state, p, coastAssist(state, p, heading(dx, dz)), d > 3 ? 99 : 1.2, dt) : steerToward(state, p, p.a, 0, dt);
+  }
+  return steerManual(state, p, input.turn, input.throttle, dt);
+}
+
+/** Đồng đội (chơi chung): lái theo đầu vào thứ hai, tự bắn, chìm thì về Hang ổ hồi sinh. Hàng nhặt được vào kho chung. */
+function stepAlly(state: GameState, input: PlayerInput, dt: number): void {
+  const a = state.ally!;
+  a.invuln = Math.max(0, a.invuln - dt);
+  state.allySurge = Math.max(0, state.allySurge - dt);
+  state.allySurgeCd = Math.max(0, state.allySurgeCd - dt);
+  if (!a.alive || a.sinking > 0) {
+    state.allyRespawn -= dt;
+    if (state.allyRespawn <= 0 && a.sinking > 0) {
+      a.sinking = 0;
+      a.alive = true;
+      a.hp = a.cls.maxHp;
+      a.shield = a.shieldMax;
+      a.statuses = [];
+      a.x = state.home.dockX + 2.6;
+      a.z = state.home.dockZ + 1;
+      a.a = 0;
+      a.v = 0;
+      a.invuln = BALANCE.respawn.invuln;
+    }
+    return;
+  }
+  if (drive(state, a, input, dt)) damageShip(state, a, BALANCE.ship.rockDamage);
+  if (input.skills.includes("windSurge") && state.allySurgeCd <= 0) {
+    state.allySurge = BALANCE.skills.windSurge.duration;
+    state.allySurgeCd = skillMax(state, "windSurge");
+    a.statuses = a.statuses.filter((st) => st.type !== "torn_sails");
+  }
+  autoFire(state, a, dt);
+  if (a.weapons.some((w) => w.hasTarget)) state.calm = 0;
+}
+
+/** Tàu phe ta mà tàu địch s nhắm: tàu gần hơn giữa người chơi và đồng đội (đang nổi). */
+function targetFor(state: GameState, s: Ship): Ship {
+  const p = state.player, a = state.ally;
+  if (!a || !a.alive || a.sinking > 0) return p;
+  if (!p.alive || p.sinking > 0) return a;
+  return hypot(a.x - s.x, a.z - s.z) < hypot(p.x - s.x, p.z - s.z) ? a : p;
 }
 
 /** Thời gian hồi đầy của một kỹ năng sau thẻ Thủy thủ lành nghề (HUD dùng để vẽ vòng hồi chiêu). */
@@ -279,7 +340,7 @@ function barrage(state: GameState): boolean {
   let bd = B.range;
   for (const o of state.ships) {
     if (!targetable(o) || !hostile(state, p, o)) continue;
-    const d = Math.hypot(o.x - p.x, o.z - p.z);
+    const d = hypot(o.x - p.x, o.z - p.z);
     if (state.focusId === o.id && d <= B.range) {
       t = o;
       break;
@@ -293,7 +354,7 @@ function barrage(state: GameState): boolean {
   const W = WEAPONS.mortar!;
   for (let i = 0; i < B.shells; i++) {
     const a = state.rng.range(0, Math.PI * 2), r = i === 0 ? 0 : state.rng.range(0.4, B.spread);
-    const tx = t.x + Math.cos(a) * r, tz = t.z + Math.sin(a) * r;
+    const tx = t.x + dcos(a) * r, tz = t.z + dsin(a) * r;
     const flight = state.rng.range(B.minFlight, B.maxFlight);
     state.projectiles.push({
       id: state.nextId++, ownerId: p.id, faction: "player", x: p.x, z: p.z,
@@ -312,11 +373,12 @@ function bank(state: GameState, gold: number): void {
 }
 
 function stepDocks(state: GameState, dt: number): void {
-  const p = state.player;
+  const crew = [state.player, state.ally].filter((o): o is Ship => !!o && o.alive && o.sinking === 0);
+  if (!crew.length) return;
   const C = BALANCE.cargo;
   // chất rương ở bến đảo kho báu
-  const dock = state.islands.find((I) => I.kind === "treasure" && I.chests > 0 && nearIsland(I, p.x, p.z, C.dockRadius));
-  if (dock && p.v < C.dockMaxSpeed) {
+  const dock = state.islands.find((I) => I.kind === "treasure" && I.chests > 0 && crew.some((p) => p.v < C.dockMaxSpeed && nearIsland(I, p.x, p.z, C.dockRadius)));
+  if (dock) {
     state.loadTimer += dt;
     if (state.loadTimer >= C.loadInterval) {
       state.loadTimer = 0;
@@ -329,7 +391,7 @@ function stepDocks(state: GameState, dt: number): void {
   } else state.loadTimer = 0;
 
   // cất hàng ở Hang ổ (Bến cảng mở rộng cất nhanh hơn; Kế toán cộng vàng)
-  const atHome = nearIsland(state.home, p.x, p.z, C.dockRadius + 0.3) && p.v < C.dockMaxSpeed + 0.6;
+  const atHome = crew.some((p) => nearIsland(state.home, p.x, p.z, C.dockRadius + 0.3) && p.v < C.dockMaxSpeed + 0.6);
   if (atHome && state.cargo.length > 0) {
     state.unloadTimer += dt;
     if (state.unloadTimer >= C.unloadInterval / state.loadout.unloadMult) {
@@ -357,9 +419,8 @@ function stepDocks(state: GameState, dt: number): void {
   }
 
   // sửa tàu gần Hang ổ
-  if (Math.hypot(p.x - state.home.x, p.z - state.home.z) < state.home.r + 6 && p.hp < p.cls.maxHp) {
-    p.hp = Math.min(p.cls.maxHp, p.hp + BALANCE.ship.homeRepairPerSec * dt);
-  }
+  for (const p of crew)
+    if (hypot(p.x - state.home.x, p.z - state.home.z) < state.home.r + 6 && p.hp < p.cls.maxHp) p.hp = Math.min(p.cls.maxHp, p.hp + BALANCE.ship.homeRepairPerSec * dt);
 }
 
 function stepSinking(state: GameState, dt: number): void {
@@ -368,7 +429,7 @@ function stepSinking(state: GameState, dt: number): void {
     if (s.sinking <= 0) continue;
     s.sinking += dt;
     s.v *= 0.95;
-    if (s !== state.player && s.sinking > 3) {
+    if (s !== state.player && s !== state.ally && s.sinking > 3) {
       s.alive = false;
       state.ships.splice(i, 1);
     }
@@ -388,7 +449,8 @@ function stepLoot(state: GameState, dt: number): void {
       continue;
     }
     if (L.grace > 0 || p.sinking > 0 || !p.alive) continue;
-    if (Math.hypot(L.x - p.x, L.z - p.z) >= R) continue;
+    const al = state.ally, nearAlly = !!al && al.alive && al.sinking === 0 && hypot(L.x - al.x, L.z - al.z) < R;
+    if (hypot(L.x - p.x, L.z - p.z) >= R && !nearAlly) continue;
     collectLoot(state, i);
   }
 }
@@ -424,9 +486,9 @@ export function collectLoot(state: GameState, i: number): boolean {
 function stepAi(state: GameState, s: Ship, dt: number): void {
   // tàu buôn lưu động và Kraken do src/core/happen.ts điều khiển
   if (s.sinking > 0 || s.faction === "trader" || s.faction === "monster" || s.attach) return;
-  const p = state.player;
+  const p = targetFor(state, s);
   const playerUp = p.alive && p.sinking === 0;
-  const dP = Math.hypot(s.x - p.x, s.z - p.z);
+  const dP = hypot(s.x - p.x, s.z - p.z);
 
   if (s.faction === "merchant") {
     const gold = s.cls.id === "gold_ship";
@@ -435,15 +497,15 @@ function stepAi(state: GameState, s: Ship, dt: number): void {
       s.ai.flee -= dt;
       // chạy ra xa người chơi; sát mép bản đồ thì pha thêm hướng vào trong để chạy vòng theo mép
       let fx = s.x - p.x, fz = s.z - p.z;
-      const r = Math.hypot(s.x, s.z), m = BALANCE.fleeEdgeMargin;
+      const r = hypot(s.x, s.z), m = BALANCE.fleeEdgeMargin;
       if (r > state.radius - m && r > 0) {
-        const k = Math.min(1, (r - (state.radius - m)) / m) * 2 * (Math.hypot(fx, fz) || 1);
+        const k = Math.min(1, (r - (state.radius - m)) / m) * 2 * (hypot(fx, fz) || 1);
         fx -= (s.x / r) * k;
         fz -= (s.z / r) * k;
       }
       steerToward(state, s, avoidHeading(state, s, s.x + fx, s.z + fz), s.cls.maxSpeed, dt);
     } else {
-      if (Math.hypot(s.ai.tx - s.x, s.ai.tz - s.z) < 4) randomTarget(state.rng, state, s);
+      if (hypot(s.ai.tx - s.x, s.ai.tz - s.z) < 4) randomTarget(state.rng, state, s);
       steerToward(state, s, avoidHeading(state, s, s.ai.tx, s.ai.tz), s.cls.maxSpeed * 0.6, dt);
     }
     return;
@@ -453,8 +515,8 @@ function stepAi(state: GameState, s: Ship, dt: number): void {
   if (s.ai.guard !== undefined) {
     const g = state.ships.find((o) => o.id === s.ai.guard && o.sinking === 0);
     if (!g) s.ai.guard = undefined;
-    else if (!playerUp || (dP > 16 && Math.hypot(g.x - p.x, g.z - p.z) > 16)) {
-      const bx = g.x - Math.sin(g.a) * 3 + Math.cos(g.a) * s.ai.side * 2.5, bz = g.z - Math.cos(g.a) * 3 - Math.sin(g.a) * s.ai.side * 2.5;
+    else if (!playerUp || (dP > 16 && hypot(g.x - p.x, g.z - p.z) > 16)) {
+      const bx = g.x - dsin(g.a) * 3 + dcos(g.a) * s.ai.side * 2.5, bz = g.z - dcos(g.a) * 3 - dsin(g.a) * s.ai.side * 2.5;
       steerToward(state, s, avoidHeading(state, s, bx, bz), Math.min(s.cls.maxSpeed, g.v + 1.2), dt);
       autoFire(state, s, dt);
       return;
@@ -462,10 +524,10 @@ function stepAi(state: GameState, s: Ship, dt: number): void {
   }
   // hải quân: giữ mình ngang mạn người chơi ở cự ly ~7 để xoay mạn bắn
   if (!playerUp) {
-    if (Math.hypot(s.ai.tx - s.x, s.ai.tz - s.z) < 4) randomTarget(state.rng, state, s);
+    if (hypot(s.ai.tx - s.x, s.ai.tz - s.z) < 4) randomTarget(state.rng, state, s);
     steerToward(state, s, avoidHeading(state, s, s.ai.tx, s.ai.tz), s.cls.maxSpeed * 0.5, dt);
   } else {
-    const rx = -Math.cos(p.a), rz = Math.sin(p.a);
+    const rx = -dcos(p.a), rz = dsin(p.a);
     s.ai.side = (s.x - p.x) * rx + (s.z - p.z) * rz >= 0 ? 1 : -1;
     const K = BALANCE.spawn.navyKeepDistance;
     const tx = p.x + rx * s.ai.side * K, tz = p.z + rz * s.ai.side * K;

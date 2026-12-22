@@ -713,3 +713,13 @@ button.chest:disabled { cursor: default; transform: none; }
 .adBox { max-width: 420px; padding: 16px 18px; text-align: center; display: flex; flex-direction: column; gap: 8px; }
 .adBox .row { justify-content: center; }
 .adLeft { font-size: 46px; color: #5ff0ff; line-height: 1; }
+
+/* chơi chung: phòng chờ, nhãn đồng đội, nút của khách */
+.ov.dlg { display: grid; place-items: center; background: rgba(6, 8, 22, 0.72); z-index: 30; }
+.ov.dlg[hidden] { display: none; }
+.coopBox { max-width: 470px; display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.coopBox .row { justify-content: center; }
+.coopBox input { font: inherit; font-size: 22px; text-transform: uppercase; text-align: center; width: 96px; padding: 4px 6px; }
+.roomCode { font-size: 46px; line-height: 1; letter-spacing: 0.18em; color: #5ff0ff; }
+.tag.mate { color: #5ff0ff; }
+#skills.guest .skill:not([data-skill="windSurge"]) { display: none; }

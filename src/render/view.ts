@@ -129,6 +129,7 @@ export class GameView {
   private ships = new Map<number, ShipView>();
   private turrets: TurretLayer;
   private ultFx: UltFx;
+  private allyUltFx: UltFx;
   private hazardFx: HazardFx;
   /** Drone hộ tống: một InstancedMesh, vị trí vẽ đuổi theo vị trí lõi cho mượt. */
   private droneMesh: THREE.InstancedMesh;
@@ -154,6 +155,8 @@ export class GameView {
   private digFill = flat(new THREE.CircleGeometry(1, 32), 0xffd166);
   private lairK = 0;
   private lastShips: Ship[] = [];
+  /** Chơi chung: id tàu mà camera, góc bắn, hàng chất bám theo (null = tàu ta). */
+  follow: number | null = null;
   private arcKey = "";
   private wake = new Wake();
   /** Hạt bay: vệt khói sau đạn, khói nòng, mảnh gỗ. */
@@ -222,6 +225,7 @@ export class GameView {
     this.mineMesh = new THREE.InstancedMesh(mineGeometry(), litMaterial(), 60);
     this.turrets = new TurretLayer(this.world);
     this.ultFx = new UltFx(this.world, this.overlay, this.sparks, this);
+    this.allyUltFx = new UltFx(this.world, this.overlay, this.sparks, this, true);
     this.hazardFx = new HazardFx(this.world, this.overlay, this.sparks, this);
     const db = new Builder();
     db.cyl(0.26, 0.2, 0.1, 8, 0x5c6a8e);
@@ -311,7 +315,7 @@ export class GameView {
 
   /** Góc bắn quanh tàu người chơi; dựng lại khi lắp vũ khí mới hoặc tầm bắn đổi (thẻ Ống nhòm). */
   private buildArcs(state: GameState): void {
-    const p = state.player;
+    const p = this.me(state);
     const rk = 1 + state.mods.range + (p.cls.passive === "longRange" ? 0.15 : 0);
     const key = p.weapons.map((w) => `${w.hardpointId}:${w.weaponId}`).join(",") + `|${rk.toFixed(3)}`;
     if (key === this.arcKey) return;
@@ -379,11 +383,16 @@ export class GameView {
     return { x: dx / this.dprEff, y: (bufH - dyb) / this.dprEff };
   }
 
+  /** Tàu của máy này: tàu ta, hoặc tàu đồng đội khi máy này là khách trong phòng chơi chung. */
+  private me(state: GameState): Ship {
+    return this.follow !== null && state.ally?.id === this.follow ? state.ally : state.player;
+  }
+
   /** Tìm tàu địch gần điểm chạm (để đánh dấu mục tiêu). */
   pickShip(state: GameState, cx: number, cy: number): number | null {
     let best: number | null = null, bestD = 48;
     for (const s of state.ships) {
-      if (s === state.player || s.sinking > 0) continue;
+      if (s.faction === "player" || s.sinking > 0) continue;
       const p = this.project(s.x, 1, s.z);
       const d = Math.hypot(p.x - cx, p.y - cy);
       if (d < bestD) {
@@ -407,8 +416,8 @@ export class GameView {
   }
 
   /** Tuyệt kỹ vừa kích hoạt. */
-  ultStart(ult: UltId, x: number, z: number, pts: number[]): void {
-    this.ultFx.start(ult, x, z, pts);
+  ultStart(ult: UltId, x: number, z: number, pts: number[], ally = false): void {
+    (ally ? this.allyUltFx : this.ultFx).start(ult, x, z, pts);
   }
 
   /** Thiên thạch chạm đất. */
@@ -457,9 +466,11 @@ export class GameView {
       if (!v) {
         const mk = s.cls.model;
         const monster = mk === "kraken" || mk === "tentacle" ? mk : "";
+        // tàu người chơi (và đồng đội) theo cấp tàu và trang phục của từng người
+        const crewL = s === pl ? state.loadout : s === state.ally ? state.allyLoadout : null;
         const model =
-          mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : mk === "tower" ? monsterModel(makeTower()) : makeShip(s.cls, s === pl ? state.loadout.level : 1, s === pl ? (state.loadout.skin ?? "base") : "base");
-        const ec = s === pl ? playerFlame(mk, state.loadout.skin ?? "base") : engineColor(mk);
+          mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : mk === "tower" ? monsterModel(makeTower()) : makeShip(s.cls, crewL?.level ?? 1, crewL?.skin ?? "base");
+        const ec = crewL ? playerFlame(mk, crewL.skin ?? "base") : engineColor(mk);
         v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z), fixed: mk === "tower", engines: monster || mk === "tower" ? [] : engineMounts(mk), engineCol: ec, engineHot: ec === PAL.plasma ? PAL.plasmaHot : 0xffe2b8 };
         model.group.rotation.order = "YXZ";
         // khoang phóng dập dềnh cùng nhịp với mẫu hạm
@@ -502,7 +513,7 @@ export class GameView {
       g.rotation.z = Math.sin(t * 1.7 + v.phase) * 0.045 + sink * 0.45;
       g.rotation.x = Math.sin(t * 2.1 + v.phase) * 0.025 - sink * 0.2;
       // vừa hồi sinh (miễn thương): nhấp nháy
-      g.visible = !(s === pl && sink > 2.5) && !(s.invuln > 0 && Math.floor(t * 12) % 2 === 0);
+      g.visible = !((s === pl || s === state.ally) && sink > 2.5) && !(s.invuln > 0 && Math.floor(t * 12) % 2 === 0);
       if (s === pl) {
         const key = state.cargo.join(",");
         if (key !== v.cargoKey) {
@@ -565,6 +576,7 @@ export class GameView {
     for (const id of this.fighterObj.keys()) if (!seen.has(id)) this.fighterObj.delete(id);
     this.turrets.update(state, (id) => this.ships.get(id)?.model.group ?? this.fighterObj.get(id) ?? null, dt);
     this.ultFx.update(state, this.ships.get(state.player.id)?.model.group ?? null, t, dt);
+    if (state.ally) this.allyUltFx.update(state, this.ships.get(state.ally.id)?.model.group ?? null, t, dt);
     this.hazardFx.update(state, t, dt);
     let dn = 0;
     for (const d of state.drones) {
@@ -655,7 +667,7 @@ export class GameView {
 
     this.wake.update(dt);
     this.sparks.update(dt);
-    const p = state.player;
+    const p = this.me(state);
     const pv = this.ships.get(p.id);
     this.birds.update(t, dt, pv?.model.group.position.x ?? p.x, pv?.model.group.position.z ?? p.z);
     this.updateHappenings(state, dt);
