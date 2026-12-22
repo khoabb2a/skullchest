@@ -8,7 +8,7 @@ import { chooseCard, openChoice } from "./core/cards";
 import { createGame, endRun, spawnShip, step, useSkill } from "./core/game";
 import { buyOffer, robTrader } from "./core/happen";
 import { applyCommand, currentStage, defaultLoadout, loadoutFromProfile, parseProfile, runResult, stageResult, stageUnlocked, type Command, type CommandResult, type RunReport } from "./core/profile";
-import { nextStage, stageById } from "./data/stages";
+import { STAGES, nextStage, stageById } from "./data/stages";
 import { currentQuest, questDone, questProgress, questTarget } from "./core/quests";
 import { stageCounts } from "./core/result";
 import { emptyInput, type GameEvent, type GameState, type Loadout, type Ship } from "./core/state";
@@ -35,7 +35,7 @@ import { loadNumber, loadText, saveText } from "./platform/storage";
 import { GameView, type Snapshot } from "./render/view";
 import { Hud } from "./ui/hud";
 import { ICONS } from "./ui/icons";
-import { currentChapter, endReport, HubScreen, MapScreen, showChoice, showStarter, showTrade, stageEndHtml, WorldScreen } from "./ui/screens";
+import { goalText, currentChapter, endReport, HubScreen, MapScreen, showChoice, showStarter, showTrade, stageEndHtml, WorldScreen } from "./ui/screens";
 import { mountScene } from "./ui/maps";
 import { canInstall, enterFullscreen, fullscreenAvailable, initPwa, isStandalone, showInstall } from "./ui/pwa";
 import { REGIONS } from "./data/regions";
@@ -470,7 +470,8 @@ function startStage(id: string): void {
 
 function goalLine(id: string): string {
   const d = stageById(id)!;
-  return d.kind === "raid" ? `chở ${d.goal} món về cảng` : d.kind === "fleet" ? `sống sót qua ${d.goal} đợt` : d.kind === "chase" ? "hạ thuyền vàng" : d.kind === "fort" ? `phá ${d.goal} tháp pháo` : d.kind === "endless" ? "sống sót và ghi điểm" : "hạ mẫu hạm";
+  const t = goalText(d);
+  return t[0]!.toLowerCase() + t.slice(1);
 }
 
 /** Chìm lần cuối: dừng trận, mời xem quảng cáo hồi sinh (đã mua gói bỏ quảng cáo thì hồi sinh luôn, không cần xem). */
@@ -768,8 +769,36 @@ function handleEvents(events: GameEvent[]): void {
         } else showReviveOffer();
         break;
       case "strike":
-        view.ultImpact(e.x, e.z, e.r);
-        sfx.boom(0.6);
+        if (e.kind === "bolt") {
+          view.boltFx(e.x, e.z, e.r);
+          sfx.zap();
+        } else {
+          view.ultImpact(e.x, e.z, e.r);
+          sfx.boom(0.6);
+        }
+        break;
+      case "aim":
+        if (Math.hypot(e.x - p.x, e.z - p.z) < 26) sfx.tick(true);
+        break;
+      case "rail":
+        view.railFx(e.x, e.z, e.a, e.len, e.hit);
+        sfx.beam();
+        break;
+      case "sweep":
+        view.pulse(e.x, e.z, 4, 0xb48aff, 0.5);
+        sfx.zap();
+        break;
+      case "bossFade":
+      case "bossAppear": {
+        const big = !!state.boss;
+        view.ghostFx(e.x, e.z, big);
+        if (big) sfx.horn(e.type === "bossFade" ? 0.55 : 0.75);
+        break;
+      }
+      case "pylons":
+        view.addShake(0.35);
+        sfx.thunder();
+        hud.toast(e.up ? "Trụ khiên dựng lại! Phá trụ lần nữa" : "Khiên sụp! Đánh thẳng vào thân pháo đài", 2.6, true);
         break;
       case "fire": {
         if (e.weaponId === "swivel_gun" || e.weaponId === "spirit_flame") sfx.swivel();
@@ -822,7 +851,7 @@ function handleEvents(events: GameEvent[]): void {
           } else hud.toast(`${coop?.peer?.name ?? "Đồng đội"} nổ tung, trở lại sau ${Math.ceil(state.allyRespawn)} giây`, 2.4, true);
         } else if (e.faction === "merchant") hud.toast("Cướp được tàu buôn!");
         else if (s?.cls.id === "navy_admiral") hud.toast("Đô đốc Sắt đã bị hạ! Chiến lợi phẩm lớn", 3, true);
-        else if (e.faction === "navy") hud.toast("Bắn hạ tàu tuần tra!");
+        else if (e.faction === "navy" && s && !s.attach && s.cls.id !== "ghost_decoy" && s.cls.id !== "fighter") hud.toast(`Bắn hạ ${s.cls.name}!`);
         else if (e.faction === "trader") hud.toast("Tàu buôn lưu động nổ tung, hàng trôi khắp nơi!");
         else if (s?.cls.id === "tentacle") hud.toast("Chặt đứt một xúc tu!", 1.4);
         break;
@@ -965,7 +994,10 @@ function handleEvents(events: GameEvent[]): void {
         break;
       case "wave":
         sfx.horn(0.9);
-        hud.toast(e.n === e.total ? `Đợt cuối ${e.n}/${e.total}!` : `Đợt ${e.n}/${e.total} tới!`, 2.4, true);
+        if (state.stage?.def.kind === "boss") {
+          const id = state.stage.def.waves?.[e.n - 1]?.[0] ?? "";
+          hud.toast(e.n === 1 ? `${SHIPS[id]?.name ?? "Boss"} xuất hiện!` : "Viện binh tới!", 2.6, true);
+        } else hud.toast(e.n === e.total ? `Đợt cuối ${e.n}/${e.total}!` : e.total ? `Đợt ${e.n}/${e.total} tới!` : `Đợt ${e.n} tới!`, 2.4, true);
         break;
       case "towerDown":
         view.addShake(0.35);
@@ -1202,6 +1234,24 @@ Object.assign(window, {
       startStage(id ?? currentStage(profile));
     },
     map: () => toMap(),
+    /** Kiểm thử: mở mọi màn tới trước màn này (gắn 2 sao). */
+    unlock: (id: string) => {
+      for (const d of STAGES) {
+        if (d.id === id) break;
+        profile.campaign.stars[d.id] ??= 2;
+      }
+    },
+    /** Kiểm thử: chạy nhanh trận thêm một số giây (không vẽ), dừng sớm khi điều kiện đúng. */
+    fast: (sec: number, until?: (s: GameState) => boolean) => {
+      for (let i = 0; i < sec * 30 && mode === "play" && !until?.(state); i++) {
+        snapshot();
+        const inp = quantize(emptyInput());
+        recorder?.input(inp);
+        step(state, inp, DT);
+        handleEvents(state.events);
+      }
+      return state.t;
+    },
     /** Kiểm thử: thả một tàu (theo id dòng tàu) cạnh tàu ta; mẫu hạm kèm khoang phóng. */
     spawnNear: (id: string, dx = 8, dz = 6) => {
       const s = spawnShip(state, SHIPS[id]!, [state.player.x + dx, state.player.z + dz]);

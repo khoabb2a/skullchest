@@ -14,7 +14,10 @@ export type CargoKind = "chest" | "crate" | "ironbox";
 export type LootKind = CargoKind | "map" | "pearl" | "shard";
 export type Rarity = "common" | "rare" | "epic";
 /** Hình dạng mô hình để phần vẽ dựng đúng con tàu / quái. */
-export type ModelKind = "sloop" | "brig" | "frigate" | "junk" | "merchant" | "navy" | "captain" | "admiral" | "goldship" | "trader" | "tower" | "kraken" | "tentacle" | "mothership" | "bay" | "fighter";
+export type ModelKind = "sloop" | "brig" | "frigate" | "junk" | "merchant" | "navy" | "captain" | "admiral" | "goldship" | "trader" | "tower" | "kraken" | "tentacle" | "mothership" | "bay" | "fighter"
+  | "ghostskiff" | "bomber" | "sniper" | "mender" | "warden" | "arc" | "ghostship" | "stormfort" | "pylon";
+/** Lối đánh của địch (mặc định: giữ ngang mạn mà bắn). */
+export type FoeAi = "blink" | "charge" | "sniper" | "mender" | "warden";
 /** Nội tại riêng của từng dòng tàu (GDD v2, mục "Tàu"). */
 export type ShipPassive = "lightLoad" | "crowdFire" | "longRange" | "steadyHold";
 /**
@@ -112,6 +115,9 @@ export interface ShipClassDef {
   skill?: SkillId;
   /** Khiên năng lượng tối đa (0 = không có): hấp thụ sát thương trước thân tàu, tự hồi khi ngớt giao tranh. */
   shield?: number;
+  /** Lối đánh riêng của địch (core/foes.ts); boss có kịch bản riêng (core/bosses.ts). */
+  ai?: FoeAi;
+  boss?: "ghost" | "storm";
   /** Mẫu hạm: các khoang phóng gắn quanh thân, thả tiêm kích và tàu tuần tra; còn khoang thì thân có khiên. */
   carrier?: CarrierDef;
   /** Tàu người chơi: tuyệt kỹ (nút lớn, nạp bằng giao tranh). */

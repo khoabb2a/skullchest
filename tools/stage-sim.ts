@@ -45,6 +45,23 @@ function dodge(st: GameState): PlayerInput | null {
     const d = Math.hypot(p.x - Z.x, p.z - Z.z);
     if (Z.kind === "gravity" && d < Z.r * 0.55) return away(Z.x, Z.z, d);
   }
+  // tia ngắm / tia quét: chạy vuông góc ra khỏi đường tia, cùng chiều quay
+  for (const b of st.beams) {
+    if (b.faction === "player") continue;
+    const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz) || 1;
+    if (d > b.len + 2) continue;
+    const off = angDiff(b.a, heading(dx, dz));
+    if (b.kind === "rail" ? Math.abs(off) * d < 1.8 && b.warn > 0 : Math.abs(off) < 0.75) {
+      // off > 0: tàu đang ở phía góc lớn hơn; tia quay dương thì chạy về phía góc lớn
+      const dir = b.kind === "sweep" ? Math.sign(b.spin) || 1 : Math.sign(off) || 1;
+      const a = heading(dx, dz) + dir * 1.35;
+      return { ...emptyInput(), target: { x: p.x + Math.sin(a) * 7, z: p.z + Math.cos(a) * 7 } };
+    }
+  }
+  for (const s of st.strikes) {
+    const d = Math.hypot(p.x - s.x, p.z - s.z);
+    if (s.faction !== "player" && !s.hazard && d < s.r + p.cls.radius + 0.6) return away(s.x, s.z, d);
+  }
   for (const g of st.telegraphs) {
     const d = Math.hypot(p.x - g.x, p.z - g.z);
     if (d < g.r + p.cls.radius + 1) {
@@ -103,7 +120,7 @@ export function playStage(def: StageDef, seed: number, loadout: Loadout, rec?: R
     // tuyệt kỹ: dùng ngay khi đầy và có tàu địch trong 9 đơn vị (Hố Đen, Pháo Đầu Lâu cần địch phía trước)
     if (st.ult.charge >= ULT.max && st.ult.time === 0) {
       const p0 = st.player, u = st.baseCls.ultimate;
-      const foe = st.ships.find((o) => o !== p0 && o.sinking === 0 && !o.hidden && o.faction !== "merchant" && o.faction !== "trader" && Math.hypot(o.x - p0.x, o.z - p0.z) < 9);
+      const foe = st.ships.find((o) => o !== p0 && o.sinking === 0 && !o.hidden && !o.ghost && o.faction !== "merchant" && o.faction !== "trader" && Math.hypot(o.x - p0.x, o.z - p0.z) < 9);
       const ahead = foe && (u === "chain" || u === "meteor" || Math.abs(angDiff(p0.a, heading(foe.x - p0.x, foe.z - p0.z))) < 0.6);
       if (ahead && useUltimate(st)) rec?.action("ult");
     }
@@ -111,7 +128,7 @@ export function playStage(def: StageDef, seed: number, loadout: Loadout, rec?: R
     let input = dodge(st) ?? emptyInput();
     if (!input.target) {
       const hostile = st.ships
-        .filter((s) => s !== p && s.sinking === 0 && !s.hidden && s.faction === "navy")
+        .filter((s) => s !== p && s.sinking === 0 && !s.hidden && !s.ghost && (s.faction === "navy" || s.faction === "monster"))
         .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
       const near = hostile.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 12);
       const full = st.cargo.length >= p.cls.cargoCapacity - 1;
@@ -140,7 +157,16 @@ export function playStage(def: StageDef, seed: number, loadout: Loadout, rec?: R
       } else if (def.kind === "fort") {
         if (near && Math.hypot(near.x - p.x, near.z - p.z) < 9) input = orbit(st, near.x, near.z);
         else if (target) input = orbit(st, target.x, target.z, 7.5);
-      } else if (hostile[0]) input = orbit(st, hostile[0].x, hostile[0].z, p.cls.maxSpeed > 7 ? 8 : 6.5);
+      } else if (def.kind === "boss" && target?.cls.boss === "storm") {
+        // pháo đài: đánh trụ gần nhất, hết trụ thì đánh thân
+        const py = hostile.find((s) => s.attach) ?? target;
+        input = orbit(st, py.x, py.z, 7);
+      } else if (hostile[0]) {
+        // hạ Tàu Khiên và Sửa Chữa trước khi chúng ở gần
+        const pri = hostile.find((s) => (s.cls.ai === "warden" || s.cls.ai === "mender") && Math.hypot(s.x - p.x, s.z - p.z) < 14) ?? hostile[0];
+        if (st.focusId !== pri.id) input.focusId = pri.id;
+        input = { ...orbit(st, pri.x, pri.z, p.cls.maxSpeed > 7 ? 8 : 6.5), focusId: pri.id };
+      }
       else input.target = home;
       // kỹ năng riêng khi có địch gần; Vá tàu khi yếu. Lướt sóng chỉ để thoát thân (máu dưới nửa, phía trước trống),
       // không dùng khi đánh boss: lướt ra xa là mất nhịp bắn.
@@ -164,24 +190,49 @@ export function loadoutFor(ship: string, level: number): Loadout {
   return loadoutFromProfile(p);
 }
 
+/** Cấu hình có lực chiến đúng bằng mức cho trước: cộng đều sát thương, máu, tốc độ bắn như trang bị thật. */
+export function loadoutAt(ship: string, level: number, power: number): Loadout {
+  const base = loadoutFor(ship, level);
+  let lo = 0, hi = 12;
+  const make = (g: number): Loadout => {
+    const L = structuredClone(base);
+    L.mods.damage += g;
+    L.mods.maxHp += g;
+    L.mods.reload += g * 0.7;
+    L.mods.armor += Math.min(40, g * 14);
+    L.mods.crit += Math.min(0.25, g * 0.05);
+    L.drones = level >= 4 ? 2 : 0;
+    return L;
+  };
+  if (combatPower(base) >= power) return base;
+  for (let i = 0; i < 30; i++) {
+    const m = (lo + hi) / 2;
+    if (combatPower(make(m)) < power) lo = m;
+    else hi = m;
+  }
+  return make(hi);
+}
+
 const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN;
 
-console.log("Chương 1 — bot chơi từng màn (4 lần mỗi tàu, tàu cấp theo tiến độ dự kiến):\n");
+console.log("Bot chơi từng màn (4 lần mỗi tàu; chương 1: tàu cấp theo tiến độ, chương sau: đúng lực chiến gợi ý):\n");
 const SHIPS4 = ["sloop", "brig", "frigate", "junk"];
 let bad = 0;
-for (const def of STAGES.filter((s) => !process.env.ONLY || s.id === process.env.ONLY)) {
-  const level = def.n <= 2 ? 1 : def.n <= 5 ? 2 : def.n <= 8 ? 3 : 4;
+const only = process.env.ONLY?.split(",");
+for (const def of STAGES.filter((s) => !only || only.includes(s.id) || only.includes(`c${s.chapter}`))) {
+  const level = def.chapter > 1 ? 4 : def.n <= 2 ? 1 : def.n <= 5 ? 2 : def.n <= 8 ? 3 : 4;
   const parts: string[] = [];
   for (const ship of SHIPS4) {
-    const logs = [1, 2, 3, 4].map((k) => playStage(def, 7000 + def.n * 31 + k, loadoutFor(ship, level)));
+    const logs = [1, 2, 3, 4].map((k) => playStage(def, 7000 + def.chapter * 1000 - 1000 + def.n * 31 + k, def.chapter > 1 ? loadoutAt(ship, level, def.power) : loadoutFor(ship, level)));
     const wins = logs.filter((l) => l.won);
     const t = median(wins.map((l) => l.time));
-    parts.push(`${SHIPS[ship]!.name.split(" ")[0]} ${wins.length}/4 thắng · ${Number.isFinite(t) ? Math.round(t) + "s" : "—"} · ${median(logs.map((l) => l.stars))}★ · lên cấp ${median(logs.map((l) => l.levels))}`);
+    parts.push(`${ship.slice(0, 4)} ${wins.length}/4 · ${Number.isFinite(t) ? Math.round(t) + "s" : "—"} · ${median(logs.map((l) => l.stars))}★ · nổ ${logs.map((l) => l.st.stats.timesSunk).join("")} · máu ${Math.round(100 * median(logs.map((l) => l.st.stage!.hpAtEnd)))}% · lv ${median(logs.map((l) => l.levels))}`);
     if (wins.length < 2) bad++;
   }
   console.log(`${def.id.padEnd(5)} ${def.name.padEnd(18)} (tàu cấp ${level}, ${def.time}s): ${parts.join(" | ")}`);
 }
 
+if (process.env.QUICK) process.exit(0);
 console.log("\nCả chương với hồ sơ (Xuồng, bot tiêu tiền qua lệnh, mỗi màn chơi tới khi thắng, tối đa 3 lần):");
 function spend(prof: { p: Profile }): string[] {
   const did: string[] = [];

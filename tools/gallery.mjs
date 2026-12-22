@@ -68,6 +68,37 @@ try {
   await page.waitForTimeout(1200);
   await shot("ships");
 
+  // địch chương 2–4 và boss
+  await ev(() => window.__rdl.start(false));
+  await page.waitForTimeout(300);
+  await ev(() => {
+    const st = window.__rdl.state, p = st.player;
+    p.x = 0;
+    p.z = 60;
+    p.a = Math.PI / 2;
+    st.islands = st.islands.filter((I) => Math.hypot(I.x, I.z - 60) > 26);
+    st.ships = [p];
+    st.loot = [];
+    st.happen.whale = st.happen.trader = st.happen.kraken = null;
+    for (const [id, x, z] of [["ghost_skiff", -12, 50], ["bomber", -6, 50], ["sniper", 0, 50], ["mender", 6, 50], ["warden", 12, 50], ["arc_frigate", -12, 58], ["ghost_ship", -9, 68], ["storm_fort", 7, 66]]) {
+      const s = window.__rdl.spawn({ ...window.__rdl.ships[id] }, x, z);
+      s.a = Math.PI / 2 + 0.25;
+      s.v = 0;
+      if (id === "storm_fort") {
+        s.a = 0;
+        for (const [ox, oz] of s.cls.carrier.bays) {
+          const b = window.__rdl.spawn({ ...window.__rdl.ships.storm_pylon }, x - ox, z + oz);
+          b.a = 0;
+          b.v = 0;
+          b.attach = { to: s.id, x: ox, z: oz };
+        }
+      }
+    }
+    st.over = true;
+  });
+  await page.waitForTimeout(1200);
+  await shot("foes");
+
   // Kraken: giai đoạn 1 (xúc tu) rồi giai đoạn 2 (đầu nổi, xoáy nước)
   await ev(() => window.__rdl.start(false));
   await page.waitForTimeout(300);

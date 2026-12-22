@@ -1,4 +1,5 @@
 import { BALANCE } from "./balance";
+import { FOES } from "./foes";
 import type { HardpointDef, ShipClassDef, SkillId } from "./types";
 
 /** Tên, mô tả, biểu tượng của kỹ năng (nút kỹ năng, màn chọn tàu, Xưởng). */
@@ -412,3 +413,4 @@ export const SHIPS: Record<string, ShipClassDef> = {
     xp: 2,
   },
 };
+Object.assign(SHIPS, FOES);

@@ -155,6 +155,22 @@ export const ENEMY_WEAPONS: Record<string, WeaponDef> = {
     id: "fighter_laser", name: "Tia tiêm kích", rarity: "common", tags: [], allowed: [],
     damage: 7, count: 1, spreadDeg: 3, armorPen: 2, range: 6, cooldown: 1.1, projectileSpeed: 16, look: "ball", desc: "Tia nhỏ của tiêm kích",
   },
+  ghost_gun: {
+    id: "ghost_gun", name: "Pháo u linh", rarity: "common", tags: [], allowed: [],
+    damage: 21, count: 1, spreadDeg: 3, armorPen: 6, range: 10.5, cooldown: 1.9, projectileSpeed: 13, look: "ball", desc: "Đạn lục của tàu ma",
+  },
+  ghost_cannon: {
+    id: "ghost_cannon", name: "Đại pháo u linh", rarity: "common", tags: [], allowed: [],
+    damage: 40, count: 1, spreadDeg: 2, armorPen: 14, range: 12, cooldown: 3.2, projectileSpeed: 11, look: "ball", desc: "Phát nặng của Tàu Ma",
+  },
+  arc_gun: {
+    id: "arc_gun", name: "Pháo sấm", rarity: "common", tags: [], allowed: [],
+    damage: 24, count: 1, spreadDeg: 2, armorPen: 6, range: 11.5, cooldown: 2.4, projectileSpeed: 15, status: { type: "shock", chance: 0.3, duration: 0.9 }, look: "chain", desc: "30% gây Tê liệt: khẩu pháo ngừng nạp",
+  },
+  orb: {
+    id: "orb", name: "Cầu năng lượng", rarity: "common", tags: [], allowed: [],
+    damage: 15, count: 1, spreadDeg: 0, armorPen: 4, range: 22, cooldown: 9, projectileSpeed: 5.4, look: "ball", desc: "Cầu sáng bay chậm, xếp thành vòng",
+  },
   fort_gun: {
     id: "fort_gun", name: "Pháo tháp", rarity: "common", tags: ["blackpowder"], allowed: ["deck"],
     damage: 14, count: 1, spreadDeg: 4, armorPen: 4, range: 9, cooldown: 1.6, projectileSpeed: 15, look: "ball",

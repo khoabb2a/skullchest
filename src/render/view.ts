@@ -8,7 +8,7 @@ import { Builder } from "./builder";
 import { FxLayer } from "./fxlayer";
 import { makeIsland, type HomeLevels, type IslandModel } from "./islands";
 import { Birds } from "./life";
-import { flashMaterial, glowUniforms, litMaterial } from "./materials";
+import { ghostMaterial, flashMaterial, glowUniforms, litMaterial } from "./materials";
 import { Sparks } from "./sparks";
 import { makeKrakenHead, makeTentacle, makeTower, makeTreasureMark, makeWhale, mineGeometry, projectileGeometry } from "./monsters";
 import { PAL } from "./palette";
@@ -16,10 +16,11 @@ import { PixelRenderer } from "./pixel";
 import { engineColor, engineMounts, fighterGeometry, hullLength, makeLoot, makeShip, makeStack, playerFlame, type ShipModel } from "./ships";
 import { TurretLayer } from "./turrets";
 import { UltFx } from "./ultfx";
+import { FoeFx } from "./foefx";
 import { HazardFx } from "./hazardfx";
 import type { UltId } from "../data/ultimates";
 import { Wake } from "./wake";
-import { makeWater, type WaterMesh } from "./water";
+import { makeWater, SPACE_TONES, type WaterMesh } from "./water";
 
 // Phần vẽ chỉ đọc trạng thái lõi, không quyết định luật chơi.
 
@@ -51,6 +52,8 @@ interface ShipView {
   len: number;
   /** Miệng phun động cơ (toạ độ cục bộ) và màu lửa theo phe. */
   engines: { x: number; y: number; z: number; r: number }[];
+  /** Đang hoá bóng: không vẽ viền. */
+  ghost: boolean;
   engineCol: number;
   engineHot: number;
   /** Đầu Kraken / xúc tu: nhô lên hụp xuống theo rise, không vệt sóng. */
@@ -131,6 +134,8 @@ export class GameView {
   private ultFx: UltFx;
   private allyUltFx: UltFx;
   private hazardFx: HazardFx;
+  private foeFx: FoeFx;
+  private deepCol: number = PAL.deep;
   /** Drone hộ tống: một InstancedMesh, vị trí vẽ đuổi theo vị trí lõi cho mượt. */
   private droneMesh: THREE.InstancedMesh;
   private readonly dronePos = new Map<number, THREE.Vector3>();
@@ -227,6 +232,7 @@ export class GameView {
     this.ultFx = new UltFx(this.world, this.overlay, this.sparks, this);
     this.allyUltFx = new UltFx(this.world, this.overlay, this.sparks, this, true);
     this.hazardFx = new HazardFx(this.world, this.overlay, this.sparks, this);
+    this.foeFx = new FoeFx(this.world, this.overlay, this.sparks, this);
     const db = new Builder();
     db.cyl(0.26, 0.2, 0.1, 8, 0x5c6a8e);
     db.cyl(0.12, 0.16, 0.12, 8, PAL.plasma, { y: 0.1 }, 2.0);
@@ -283,7 +289,9 @@ export class GameView {
     for (const g of this.lootMeshes.values()) this.world.remove(g);
     this.lootMeshes.clear();
     if (this.water) this.scene.remove(this.water);
-    this.water = makeWater(state.islands);
+    const tone = state.stage?.def.tone ?? state.stage?.def.chapter ?? 0;
+    this.deepCol = SPACE_TONES[tone]?.[0] ?? PAL.deep;
+    this.water = makeWater(state.islands, tone);
     this.scene.add(this.water);
     for (const I of state.islands) {
       const m = makeIsland(I, I.kind === "home" ? home : {});
@@ -471,7 +479,7 @@ export class GameView {
         const model =
           mk === "kraken" ? monsterModel(makeKrakenHead()) : mk === "tentacle" ? monsterModel(makeTentacle(s.id)) : mk === "tower" ? monsterModel(makeTower()) : makeShip(s.cls, crewL?.level ?? 1, crewL?.skin ?? "base");
         const ec = crewL ? playerFlame(mk, crewL.skin ?? "base") : engineColor(mk);
-        v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z), fixed: mk === "tower", engines: monster || mk === "tower" ? [] : engineMounts(mk), engineCol: ec, engineHot: ec === PAL.plasma ? PAL.plasmaHot : 0xffe2b8 };
+        v = { model, cargoKey: "", stack: null, wakeAcc: 0, phase: Math.random() * 6, len: hullLength(mk), monster, face: Math.atan2(pl.x - s.x, pl.z - s.z), fixed: mk === "tower" || mk === "stormfort" || mk === "pylon", ghost: false, engines: monster || mk === "tower" ? [] : engineMounts(mk), engineCol: ec, engineHot: ec === PAL.plasma ? PAL.plasmaHot : 0xffe2b8 };
         model.group.rotation.order = "YXZ";
         // khoang phóng dập dềnh cùng nhịp với mẫu hạm
         if (s.attach) v.phase = this.ships.get(s.attach.to)?.phase ?? v.phase;
@@ -484,7 +492,9 @@ export class GameView {
       const a = p0 ? p0.a + angLerp(p0.a, s.a) * alpha : s.a;
       const g = v.model.group;
       const sink = s.sinking;
-      v.model.body.material = s.hitFlash > 0 ? flashMaterial() : litMaterial();
+      v.model.body.material = s.ghost ? ghostMaterial() : s.hitFlash > 0 ? flashMaterial() : litMaterial();
+      v.model.body.castShadow = !s.ghost && !s.attach;
+      v.ghost = s.ghost;
       if (v.monster) {
         // quái quay dần về phía tàu người chơi, nhô lên theo rise, chìm hẳn khi chết
         const want = Math.atan2(pl.x - s.x, pl.z - s.z);
@@ -578,6 +588,7 @@ export class GameView {
     this.ultFx.update(state, this.ships.get(state.player.id)?.model.group ?? null, t, dt);
     if (state.ally) this.allyUltFx.update(state, this.ships.get(state.ally.id)?.model.group ?? null, t, dt);
     this.hazardFx.update(state, t, dt);
+    this.foeFx.update(state, (id) => this.ships.get(id)?.model.group ?? null, t, dt);
     let dn = 0;
     for (const d of state.drones) {
       let v = this.dronePos.get(d.id);
@@ -724,7 +735,7 @@ export class GameView {
       let n = 0;
       for (const s of this.lastShips) {
         if (n >= S.length) break;
-        if (s.sinking > 0 || s.hidden || s.faction === "monster") continue;
+        if (s.sinking > 0 || s.hidden || s.ghost || s.faction === "monster") continue;
         S[n++]!.set(s.x, s.z, s.cls.radius * 1.9, s.faction === "player" ? 1 : -1);
       }
       u.uSN!.value = n;
@@ -745,12 +756,26 @@ export class GameView {
     const dist = (yc: number): number => -(C.y + this.camU.y * yc) / f.y;
     const d0 = dist(this.camera.bottom), d1 = dist(this.camera.top);
     this.renderer.info.reset();
-    this.px.render(this.scene, this.overlay, this.camera, this.water ? [this.water, this.wake.mesh, this.sparks.mesh] : [this.wake.mesh, this.sparks.mesh], {
+    const noLine: THREE.Object3D[] = this.water ? [this.water, this.wake.mesh, this.sparks.mesh] : [this.wake.mesh, this.sparks.mesh];
+    for (const v of this.ships.values()) if (v.ghost) noLine.push(v.model.group);
+    this.px.render(this.scene, this.overlay, this.camera, noLine, {
       a: (d0 - NEAR) / range,
       b: (d1 - d0) / range,
       range,
       sinPitch: sinP,
     });
+  }
+
+  railFx(x: number, z: number, a: number, len: number, hit: boolean): void {
+    this.foeFx.rail(x, z, a, len, hit);
+  }
+
+  boltFx(x: number, z: number, r: number): void {
+    this.foeFx.bolt(x, z, r);
+  }
+
+  ghostFx(x: number, z: number, big: boolean): void {
+    this.foeFx.ghost(x, z, big);
   }
 
   /** Trúng thân tàu: mảnh gỗ văng (chí mạng văng nhiều hơn). */
@@ -935,7 +960,7 @@ export class GameView {
     }
     this.wake.material.uniforms.uNight!.value = night;
     this.sparks.material.uniforms.uNight!.value = night;
-    (this.scene.background as THREE.Color).setHex(PAL.deep).lerp(this.skyCol.setHex(0x101a3e), night);
+    (this.scene.background as THREE.Color).setHex(this.deepCol).lerp(this.skyCol.setHex(0x101a3e), night);
   }
 
   /** Số draw call của khung vừa vẽ (để kiểm tra ngân sách hiệu năng). */

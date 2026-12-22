@@ -7,6 +7,7 @@ import { datan2, dcos, dsin, hypot, TAU } from "./math";
 import type { GameState, Ship, StageState } from "./state";
 import { freeSeaPoint, islandRadiusAt } from "./world";
 import { chargeUlt } from "./ultimate";
+import { startBoss } from "./bosses";
 import { spawnCarrier } from "./carrier";
 import { setupHazard } from "./hazard";
 import { ENDLESS } from "../data/meta";
@@ -53,7 +54,8 @@ export function setupStage(state: GameState): void {
     const g = spawnShip(state, SHIPS.gold_ship!, [x, z]);
     S.targets.push(g.id);
     for (let k = 0; k < (D.escorts ?? 0); k++) {
-      const e = spawnShip(state, SHIPS.navy_patrol!, [x + (k ? -3 : 3), z + 2.5]);
+      const ang = (k / (D.escorts ?? 1)) * TAU + 0.6;
+      const e = spawnShip(state, SHIPS[D.escort ?? "navy_patrol"]!, [x + dcos(ang) * 3.6, z + dsin(ang) * 3.6]);
       e.ai.guard = g.id;
       e.ai.side = k % 2 ? -1 : 1;
     }
@@ -103,12 +105,22 @@ function spawnWave(state: GameState): void {
   const S = state.stage!;
   const list = S.def.waves?.[S.wave] ?? [];
   const p = state.player;
-  const [cx, cz] = freeSeaPoint(state.rng, state.islands, state.radius * 0.55, state.radius - 10, p.x, p.z, state.radius * 0.6);
+  // Quái Xúc Tu không phải tàu: trồi lên tại chỗ, đầu nó là mục tiêu
+  if (list[0] === "kraken") {
+    state.happen.kraken = { at: 0, phase: 0, x: 0, z: 0, headId: null, tentacles: [], t: 0, away: 0, kills: 0, regrow: 0, vortex: 0, boss: true };
+    S.waveIds = [];
+    state.events.push({ type: "wave", n: 1, total: S.def.waves?.length ?? 1 });
+    return;
+  }
+  const big = list.some((id) => (SHIPS[id]?.radius ?? 1) > 2);
+  const [cx, cz] = freeSeaPoint(state.rng, state.islands, state.radius * (big ? 0.5 : 0.55), state.radius - (big ? 16 : 10), p.x, p.z, state.radius * (big ? 0.45 : 0.6));
   S.waveIds = list.map((id, k) => {
     const a = (k / Math.max(1, list.length)) * TAU;
-    const s = spawnShip(state, SHIPS[id]!, [cx + dcos(a) * 3.5 * Math.min(1, k), cz + dsin(a) * 3.5 * Math.min(1, k)]);
+    const r = list.length > 4 && k > 3 ? 6.5 : 3.5;
+    const s = spawnShip(state, SHIPS[id]!, [cx + dcos(a) * r * Math.min(1, k), cz + dsin(a) * r * Math.min(1, k)]);
     s.a = datan2(p.x - s.x, p.z - s.z);
     if (s.cls.carrier) spawnCarrier(state, s);
+    if (s.cls.boss) startBoss(state, s);
     return s.id;
   });
   if (S.def.kind === "boss" && S.wave === 0) S.targets = [S.waveIds[0]!];
@@ -287,6 +299,11 @@ export function stepStage(state: GameState, dt: number): void {
       }
     } else {
       // đợt 2 ra khi boss còn nửa máu; thắng khi boss chìm
+      const K = state.happen.kraken;
+      if (K?.boss) {
+        if (K.headId === null) return;
+        S.targets = [K.headId];
+      }
       const boss = state.ships.find((s) => s.id === S.targets[0]);
       if (S.wave === 0 && boss && boss.hp < boss.cls.maxHp * 0.5 && waves.length > 1) {
         S.wave = 1;
@@ -338,11 +355,12 @@ function stepPatrols(state: GameState, dt: number): void {
   want = Math.min(W.maxPatrols, want + stars);
   // tàu của đợt / hộ tống không tính vào tuần tra
   const busy = new Set([...(state.stage!.waveIds ?? [])]);
-  const navy = state.ships.filter((s) => s.cls.id === "navy_patrol" && s.sinking === 0 && !busy.has(s.id) && s.ai.guard === undefined).length;
+  const kind = D.patrol ?? "navy_patrol";
+  const navy = state.ships.filter((s) => s.cls.id === kind && s.sinking === 0 && !busy.has(s.id) && s.ai.guard === undefined).length;
   const gap = S.navyMinGap * Math.max(0.4, 1 - W.gapPerStar * stars);
   if (navy < want && state.t - state.lastNavySpawn > gap) {
     state.lastNavySpawn = state.t;
-    spawnShip(state, SHIPS.navy_patrol!);
+    spawnShip(state, SHIPS[kind]!);
     state.events.push({ type: "navy" });
   }
 }

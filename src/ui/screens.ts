@@ -842,9 +842,9 @@ export class MapScreen {
     const p = this.getProfile();
     if (selected) this.chapter = stageById(selected)?.chapter ?? this.chapter;
     const C = CHAPTERS.find((c) => c.id === this.chapter);
-    const M = CHAPTER_MAPS[this.chapter] ?? CHAPTER_MAPS[1]!;
-    mountScene($("mapScene"), M.art);
     const R = regionOfChapter(this.chapter) ?? REGIONS[0]!;
+    const M = CHAPTER_MAPS[this.chapter] ?? CHAPTER_MAPS[R.chapters[0]!] ?? CHAPTER_MAPS[1]!;
+    mountScene($("mapScene"), M.art);
     // các chương của vùng: chương có màn thì chọn được, chương chưa làm hiện tranh kèm "sắp mở"
     $("mapChaps").innerHTML = R.chapters
       .filter((c) => CHAPTERS.some((x) => x.id === c) || CHAPTER_NAMES[c])

@@ -15,10 +15,14 @@ import { hitter, stepStrikes, stepUltimate } from "./ultimate";
 import { setupHazard, stageHazard, stepHazard, stormOn } from "./hazard";
 import { setupDrones, stepDrones } from "./drones";
 import { stepCarriers } from "./carrier";
+import { stepBoss } from "./bosses";
+import { bindFire, stepBeams, stepFoe } from "./foes";
+import { foeScale } from "../data/foes";
 import { ZERO_MODS } from "../data/upgrades";
 import type { StageDef } from "../data/stages";
 
 export { spawnShip } from "./actions";
+bindFire(autoFire);
 
 export interface NewGameOptions {
   seed?: number;
@@ -69,6 +73,9 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     windSurge: 0,
     ult: { charge: 0, time: 0, tick: 0, x: 0, z: 0, target: -1, left: 0, used: 0 },
     strikes: [],
+    beams: [],
+    boss: null,
+    foe: stage ? foeScale(stage.power) : { hp: 1, dmg: 1 },
     hazard: { id: null, next: 0, storm: 0, warned: false, zones: [] },
     drones: [],
     extraLives: 0,
@@ -145,11 +152,13 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   stepHazard(state, dt);
   stepDrones(state, dt);
   stepCarriers(state, dt);
+  stepBoss(state, dt);
   const onHit = hitter(state);
   stepUltimate(state, dt, onHit);
   stepProjectiles(state, dt, onHit);
   stepMines(state, dt, onHit);
   stepStrikes(state, dt, onHit);
+  stepBeams(state, dt, onHit);
   for (const s of state.ships) {
     stepShield(state, s, dt);
     stepStatuses(s, dt);
@@ -521,6 +530,13 @@ function stepAi(state: GameState, s: Ship, dt: number): void {
       autoFire(state, s, dt);
       return;
     }
+  }
+  if (s.cls.ai && stepFoe(state, s, p, playerUp, dt)) return;
+  if (s.ghost) return;
+  // pháo đài đứng yên: chỉ bắn
+  if (s.cls.maxSpeed === 0) {
+    autoFire(state, s, dt);
+    return;
   }
   // hải quân: giữ mình ngang mạn người chơi ở cự ly ~7 để xoay mạn bắn
   if (!playerUp) {

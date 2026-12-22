@@ -2,7 +2,7 @@ import { skillMax } from "../core/game";
 import type { Ship, GameState, SkillId } from "../core/state";
 import { sfx } from "../audio/sfx";
 import { BALANCE } from "../data/balance";
-import { SKILL_INFO } from "../data/ships";
+import { SHIPS, SKILL_INFO } from "../data/ships";
 import { TIPS } from "./tips";
 import { liveStars, runLength } from "../core/stage";
 import { ICONS, type IconName } from "./icons";
@@ -259,7 +259,7 @@ export class Hud {
       this.bossKey = bk;
       $("boss").hidden = !boss;
       if (boss) {
-        $("bossN").textContent = bays ? `${boss.cls.name} · khiên: còn ${bays} khoang phóng` : boss.cls.name;
+        $("bossN").textContent = bays ? `${boss.cls.name} · khiên: còn ${bays} ${boss.cls.boss === "storm" ? "trụ" : "khoang phóng"}` : boss.cls.name;
         $("bossB").style.width = `${Math.max(0, (boss.hp / boss.cls.maxHp) * 100)}%`;
       }
     }
@@ -324,7 +324,10 @@ export class Hud {
     } else if (D.kind === "chase") text = "Hạ thuyền vàng";
     else if (D.kind === "fort") text = `Phá tháp pháo ${S.progress}/${D.goal}`;
     else if (D.kind === "endless") text = S.wave < 0 ? `Vô tận · đợt 1 sắp tới · ${S.score} điểm` : `Vô tận · đợt ${S.wave + 1} · ${S.score} điểm`;
-    else text = S.wave < 0 ? "Mẫu hạm sắp tới..." : "Hạ Mẫu hạm Đô đốc Sắt";
+    else {
+      const id = D.waves?.[0]?.[0] ?? "", nm = SHIPS[id]?.name ?? "boss";
+      text = S.wave < 0 ? `${nm} sắp tới...` : `Hạ ${nm}`;
+    }
     const st = liveStars(state);
     const key = `${text}|${st.join()}`;
     if (key === this.objKey) return;
@@ -361,12 +364,17 @@ export class Hud {
     const raid = state.stage?.def.kind === "raid";
     marks.push({ id: "home", x: state.home.dockX, z: state.home.dockZ, text: n ? `${homeName} · ${raid ? "chở hàng về" : "cất vàng"}` : homeName, cls: n ? "gold" : "" });
     for (const s of state.ships) {
-      if (s.sinking > 0 || s.hidden) continue;
-      if (s.cls.id === "navy_admiral") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Đô đốc Sắt", cls: "nav" });
+      if (s.sinking > 0 || s.hidden || s.ghost) continue;
+      if (s.attach || s.cls.id === "fighter" || s.cls.id === "ghost_decoy") {
+        if (state.focusId === s.id) marks.push({ id: `f${s.id}`, x: s.x, z: s.z, text: "Mục tiêu", cls: "focus" });
+        continue;
+      }
+      if (s.cls.boss || s.cls.carrier) marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: s.cls.name, cls: "nav" });
+      else if (s.cls.id === "navy_admiral") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Đô đốc Sắt", cls: "nav" });
       else if (s.cls.id === "navy_captain") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Tàu chỉ huy", cls: "nav" });
       else if (s.cls.id === "gold_ship") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Thuyền vàng", cls: "gold" });
       else if (s.cls.id === "fort_tower") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Tháp pháo", cls: "nav", offOnly: state.focusId !== s.id });
-      else if (s.faction === "navy") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: "Đội tuần tra", cls: "nav", offOnly: state.focusId !== s.id });
+      else if (s.faction === "navy") marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: s.cls.name, cls: "nav", offOnly: state.focusId !== s.id });
       if (s.faction === "trader") {
         const robbed = !!state.happen.trader?.robbed;
         marks.push({ id: `s${s.id}`, x: s.x, z: s.z, text: robbed ? "Tàu buôn bị cướp" : "Tàu buôn lưu động · cập mạn", cls: robbed ? "nav" : "trade" });

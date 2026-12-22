@@ -3,6 +3,8 @@ import { SHIPS } from "../data/ships";
 import type { CargoKind, LootKind } from "../data/types";
 import { WEAPONS } from "../data/weapons";
 import { addCargo, addWanted, damageShip, dropLoot, gainXp, spawnShip } from "./actions";
+import { orbRing } from "./bosses";
+import { KRAKEN_BOSS } from "../data/foes";
 import { openChoice } from "./cards";
 import { datan2, dcos, dsin, fwdX, fwdZ, hypot, TAU } from "./math";
 import { maxSpeed } from "./ship";
@@ -242,6 +244,12 @@ function stepKraken(state: GameState, dt: number): void {
   const B = BALANCE.kraken, p = state.player;
   if (K.phase === 0) {
     if (state.t < K.at) return;
+    if (K.boss) {
+      // boss chương: trồi lên cách tàu ta một quãng, đánh tới khi một bên gục
+      [K.x, K.z] = openWater(state, 0, 0, state.radius * 0.45, state.radius * 0.62, B.vortexRadius * 0.7, 16);
+      awaken(state, K);
+      return;
+    }
     // xa đảo (xoáy nước không trùm lên bờ) và xa Hang ổ
     [K.x, K.z] = openWater(state, p.x, p.z, 28, 55, B.vortexRadius * 0.8, 30);
     K.phase = 1;
@@ -260,7 +268,7 @@ function stepKraken(state: GameState, dt: number): void {
   }
   K.t += dt;
   // ra khỏi vùng Kraken đủ lâu thì nó lặn xuống ngủ lại (trận đánh là lựa chọn, không bắt buộc)
-  if (!alive || dP > B.leaveRadius) {
+  if (!K.boss && (!alive || dP > B.leaveRadius)) {
     K.away += dt;
     if (K.away > B.sleepAfter) {
       sleep(state, K);
@@ -295,9 +303,19 @@ function stepKraken(state: GameState, dt: number): void {
     removeTelegraph(state, t.telegraphId);
     return false;
   });
+  // boss chương: đầu trồi lên thì phun vòng cầu tím có khe hở
+  if (K.boss && K.phase === 3 && head && head.sinking === 0 && alive) {
+    const O = KRAKEN_BOSS;
+    K.orb = (K.orb ?? O.first) - dt;
+    if (K.orb <= 0) {
+      K.orb = O.every;
+      orbRing(state, head, O.count, O.hole, O.speed, O.damage, O.armorPen);
+      state.events.push({ type: "sweep", x: K.x, z: K.z });
+    }
+  }
   if (K.phase === 3) {
     K.regrow -= dt;
-    if (K.tentacles.length < B.phase2Tentacles && K.regrow <= 0) {
+    if (K.tentacles.length < (K.boss ? KRAKEN_BOSS.tentacles : B.phase2Tentacles) && K.regrow <= 0) {
       addTentacle(state, K, 0);
       K.regrow = B.regrow;
     }
@@ -354,7 +372,7 @@ function stepTentacle(state: GameState, K: K, t: TentacleState, dt: number): voi
   if (t.mode === "down") {
     s.hidden = true;
     s.rise = Math.max(0, s.rise - dt * 3);
-    if (t.t <= 0 && alive && hypot(p.x - K.x, p.z - K.z) < B.leaveRadius) {
+    if (t.t <= 0 && alive && hypot(p.x - K.x, p.z - K.z) < B.leaveRadius + (K.boss ? 6 : 0)) {
       // nhắm vào chỗ tàu sắp tới, trong vùng Kraken với tới
       let tx = p.x + fwdX(p.a) * p.v * 0.9 + state.rng.range(-1.2, 1.2);
       let tz = p.z + fwdZ(p.a) * p.v * 0.9 + state.rng.range(-1.2, 1.2);
@@ -376,7 +394,7 @@ function stepTentacle(state: GameState, K: K, t: TentacleState, dt: number): voi
     if (t.t <= 0) {
       removeTelegraph(state, t.telegraphId);
       const hit = alive && hypot(p.x - t.tx, p.z - t.tz) < B.slamRadius + p.cls.radius * 0.6;
-      if (hit) damageShip(state, p, B.slamDamage);
+      if (hit) damageShip(state, p, B.slamDamage * state.foe.dmg);
       state.events.push({ type: "slam", x: t.tx, z: t.tz, hit });
       t.mode = "up";
       t.t = B.upTime;

@@ -52,6 +52,20 @@ export function flashMaterial(): THREE.MeshToonMaterial {
   return flash;
 }
 
+let ghost: THREE.MeshToonMaterial | null = null;
+/** Tàu đang hoá bóng: ô bàn cờ trong suốt theo pixel cảnh, ửng lục. */
+export function ghostMaterial(): THREE.MeshToonMaterial {
+  if (!ghost) {
+    ghost = patchLit(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRADIENT, emissive: new THREE.Color(0x1a7a58) }), "", "rdl-ghost");
+    const base = ghost.onBeforeCompile;
+    ghost.onBeforeCompile = (sh, r) => {
+      base.call(ghost!, sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace("void main() {", "void main() {\nif (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 1.0) discard;");
+    };
+  }
+  return ghost;
+}
+
 let bird: THREE.MeshToonMaterial | null = null;
 /** Chim hải âu: cánh vỗ trong shader (đỉnh càng xa thân càng nâng hạ nhiều), pha lấy theo vị trí từng con. */
 export function birdMaterial(): THREE.MeshToonMaterial {

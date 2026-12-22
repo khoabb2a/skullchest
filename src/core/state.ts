@@ -88,9 +88,52 @@ export interface Strike {
   damage: number;
   armorPen: number;
   faction: Faction;
-  kind: "meteor";
+  /** meteor: thiên thạch rơi; bolt: sét đánh; blast: nổ tại chỗ (Tàu Cảm Tử bị bắn hạ). */
+  kind: "meteor" | "bolt" | "blast";
   /** Thiên thạch của hiểm họa vùng: trúng mọi tàu. */
   hazard?: boolean;
+}
+
+/** Tia năng lượng của địch: ngắm (chưa gây sát thương) rồi bắn. rail = một phát của Bắn Tỉa, sweep = tia quét của pháo đài. */
+export interface Beam {
+  id: number;
+  ownerId: number;
+  faction: Faction;
+  kind: "rail" | "sweep";
+  x: number;
+  z: number;
+  a: number;
+  len: number;
+  w: number;
+  /** Giây ngắm còn lại / tổng; giây bắn còn lại; tốc độ quay (rad/s). */
+  warn: number;
+  warnTotal: number;
+  time: number;
+  spin: number;
+  /** Sát thương mỗi phát (rail) hoặc mỗi giây (sweep). */
+  damage: number;
+  armorPen: number;
+  tick: number;
+  fired: boolean;
+}
+
+/** Kịch bản boss (Tàu Ma, Pháo Đài Sấm). */
+export interface BossState {
+  id: number;
+  kind: "ghost" | "storm";
+  mode: string;
+  /** Đếm ngược của chế độ hiện tại. */
+  t: number;
+  /** Đòn thứ mấy; đòn đang thả dở (còn bao nhiêu, nhịp kế). */
+  k: number;
+  left: number;
+  tick: number;
+  /** Hướng quay của tia quét, chỗ hiện lại của Tàu Ma. */
+  dir: number;
+  spots: [number, number][];
+  decoys: number[];
+  /** Đếm ngược dựng lại trụ khiên. */
+  rebuild: number;
 }
 
 export interface Status {
@@ -115,7 +158,13 @@ export interface Ship {
   /** Thời gian đã chìm (giây), 0 khi còn nổi. */
   sinking: number;
   /** Trạng thái AI. guard: id tàu đang hộ tống (thuyền vàng). */
-  ai: { tx: number; tz: number; flee: number; side: number; guard?: number };
+  ai: { tx: number; tz: number; flee: number; side: number; guard?: number; /** Đồng hồ và bước của lối đánh riêng; tàu đang sửa. */ t: number; step: number; link: number };
+  /** Nhân sát thương (địch mạnh theo màn; 1 với tàu ta). */
+  dmg: number;
+  /** Đang hoá bóng (U Linh, Tàu Ma): không bị nhắm, đạn bay qua, không bắn. */
+  ghost: boolean;
+  /** Tính chất tinh nhuệ (data/affixes.ts), "" = tàu thường. */
+  affix: string;
   hitFlash: number;
   /** Gắn cứng trên tàu khác (khoang phóng của mẫu hạm): id tàu mẹ và vị trí theo thân tàu mẹ. */
   attach: { to: number; x: number; z: number } | null;
@@ -246,6 +295,10 @@ export interface Happenings {
     kills: number;
     regrow: number;
     vortex: number;
+    /** Boss chương (không ngủ lại, trồi lên ngay). */
+    boss?: boolean;
+    /** Đếm ngược vòng cầu tím. */
+    orb?: number;
   } | null;
 }
 
@@ -324,6 +377,13 @@ export type GameEvent =
   | { type: "krakenDead"; x: number; z: number }
   | { type: "blueprint"; weaponId: string }
   | { type: "wave"; n: number; total: number }
+  | { type: "aim"; x: number; z: number }
+  | { type: "rail"; x: number; z: number; a: number; len: number; hit: boolean }
+  | { type: "sweep"; x: number; z: number }
+  | { type: "bossFade"; x: number; z: number }
+  | { type: "bossAppear"; x: number; z: number }
+  | { type: "bossPhase"; boss: string; phase: number }
+  | { type: "pylons"; up: boolean }
   | { type: "towerDown"; left: number }
   | { type: "goalUp"; progress: number; goal: number }
   | { type: "stageEnd"; won: boolean; reason: string }
@@ -438,6 +498,10 @@ export interface GameState {
   windSurge: number;
   ult: UltState;
   strikes: Strike[];
+  beams: Beam[];
+  boss: BossState | null;
+  /** Địch mạnh theo màn: nhân máu, nhân sát thương. */
+  foe: { hp: number; dmg: number };
   hazard: HazardState;
   drones: Drone[];
   /** Lượt hồi sinh thêm (xem quảng cáo). */

@@ -8,6 +8,7 @@ import { freeSeaPoint } from "./world";
 import { stagePlayerSunk } from "./stage";
 import { chargeKill } from "./ultimate";
 import { carrierShielded } from "./carrier";
+import { bomberBlast, wardenMult } from "./foes";
 
 // Hành động dùng chung giữa vòng chơi chính và các sự kiện lớn: sinh tàu, gây sát thương, đánh chìm,
 // rơi đồ, Ngọc Biển, truy nã.
@@ -19,7 +20,10 @@ export function spawnShip(state: GameState, cls: ShipClassDef, at?: [number, num
   const p = state.player;
   const minAway = cls.faction === "navy" ? 32 : 20;
   const [x, z] = at ?? freeSeaPoint(state.rng, state.islands, Math.min(25, state.radius * 0.4), state.radius - 10, p.x, p.z, Math.min(minAway, state.radius * 0.55));
-  const s = createShip(state.nextId++, cls, x, z, state.rng.range(0, TAU));
+  // địch mạnh theo màn: nhân máu (tàu buôn cũng dày hơn) và sát thương
+  const F = state.foe, scaled = F.hp !== 1 ? { ...cls, maxHp: Math.round(cls.maxHp * F.hp) } : cls;
+  const s = createShip(state.nextId++, scaled, x, z, state.rng.range(0, TAU));
+  s.dmg = F.dmg;
   s.v = cls.maxSpeed > 0 ? 2 : 0;
   randomTarget(state.rng, state, s);
   state.ships.push(s);
@@ -73,6 +77,7 @@ export function damageShip(state: GameState, s: Ship, dmg: number): void {
     dmg *= s.cls.carrier.shieldMult;
     state.events.push({ type: "shield", shipId: s.id, x: s.x, z: s.z, what: "hit" });
   }
+  dmg *= wardenMult(state, s);
   if (s.shieldMax > 0 && state.hazard.storm <= 0) {
     const B = BALANCE.shield;
     if (s.shield > 0) {
@@ -130,6 +135,7 @@ export function sinkShip(state: GameState, s: Ship): void {
     state.events.push({ type: "playerSunk", seconds: state.respawnTotal, lost });
     return;
   }
+  if (s.cls.ai === "charge") bomberBlast(state, s);
   chargeKill(state, s);
   const drops: LootKind[] = [...s.cls.drops];
   const E = BALANCE.events;
@@ -143,7 +149,7 @@ export function sinkShip(state: GameState, s: Ship): void {
     addWanted(state, BALANCE.wanted.perMerchant);
   }
   if (s.cls.id === "fighter") state.stats.sunkFighters++;
-  else if (s.faction === "navy" && s.cls.id !== "launch_bay") {
+  else if (s.faction === "navy" && !s.attach && s.cls.id !== "ghost_decoy") {
     state.stats.sunkNavy++;
     addWanted(state, BALANCE.wanted.perNavy);
     if (s.cls.id === "navy_admiral") state.stats.sunkAdmiral++;

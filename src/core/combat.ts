@@ -47,7 +47,7 @@ function inArc(s: Ship, h: HardpointDef, x: number, z: number): boolean {
 
 /** Có thể bị nhắm và trúng đạn không. */
 export function targetable(o: Ship): boolean {
-  return o.alive && o.sinking === 0 && !o.hidden && o.invuln <= 0;
+  return o.alive && o.sinking === 0 && !o.hidden && !o.ghost && o.invuln <= 0;
 }
 
 /** Chọn mục tiêu cho một vị trí: mục tiêu được đánh dấu trước, rồi gần nhất. */
@@ -87,7 +87,7 @@ export function fireParams(state: GameState, s: Ship, wpn: Weapon, crowd = false
   const W = WEAPONS[wpn.weaponId]!;
   const fog = state.hazard.zones.length && inNebula(state, s.x, s.z) ? HAZARD.nebula.rangeMult : 1;
   const base: FireParams = {
-    damage: W.damage,
+    damage: W.damage * s.dmg,
     rate: 1,
     range: W.range * fog,
     crit: BALANCE.combat.critChance,

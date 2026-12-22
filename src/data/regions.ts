@@ -19,10 +19,10 @@ export const REGIONS: RegionDef[] = [
   { id: 6, name: "Hố Đen Đầu Lâu", desc: "Hang ổ cuối cùng bên miệng hố đen. Chưa ai trở về kể lại. Hiểm họa: giếng hấp dẫn.", chapters: [16, 17, 18] },
 ];
 
-/** Tên các chương chưa làm (đã có tranh bản đồ ở vùng 1). */
+/** Tên các chương chưa làm (hiện "sắp mở"). */
 export const CHAPTER_NAMES: Record<number, string> = {
-  2: "Bãi Xác Tàu",
-  3: "Hành Tinh Sọ Khỉ",
+  5: "Mắt Bão",
+  6: "Ngai Sấm Sét",
 };
 
 export function regionOfChapter(chapter: number): RegionDef | undefined {

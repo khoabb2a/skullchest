@@ -19,7 +19,7 @@ export function turretFamily(look: string): Fam {
 }
 
 /** Tỉ lệ đầu súng theo vũ khí: khẩu nặng to hơn, súng xoay nhỏ. */
-export const SIZE: Record<string, number> = { heavy_cannon: 1.3, swivel_gun: 0.82, mortar: 1.15 };
+export const SIZE: Record<string, number> = { heavy_cannon: 1.3, swivel_gun: 0.82, mortar: 1.15, ghost_cannon: 1.35, arc_gun: 1.1 };
 
 export function turretGeometry(fam: Fam, ally: boolean): THREE.BufferGeometry {
   const b = new Builder();

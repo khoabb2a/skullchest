@@ -14,7 +14,17 @@ const MAX_ISLANDS = 24;
 
 export type WaterMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
-export function makeWater(islands: Island[]): WaterMesh {
+/** Tông không gian theo chương: nền sâu, nền hai, tinh vân lớn, tinh vân nhỏ (0 = mặc định trong bảng màu). */
+export const SPACE_TONES: Record<number, [number, number, number, number]> = {
+  0: [PAL.deep, PAL.deep2, PAL.mid, PAL.shallow],
+  1: [PAL.deep, PAL.deep2, 0x1f5a5e, 0x2c8a78],
+  2: [0x0a1626, 0x0f2030, 0x2a4a3a, 0x1f5a62],
+  3: [0x170f2c, 0x221338, 0x6a2a4a, 0x7a4a2e],
+  4: [0x100c30, 0x191344, 0x45288a, 0x2c4ab8],
+};
+
+export function makeWater(islands: Island[], tone = 0): WaterMesh {
+  const T = SPACE_TONES[tone] ?? SPACE_TONES[0]!;
   const isl: THREE.Vector4[] = [];
   const ph: THREE.Vector4[] = [];
   for (let i = 0; i < MAX_ISLANDS; i++) {
@@ -45,10 +55,10 @@ export function makeWater(islands: Island[]): WaterMesh {
         uWave: { value: new THREE.Vector4(0, 0, 0, 0) },
         uWhale: { value: new THREE.Vector4(0, 0, 0, 0) },
         uNightTint: { value: new THREE.Color(0.34, 0.42, 0.74) },
-        cDeep: col(PAL.deep),
-        cDeep2: col(PAL.deep2),
-        cMid: col(PAL.mid),
-        cShallow: col(PAL.shallow),
+        cDeep: col(T[0]),
+        cDeep2: col(T[1]),
+        cMid: col(T[2]),
+        cShallow: col(T[3]),
         cShallow2: col(PAL.shallow2),
         cFoam: col(PAL.foam),
         cSq: col(PAL.squiggle),
@@ -136,9 +146,13 @@ export function makeWater(islands: Island[]): WaterMesh {
         else if (hs > 0.991) c = mix(c, cSq, 0.6);
         if (hs > 0.99965 && sin(uT * 2.0 + hs * 900.0) > 0.0) c = cFoam;
 
-        // bụi sáng mờ ôm quanh thiên thể (thay dải nước nông)
-        if (dw < 2.4 + (th - 0.5) * 0.4) c = mix(c, cShallow2, 0.16);
-        if (dw < 1.1 + (th - 0.5) * 0.25) c = mix(c, cShallow2, 0.3);
+        // bụi và đá vụn thưa dần quanh thiên thể: hạt rời, không thành mảng (nhìn như nước nông)
+        if (dw < 1.3 && (1.0 - dw / 1.3) * 0.5 > th) c = mix(c, cShallow2, 0.13);
+        if (dw < 3.4) {
+          float g = h1(floor(pix / 2.0) * 1.37 + 5.0), g1 = h1(pix * 1.91 + 2.0), f = 1.0 - max(dw, 0.0) / 3.4;
+          if (g > 1.0 - 0.05 * f) c = mix(c, cShallow2, 0.42);
+          else if (g1 > 1.0 - 0.055 * f) c = mix(c, cShallow2, 0.3);
+        }
 
         // quầng sáng dưới tàu (thay bóng đổ): xanh lơ phe ta, đỏ phe địch
         for (int i = 0; i < 16; i++) {

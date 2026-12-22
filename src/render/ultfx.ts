@@ -32,14 +32,17 @@ export class UltFx {
   private readonly holeDisk: THREE.Mesh;
   private readonly holeArea = flatRing(0xb070ff);
   private readonly rocks: THREE.InstancedMesh;
-  private readonly warn: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly warn: THREE.InstancedMesh;
+  private readonly warnC = new THREE.Color();
+  private readonly warnQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+  private readonly warnS = new THREE.Vector3();
   private readonly m = new THREE.Matrix4();
   private readonly v = new THREE.Vector3();
   private readonly q = new THREE.Quaternion();
   private readonly one = new THREE.Vector3(1, 1, 1);
   private holeK = 0;
 
-  constructor(world: THREE.Object3D, private readonly overlay: THREE.Object3D, private readonly sparks: Sparks, private readonly host: Host, private readonly ally = false) {
+  constructor(world: THREE.Object3D, overlay: THREE.Object3D, private readonly sparks: Sparks, private readonly host: Host, private readonly ally = false) {
     // tia: lõi trắng xanh nhô cao hơn lớp ngoài xanh lơ (nhìn từ trên thấy sọc sáng giữa), dài 1 đơn vị theo +z rồi nhân tỉ lệ
     const b = new Builder();
     b.box(1, 0.2, 1, PAL.plasma, { y: 0, z: 0.5 }, 2.0);
@@ -72,6 +75,12 @@ export class UltFx {
     this.rocks.count = 0;
     this.rocks.frustumCulled = false;
     world.add(this.rocks);
+    // vòng báo chỗ rơi: vẽ chung một lượt
+    this.warn = new THREE.InstancedMesh(new THREE.RingGeometry(0.86, 1, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, side: THREE.DoubleSide }), 48);
+    this.warn.renderOrder = 2;
+    this.warn.frustumCulled = false;
+    this.warn.visible = false;
+    overlay.add(this.warn);
   }
 
   /** Lúc kích hoạt (sự kiện "ult"). */
@@ -159,6 +168,7 @@ export class UltFx {
     if (this.ally) return;
     let n = 0;
     for (const s of state.strikes) {
+      if (s.kind !== "meteor") continue;
       const k = Math.min(1, s.t / s.delay);
       const x = s.x + (1 - k) * -5, y = HOVER * 0.4 + (1 - k) * 16, z = s.z + (1 - k) * -6;
       if (n < this.rocks.instanceMatrix.count) {
@@ -172,19 +182,20 @@ export class UltFx {
     this.rocks.count = n;
     this.rocks.visible = n > 0;
     if (n) this.rocks.instanceMatrix.needsUpdate = true;
-    while (this.warn.length < state.strikes.length && this.warn.length < 32) {
-      const w = flatRing(0xffa040);
-      this.overlay.add(w);
-      this.warn.push(w);
+    let w = 0;
+    for (const s of state.strikes) {
+      if (s.kind === "blast" || w >= this.warn.instanceMatrix.count) continue;
+      this.v.set(s.x, 0.06, s.z);
+      this.warnS.setScalar(s.r * (0.6 + 0.4 * Math.min(1, s.t / s.delay)));
+      this.warn.setMatrixAt(w, this.m.compose(this.v, this.warnQ, this.warnS));
+      this.warn.setColorAt(w++, this.warnC.setHex(s.kind === "bolt" ? 0xffe45a : s.hazard ? 0xff3b3b : 0xffa040));
     }
-    this.warn.forEach((w, i) => {
-      const s = state.strikes[i];
-      w.visible = !!s;
-      if (!s) return;
-      w.position.set(s.x, 0.06, s.z);
-      w.scale.setScalar(s.r * (0.6 + 0.4 * Math.min(1, s.t / s.delay)));
-      w.material.opacity = 0.5 + 0.3 * Math.sin(t * 20);
-      w.material.color.setHex(s.hazard ? 0xff3b3b : 0xffa040);
-    });
+    this.warn.count = w;
+    this.warn.visible = w > 0;
+    if (w) {
+      (this.warn.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(t * 20);
+      this.warn.instanceMatrix.needsUpdate = true;
+      this.warn.instanceColor!.needsUpdate = true;
+    }
   }
 }
