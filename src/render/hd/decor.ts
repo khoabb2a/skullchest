@@ -4,7 +4,7 @@ import { rng, type Builder, type Place } from "../builder";
 import { PAL, type PlanetPal } from "../palette";
 import { shade } from "./hullhd";
 import { K } from "./kinds";
-import { boulder } from "./shapes";
+import { boulder, weldNormals } from "./shapes";
 
 // Đồ vật dựng riêng cho chế độ nét cao: đầu lâu đá tạc bằng hàm khoảng cách, mô-đun ở, đầu súng, rương và hàng hoá, đồ rải
 // trên hành tinh, vạch sơn và lan can trạm. Chỗ đặt và kích thước giữ như bản pixel để khớp với lõi game.
@@ -338,5 +338,118 @@ export function stationDetail(b: Builder, R: (t: number) => number, top: number,
   for (let i = 0; i < 12; i++) {
     const t = r() * TAU, e = R(t) * (0.5 + r() * 0.34), x = Math.cos(t) * e, z = Math.sin(t) * e, w = 0.14 + r() * 0.22;
     b.box(w, 0.1 + r() * 0.12, w * (0.7 + r()), r() < 0.4 ? 0xb8602c : PAL.hullPanelLight, { x, y: top + 0.06, z, ry: Math.round(r() * 4) * 0.785 });
+  }
+}
+
+// ---------------- quái xúc tu ----------------
+
+/** Ống mềm quét theo đường cong: màu theo (dọc thân 0..1, góc quanh thân), pháp tuyến mịn. up: hướng "lưng" để góc 0 quay về đó. */
+export function tubeHd(b: Builder, at: (t: number) => P3, rad: (t: number) => number, color: (t: number, a: number) => THREE.Color, segs: number, sides: number, up: P3 = [0, 0, 1]): void {
+  const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), U = new THREE.Vector3(...up), rings: { p: P3; n: P3; c: THREE.Color }[][] = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs, p = at(t), q = at(Math.min(1, t + 0.01)), o = at(Math.max(0, t - 0.01)), r = rad(t), dr = (rad(Math.min(1, t + 0.01)) - rad(Math.max(0, t - 0.01))) / Math.max(1e-4, Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]));
+    T.set(q[0] - o[0], q[1] - o[1], q[2] - o[2]).normalize();
+    N.copy(U).addScaledVector(T, -U.dot(T)).normalize();
+    B.crossVectors(T, N);
+    rings.push(Array.from({ length: sides + 1 }, (_, k) => {
+      const a = (k / sides) * TAU, ca = Math.cos(a), sa = Math.sin(a), n = new THREE.Vector3().copy(N).multiplyScalar(ca).addScaledVector(B, sa);
+      const P: P3 = [p[0] + n.x * r, p[1] + n.y * r, p[2] + n.z * r];
+      n.addScaledVector(T, -dr).normalize();
+      return { p: P, n: [n.x, n.y, n.z] as P3, c: color(t, a) };
+    }));
+  }
+  const pos: number[] = [], nor: number[] = [], col: number[] = [];
+  for (let i = 0; i < segs; i++)
+    for (let k = 0; k < sides; k++) {
+      const A = rings[i]![k]!, C = rings[i]![k + 1]!, D = rings[i + 1]![k]!, E = rings[i + 1]![k + 1]!;
+      for (const v of [A, C, E, A, E, D]) {
+        pos.push(...v.p);
+        nor.push(...v.n);
+        col.push(v.c.r, v.c.g, v.c.b);
+      }
+    }
+  b.addRaw(new Float32Array(pos), new Float32Array(nor), new Float32Array(col), new Float32Array(pos.length / 3).fill(K.skin));
+}
+
+const SKIN = new THREE.Color(0x4a2f86), BELLY = new THREE.Color(0xc79bff), SPOTC = new THREE.Color(0x3fe8d8), DEEP = new THREE.Color(0x1c1240);
+const mixc = (a: THREE.Color, b: THREE.Color, k: number): THREE.Color => a.clone().lerp(b, Math.max(0, Math.min(1, k)));
+
+/** Xúc tu: gốc dày, thon dần, cuộn ở đầu; mặt trong hai hàng giác hút, lưng có đốm phát quang. Cùng cỡ với bản cũ (cao ~3,1). */
+export function tentacleHd(b: Builder, seed: number): void {
+  const bend = 0.55 + ((seed * 37) % 10) * 0.02;
+  const at = (t: number): P3 => {
+    const c = Math.max(0, (t - 0.66) / 0.34), w = c * c * 4.6, r = 0.52 * (1 - c * 0.55);
+    const x = Math.sin(t * 2.2) * bend * t * 1.4, y = Math.min(t, 0.66) * 3.7;
+    return c > 0 ? [Math.sin(0.66 * 2.2) * bend * 0.66 * 1.4 - r + Math.cos(w) * r - c * 0.12, y + Math.sin(w) * r, Math.sin(t * 3.1) * 0.25] : [x, y, Math.sin(t * 3.1) * 0.25];
+  };
+  const rad = (t: number): number => 0.42 * Math.pow(1 - t, 0.8) + 0.045 + 0.1 * Math.exp(-t * 14);
+  tubeHd(b, at, rad, (t, a) => {
+    const back = Math.cos(a) * 0.5 + 0.5, stripe = Math.sin(t * 46) * 0.5 + 0.5; // a = 0: lưng (+x)
+    return mixc(mixc(SKIN, DEEP, stripe * 0.35 * back), BELLY, Math.pow(1 - back, 3) * 0.75);
+  }, 64, 18, [1, 0, 0]);
+  for (let i = 0; i < 17; i++) {
+    const t = 0.05 + (i / 17) * 0.86, p = at(t), r = rad(t);
+    for (const s of [-1, 1]) {
+      const x = p[0] - r * 0.86, z = p[2] + s * r * 0.44;
+      b.ico(r * 0.24, 0xe6c8ff, { x, y: p[1], z, sx: 0.5 }, 1, 1.35);
+      b.ico(r * 0.12, 0x7a3ad8, { x: x - r * 0.1, y: p[1], z, sx: 0.5 }, 1, 1.9);
+    }
+    if (i % 2 === 0) b.ico(r * 0.2, 0x4fe0d8, { x: p[0] + r * 0.9, y: p[1], z: p[2] + (((i * 7) % 5) / 5 - 0.4) * r, sx: 0.45 }, 1, 2.1);
+  }
+}
+
+/** Đầu quái: vòm có nếp nhăn và gờ mày, đốm phát quang, mắt đồng tử dọc, hàm răng, chùm xúc tu ngắn quanh chân. */
+export function krakenHd(b: Builder): void {
+  const SX = 1.9, SY = 2.1, SZ = 2.15, g = new THREE.IcosahedronGeometry(1, 26), P = g.attributes.position as THREE.BufferAttribute;
+  const shape = (x: number, y: number, z: number): number => {
+    const th = Math.atan2(x, z), fold = Math.sin(th * 9 + Math.sin(y * 5) * 0.8) * 0.018 * (1 - y) + Math.sin(y * 17 + Math.cos(th * 3)) * 0.012;
+    const brow = 0.13 * Math.exp(-(((Math.abs(th) - 0.44) / 0.3) ** 2) - ((y - 0.72) / 0.12) ** 2), eye = -0.08 * Math.exp(-(((Math.abs(th) - 0.42) / 0.2) ** 2) - ((y - 0.52) / 0.15) ** 2);
+    return 1 + fold + brow + eye - 0.05 * Math.exp(-(((Math.abs(th) - 1.9) / 0.5) ** 2)) + 0.05 * Math.sin(th * 2) * Math.sin(y * 4);
+  };
+  const pos: number[] = [], col: number[] = [];
+  for (let i = 0; i < P.count; i += 3) {
+    const Y = [0, 1, 2].map((k) => P.getY(i + k));
+    if (Math.max(...Y) < -0.22) continue;
+    for (let k = 0; k < 3; k++) {
+      const x = P.getX(i + k), y = P.getY(i + k), z = P.getZ(i + k), s = shape(x, y, z);
+      pos.push(x * SX * s, y * SY * s, z * SZ * s);
+      const c = mixc(mixc(DEEP, SKIN, 0.25 + y * 0.9), new THREE.Color(0x8a5ad8), Math.max(0, y - 0.55) * 0.9);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  const h = new THREE.BufferGeometry();
+  h.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  weldNormals(h, 400);
+  b.addRaw(new Float32Array(pos), h.attributes.normal!.array as Float32Array, new Float32Array(col), new Float32Array(pos.length / 3).fill(K.skin));
+  h.dispose();
+  g.dispose();
+  const surf = (th: number, ph: number, k = 1): P3 => {
+    const x = Math.sin(ph) * Math.sin(th), y = Math.cos(ph), z = Math.sin(ph) * Math.cos(th), s = shape(x, y, z) * k;
+    return [x * SX * s, y * SY * s, z * SZ * s];
+  };
+  const R = rng(5);
+  for (let i = 0; i < 26; i++) {
+    const th = 0.95 + R() * (TAU - 1.9), ph = 0.15 + R() * 1.1, p = surf(th, ph, 0.985);
+    b.ico(0.06 + R() * R() * 0.2, 0x4fe0d8, { x: p[0], y: p[1], z: p[2], sy: 0.7 }, 1, 1.9);
+  }
+  for (const s of [-1, 1]) {
+    const e = surf(s * 0.42, 1.0, 0.95);
+    b.ico(0.46, 0x240a30, { x: e[0], y: e[1], z: e[2], sz: 0.66 }, 2);
+    b.ico(0.41, 0xff3ad0, { x: e[0] + s * 0.02, y: e[1] + 0.02, z: e[2] + 0.07, sz: 0.66 }, 2, 1.7);
+    b.ico(0.3, 0xffb0f0, { x: e[0] + s * 0.03, y: e[1] + 0.03, z: e[2] + 0.17, sz: 0.5 }, 2, 1.9);
+    b.box(0.09, 0.44, 0.1, PAL.black, { x: e[0] + s * 0.03, y: e[1] + 0.03, z: e[2] + 0.3 });
+  }
+  const m = surf(0, 1.42, 0.98);
+  b.ico(0.66, 0x2a0a20, { x: 0, y: m[1] + 0.02, z: m[2] - 0.12, sy: 0.24, sz: 0.4 }, 2);
+  for (let i = 0; i < 9; i++) {
+    const u = (i - 4) / 4;
+    for (const d of [1, -1]) b.cone(0.055, 0.2 - Math.abs(u) * 0.07, 6, PAL.bone, { x: u * 0.54, y: m[1] + 0.02 + d * 0.13, z: m[2] + 0.1 - u * u * 0.12, rx: d > 0 ? Math.PI : 0 });
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = Math.PI * 0.8 + (i / 7) * Math.PI * 1.4 + 0.09, cx = Math.sin(a), cz = Math.cos(a), k = 1 + (i % 3) * 0.16;
+    tubeHd(b, (t) => {
+      const d = 0.9 + t * 1.5 * k, w = Math.sin(t * 5 + i) * 0.34 * t;
+      return [cx * SX * d + cz * w, 0.12 + Math.sin(t * 2.6) * 0.5 * (1 - t * 0.4), cz * SZ * d - cx * w];
+    }, (t) => 0.32 * Math.pow(1 - t, 0.7) + 0.04, (t, q) => mixc(SKIN, BELLY, Math.pow(0.5 - Math.cos(q) * 0.5, 3) * 0.7 + t * 0.1), 26, 12, [0, 1, 0]);
   }
 }

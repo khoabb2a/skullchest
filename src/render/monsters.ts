@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { Builder } from "./builder";
+import { HD } from "./gfx";
+import { krakenHd, tentacleHd } from "./hd/decor";
 import { litMaterial } from "./materials";
 import { PAL } from "./palette";
 
@@ -24,6 +26,10 @@ function mesh(b: Builder): THREE.Mesh {
  * mày cau, miệng răng ngà sát mặt nước, các xúc tu ngắn ôm quanh chân. Mặt quay về +z. Cao ~2,1. */
 export function makeKrakenHead(): THREE.Group {
   const b = new Builder();
+  if (HD) {
+    krakenHd(b);
+    return new THREE.Group().add(mesh(b));
+  }
   const SX = 1.9, SY = 2.1, SZ = 2.15;
   const surf = (th: number, ph: number, k = 1): { x: number; y: number; z: number } => ({
     x: Math.sin(ph) * Math.sin(th) * SX * k,
@@ -66,6 +72,12 @@ export function makeKrakenHead(): THREE.Group {
 /** Xúc tu: cong hình chữ S, thon dần, giác hút hồng mặt trong, đầu cuộn. Gốc ở y = 0, cao ~3,2. */
 export function makeTentacle(seed = 0): THREE.Group {
   const b = new Builder();
+  if (HD) {
+    tentacleHd(b, seed);
+    const m = mesh(b);
+    m.scale.setScalar(1.35);
+    return new THREE.Group().add(m);
+  }
   const N = 11;
   const pts: [number, number, number][] = [];
   const bend = 0.55 + ((seed * 37) % 10) * 0.02;

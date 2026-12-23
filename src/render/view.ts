@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { fwdX, fwdZ, rightX, rightZ } from "../core/math";
 import type { GameState, Ship } from "../core/state";
 import { BALANCE } from "../data/balance";
+import { SHIPS } from "../data/ships";
 import { WEAPONS } from "../data/weapons";
 import type { LootKind } from "../data/types";
 import { Builder } from "./builder";
@@ -227,7 +228,7 @@ export class GameView {
   constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = HD ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
+    this.renderer.shadowMap.type = HD ? THREE.PCFShadowMap : THREE.BasicShadowMap;
     // bóng chỉ tính một lần mỗi khung (đường vẽ pixel gọi render nhiều lượt)
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.info.autoReset = false;
@@ -415,6 +416,25 @@ export class GameView {
     this.whaleT = 0;
     this.lairK = 0;
     this.camTarget.copy(this.lookAt(state.player.x, state.player.z, 0, 0));
+    if (HD) this.prewarm(state);
+  }
+
+  /** Nét cao: dựng sẵn mọi tàu địch của màn (hình được giữ lại dùng chung) để giữa trận không khựng khi địch mới xuất hiện. */
+  private prewarm(state: GameState): void {
+    const ids = new Set<string>();
+    const walk = (v: unknown): void => {
+      if (typeof v === "string") {
+        const id = v.split("*")[0]!;
+        if (SHIPS[id]) ids.add(id);
+      } else if (v && typeof v === "object") Object.values(v).forEach(walk);
+    };
+    walk(state.stage?.def);
+    if (state.stage) for (const id of ["navy_patrol", "merchant"]) ids.add(id);
+    for (const id of ids) {
+      const c = SHIPS[id]!;
+      if (c.model !== "kraken" && c.model !== "tentacle" && c.model !== "tower" && c.model !== "fighter") makeShip(c);
+      if (c.carrier) makeShip(SHIPS[c.carrier.bay]!);
+    }
   }
 
   /** Nét cao: nền tinh vân, ánh sáng môi trường và màu viền theo tông của vùng. */

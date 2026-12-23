@@ -302,6 +302,8 @@ function titleWorld(): void {
   if (HD) {
     // nét cao: chính cảnh này là hình nền của màn đầu và trạm nhà, chỉ giữ tàu của mình
     state.ships = state.ships.filter((s) => s === state.player);
+    // chỉ dựng những gì khung hình thấy được: trạm nhà và thiên thạch gần đó (mở game nhanh hơn)
+    state.islands = state.islands.filter((I) => I.kind === "home" || (I.kind === "rock" && Math.hypot(I.x - state.home.x, I.z - state.home.z) < 30));
     berth = { x: state.player.x, z: state.player.z, a: state.player.a };
     homeState = state;
     stageHome(0, true);

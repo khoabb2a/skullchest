@@ -106,6 +106,7 @@ export class AOBaker {
     const buf = new Float32Array(ROW * H * 4), gl = r.getContext() as WebGL2RenderingContext;
     r.setRenderTarget(acc);
     gl.readPixels(0, 0, ROW, H, gl.RGBA, gl.FLOAT, buf);
+    if (!buf.some((v) => v > 0)) return out; // máy không cho đọc ngược ảnh thực: bỏ khe tối, không làm sai màu
     for (let i = 0; i < N; i++) {
       const w = buf[i * 4 + 1]!;
       out[i] = w > 1e-4 ? Math.pow(buf[i * 4]! / w, 1.25) : 0.6;

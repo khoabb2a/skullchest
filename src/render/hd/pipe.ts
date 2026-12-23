@@ -94,7 +94,7 @@ export class HDRenderer {
       ${ACES}
       void main() {
         vec2 uv = vUv;
-        float ring = 0.0;
+        float ring = 0.0, core = 1.0;
         for (int i = 0; i < ${MAX_WARP}; i++) {
           if (i >= uWN) break;
           vec4 w = uW[i];
@@ -108,6 +108,7 @@ export class HDRenderer {
           } else { // hố đen: ánh sáng vòng quanh tâm
             float k = w.z * w.z / (L * L + w.z * w.z * 0.35);
             uv -= d * k * -w.w * smoothstep(w.z * 4.0, w.z * 0.8, L) / vec2(uAsp, 1.0);
+            core *= smoothstep(w.z * 0.4, w.z * 0.5, L); // chân trời sự kiện: tối hẳn
           }
         }
         vec3 c = texture2D(t, uv).rgb;
@@ -116,7 +117,8 @@ export class HDRenderer {
           c.r = texture2D(t, uv + o).r;
           c.b = texture2D(t, uv - o).b;
         }
-        c += texture2D(tB, uv).rgb * uBloom;
+        c *= core;
+        c += texture2D(tB, uv).rgb * uBloom * (0.3 + 0.7 * core);
         c *= uExp;
         vec2 q = vUv - 0.5;
         c *= 1.0 - uVig * smoothstep(0.18, 0.85, dot(q, q) * 2.0);

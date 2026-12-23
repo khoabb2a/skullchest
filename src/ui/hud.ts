@@ -192,7 +192,9 @@ export class Hud {
       }
     }
     const rem = Math.max(0, runLength(state) - state.t);
-    const mmss = `${Math.floor(rem / 60)}:${String(Math.floor(rem % 60)).padStart(2, "0")}`;
+    // vô tận không có giờ kết thúc: hiện giờ đã trụ được
+    const sec = state.stage?.def.kind === "endless" ? state.t : rem;
+    const mmss = `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
     const clock = state.endless ? "Vùng lặng" : mmss;
     const p = me;
     const n = state.cargo.length, cap = state.player.cls.cargoCapacity;
