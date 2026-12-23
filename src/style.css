@@ -324,7 +324,6 @@ button.iconB .ic { width: 30px; height: 30px; }
 .logo span { display: block; color: #ff7a59; text-shadow: 0 4px 0 #8f2f22, 0 8px 0 var(--shadow); }
 @keyframes logo { 50% { transform: translateY(-6px); } }
 .titleRec { display: flex; gap: 8px; margin: 14px 0 0; }
-.gfxT { position: absolute; top: var(--t); right: var(--r); }
 .titleRow { margin-top: auto; display: flex; gap: 14px; align-items: center; }
 .start { display: inline-flex; align-items: center; justify-content: center; position: relative; overflow: hidden; min-width: min(280px, 34vw); min-height: 64px; font-size: 40px; animation: start 1.5s ease-in-out infinite; }
 .start .ic { width: 38px; height: 38px; margin-right: 12px; animation: icB 0.9s ease-in-out infinite; }

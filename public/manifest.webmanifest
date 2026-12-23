@@ -1,7 +1,7 @@
 {
   "name": "Rương Đầu Lâu",
   "short_name": "Rương Đầu Lâu",
-  "description": "Hải chiến pixel: tự lái tàu, cướp hàng, chất rương lên boong và chở về bến.",
+  "description": "Cướp biển không gian: tự lái phi thuyền, cướp hàng, chất rương lên lưng tàu và chở về trạm.",
   "lang": "vi",
   "id": "./",
   "start_url": "./",
@@ -9,7 +9,7 @@
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
-  "background_color": "#1c2140",
+  "background_color": "#070a1e",
   "theme_color": "#1c2140",
   "categories": ["games"],
   "icons": [

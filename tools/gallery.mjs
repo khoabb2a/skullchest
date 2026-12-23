@@ -5,8 +5,8 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
 const PORT = 4183;
-/** Chế độ đồ họa để kiểm: GFX=hd hoặc pixel (mặc định). */
-const GFX = process.env.GFX ?? "pixel";
+/** Cách vẽ để kiểm: nét cao (bản chính, mặc định) hoặc GFX=pixel cho bản nhẹ dự phòng. */
+const GFX = process.env.GFX ?? "hd";
 const OUT = ".tmp/gallery";
 mkdirSync(OUT, { recursive: true });
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", String(PORT), "--strictPort", "--bypass-lock"], { stdio: "ignore" });

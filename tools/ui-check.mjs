@@ -7,8 +7,8 @@ import { mkdirSync } from "node:fs";
 import { isShown, launch, scanFit, serve, tapOutside } from "./ui-kit.mjs";
 
 const PORT = 4181;
-/** Chế độ đồ họa để kiểm: GFX=hd hoặc pixel (mặc định). */
-const GFX = process.env.GFX ?? "pixel";
+/** Cách vẽ để kiểm: nét cao (bản chính, mặc định) hoặc GFX=pixel cho bản nhẹ dự phòng. */
+const GFX = process.env.GFX ?? "hd";
 const OUT = ".tmp/ui";
 mkdirSync(OUT, { recursive: true });
 const stop = await serve(PORT), browser = await launch();
@@ -278,11 +278,13 @@ async function run(name, width, height, touch) {
     st.lastNavySpawn = 1e9;
     st.happen.whale = { at: st.t + 0.1, phase: "wait", t: 0, x: 0, z: 0, r: 0, passed: false };
   });
-  await wait(2000);
+  // chờ theo đồng hồ trận, không theo giờ thật: máy không có GPU chạy chậm hơn giờ thật
+  const whale = (...ph) => page.waitForFunction((l) => l.includes(window.__rdl.state.happen.whale.phase), ph, { timeout: 25000 }).then(() => true, () => false);
+  await whale("warn", "wave", "done");
   await shot("whale-warn");
-  await wait(2000);
+  const wave = await whale("wave", "done");
   await shot("whale-wave");
-  check(await ev(() => ["wave", "done"].includes(window.__rdl.state.happen.whale.phase)), "sóng cá voi lan ra");
+  check(wave, "sóng cá voi lan ra");
 
   // tàu buôn lưu động
   await ev(() => {

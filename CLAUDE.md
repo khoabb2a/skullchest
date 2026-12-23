@@ -6,8 +6,8 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
 
 ## 1. Game là gì
 
-- Cướp biển **không gian**, pixel 3D cho điện thoại (iOS/Android qua Capacitor), bản web để thử. Miễn phí, không trả tiền để thắng.
-  Làm việc ở nhánh `space`; nhánh `main` là bản đang chạy ở skullchest.vercel.app (bản không gian từ 22/12/2026), chỉ gộp khi Khoa duyệt.
+- Cướp biển **không gian**, 3D nét cao cho điện thoại (iOS/Android qua Capacitor), bản web để thử. Miễn phí, không trả tiền để thắng.
+  Làm việc ở nhánh `space`; nhánh `main` là bản đang chạy ở skullchest.vercel.app (nét cao từ 24/12/2026), chỉ gộp khi Khoa duyệt.
 - GDD v2: chương → màn 2–4 phút (cướp hàng, diệt hạm, đuổi thuyền vàng, chiếm đảo, boss), 3 sao mỗi màn, rương chương. Có 4 chương, 40 màn.
 - Người chơi **tự lái**; vũ khí **tự bắn** khi địch nằm trong góc và tầm của vị trí lắp. Không tự lái, không treo máy.
   Chiến lợi phẩm **xếp chồng trên boong** ở mọi màn: chở càng nhiều càng chậm, trúng đạn rơi món trên cùng.
@@ -19,22 +19,20 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
   Nhật ký thuyền trưởng (28 nhiệm vụ). Cấp thuyền trưởng mở dần tính năng.
 - Thử thách: Vô tận (bảng xếp hạng tuần), 2 phó bản ngày, Tháp Vực Thẳm 100 tầng, Săn boss 4 × 3 độ khó, Đấu trường 100 băng cướp máy.
 - Chơi chung hai người qua mạng (lockstep), phòng mã 4 chữ.
-- Phong cách: cảnh 3D render độ phân giải thấp (~300 dòng pixel) + viền tối + toon bốn bậc + hoà sắc (dither) khoá theo lưới thế giới.
-  Phe ta xanh ngọc, địch đỏ: quầng sáng dưới tàu, lửa động cơ và đạn đều theo màu phe. Bảng màu ở `src/render/palette.ts`.
-- Giao diện ngoài trận: màn đầu, trạm nhà (6 công trình mở các trang), tinh đồ 6 vùng, bản đồ chương, trang bị, phi thuyền ở Xưởng là
-  tranh 2D **dựng bằng code** (tools/artlab vẽ bằng chính bộ vẽ 3D của game rồi hạ về lưới pixel), tách lớp để **cảnh chuyển động**
-  (ui/live). Cài vào màn hình chính (PWA) để chơi toàn màn hình; điện thoại dựng đứng thì nhắc xoay ngang.
+- Phong cách (**Khoa chọn nét cao 24/12/2026**): độ phân giải thật + khử răng cưa, vật liệu PBR có vân và khe tối, ánh sáng môi trường từ tinh vân, bóng mềm,
+  quầng sáng, bẻ cong hình (sóng nổ, hố đen). Mọi thứ vẫn sinh bằng code. Phe ta xanh ngọc, địch đỏ: quầng sáng dưới tàu, lửa động cơ và đạn đều theo màu phe.
+- Giao diện ngoài trận: màn đầu và trạm nhà là cảnh 3D thật (`stageHome` trong `main.ts`, `view.setShot`); tinh đồ 6 vùng và bản đồ chương là ảnh chụp cảnh 3D +
+  lớp động `ui/live/mapsHd.ts`; ảnh tàu, trang bị, boss, rương chụp từ chính mô hình trong game. Cài vào màn hình chính (PWA) để chơi toàn màn hình; điện thoại
+  dựng đứng thì nhắc xoay ngang.
 
-**Hai chế độ đồ họa (nhánh `hd`, 24/12/2026, chờ Khoa chọn):** `src/render/gfx.ts` chốt một lần lúc mở game (`?gfx=hd|pixel`, hoặc lựa chọn đã lưu;
-nút hình bảng màu ở màn đầu, tạm dừng, cài đặt đổi qua lại và vào lại đúng màn đang chơi). Lõi, dữ liệu, luật chơi dùng chung, chỉ khác cách vẽ:
+**Cách vẽ:** `src/render/gfx.ts` chốt một lần lúc mở game. Lõi, dữ liệu, luật chơi dùng chung, chỉ khác cách dựng hình:
 
-- `pixel`: như mô tả ở trên, không đổi.
-- `hd` (mặc định của nhánh này): độ phân giải thật + khử răng cưa, vật liệu PBR có vân và khe tối, ánh sáng môi trường từ tinh vân, bóng mềm, quầng sáng,
-  bẻ cong hình (sóng nổ, hố đen). Mọi thứ vẫn sinh bằng code. Mã ở `src/render/hd/`; mô hình cũ tự nâng cấp vì đều đi qua `Builder`.
-  Màn đầu và trạm nhà là cảnh 3D thật (`stageHome` trong `main.ts`, `view.setShot`), tinh đồ và bản đồ chương là ảnh chụp cảnh 3D + `ui/live/mapsHd.ts`.
-  Giao diện: `ui/hd.css` (chỉ áp khi `<html class="hd">`, bố cục giữ nguyên), chữ Chakra Petch, biểu tượng `ui/iconsHd.ts`, chân dung `ui/faces.ts`.
-- `render/hd/pace.ts` tự hạ và nâng độ phân giải theo nhịp khung hình; máy không dịch được shader thì tự lùi về pixel.
-- Thêm mô hình, vũ khí, địch: khai báo như cũ, xem ở cả hai chế độ. Thêm biểu tượng: vẽ thêm bản véc-tơ cùng tên trong `iconsHd.ts`.
+- **Nét cao là bản chính.** Mã ở `src/render/hd/`; mô hình khai báo như cũ, tự nâng cấp vì đều đi qua `Builder`. Giao diện: `ui/hd.css` (áp khi
+  `<html class="hd">`, bố cục nằm ở `style.css` và `hub.css`), chữ Chakra Petch, biểu tượng `ui/iconsHd.ts` (thêm biểu tượng thì vẽ bản véc-tơ ở đây), chân dung `ui/faces.ts`.
+- `render/hd/pace.ts` tự hạ và nâng độ phân giải theo nhịp khung hình.
+- **Pixel chỉ còn là bản nhẹ dự phòng**, người chơi không tự chọn được. Game tự lùi về đó (và nhớ tới bản build sau) khi máy không dịch được shader, không mở được WebGL,
+  hoặc sập ba lần (`watchCrash`). Card đồ họa bị thu lại thì trang tự tải lại và về đúng màn. Xem bằng `?gfx=pixel`: ~300 dòng pixel, viền tối, toon bốn bậc, tranh 2D ở `src/art/*.png`
+  (tools/artlab). Tính năng mới chỉ cần chạy được ở đó, không cần đẹp.
 
 **Quy tắc giao diện (Khoa yêu cầu 22/12/2026, áp cho mọi trang mới):**
 
@@ -170,7 +168,7 @@ Sim phải đạt: TTK tàu buôn 3–6 giây (Tàu Pháo 2–6), tuần tra 8�
 Stage-sim phải đạt: mỗi cặp màn/tàu thắng ít nhất 2/4 lần; cả bốn chương bằng hồ sơ thắng hết; mọi nhật ký trận chạy lại khớp.
 Life-sim: lực chiến khi vào màn mới quanh 1,0–1,4 lần gợi ý ở cả 4 tàu; Nhật ký thuyền trưởng đi hết.
 
-Các bộ kiểm có trình duyệt chạy ở chế độ pixel; thêm `GFX=hd` để kiểm nét cao (máy không có GPU vẽ rất chậm, nên `ui-check` chỉ vẽ 1/6 số khung).
+Các bộ kiểm có trình duyệt chạy bản nét cao; thêm `GFX=pixel` để kiểm bản nhẹ dự phòng (máy không có GPU vẽ nét cao rất chậm, nên `ui-check` chỉ vẽ 1/6 số khung).
 
 Lần đầu chạy các bộ kiểm có trình duyệt: `npx playwright install chromium` (hoặc đặt CHROME_PATH tới một Chromium có sẵn).
 Đọc ảnh chụp để xác nhận: không lỗi console, tàu rõ khối, góc bắn hiện khi có địch gần, HUD không chồng nút cảm ứng.

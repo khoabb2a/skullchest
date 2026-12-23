@@ -51,7 +51,7 @@ import { shipArtName } from "./ui/shipArt";
 import { mountScene } from "./ui/maps";
 import { canInstall, enterFullscreen, fullscreenAvailable, initPwa, isStandalone, showInstall } from "./ui/pwa";
 import { REGIONS } from "./data/regions";
-import { HD, setGfx } from "./render/gfx";
+import { crashed, fallBack, HD, watchCrash } from "./render/gfx";
 import { placeHome } from "./ui/homeHd";
 import { mountIconDefs } from "./ui/iconsHd";
 
@@ -83,18 +83,14 @@ function saveProfile(): void {
   saveText("profile", JSON.stringify(profile));
 }
 
-/** Nét cao không chạy được trên máy này: lùi về pixel và nhắc một câu. */
-const gfxFail = (): void => {
-  if (!HD || loadText("gfxfail")) return;
-  saveText("gfxfail", "1");
-  setGfx("pixel");
-};
-addEventListener("gfxfail", gfxFail);
+// nét cao không chạy được trên máy này (không dịch được shader, không mở được WebGL, sập nhiều lần) thì lùi về bản nhẹ
+addEventListener("gfxfail", fallBack);
+watchCrash();
 function openView(): GameView {
   try {
     return new GameView($("game"));
   } catch (e) {
-    gfxFail();
+    fallBack();
     throw e;
   }
 }
@@ -1288,18 +1284,6 @@ $("musB").onclick = $("setMusB").onclick = () => {
   paintAudio();
 };
 paintAudio();
-// đồ họa: nét cao hoặc pixel (tải lại trang, đang trong màn nào thì vào lại màn đó từ đầu)
-for (const id of ["setGfxB", "gfxT", "gfxP"]) {
-  const b = $(id), other = HD ? "Pixel" : "Nét cao";
-  b.innerHTML = id === "gfxT" ? ic("palette") : `${ic("palette")}<${id === "setGfxB" ? "small" : "span"}>${other}</${id === "setGfxB" ? "small" : "span"}>`;
-  b.setAttribute("aria-label", `Đổi đồ họa sang ${other}`);
-  b.title = `Đổi đồ họa sang ${other}`;
-  b.onclick = () => {
-    saveText("gfxfail", "");
-    saveText("resume", mode === "pause" && state.stage ? state.stage.def.id : mode === "hub" ? "hub" : "");
-    setGfx(HD ? "pixel" : "hd");
-  };
-}
 $("logB").onclick = () => {
   $("setP").hidden = true;
   hub.questOn();
@@ -1493,11 +1477,21 @@ if (!HD) {
   titleLive.mount($("titleScene"));
 }
 toTitle();
-if (loadText("gfxfail") === "1" && !HD) {
-  saveText("gfxfail", "2");
-  setTimeout(() => say("Máy này chưa chạy được đồ họa nét cao, đã chuyển sang Pixel"), 1200);
+if (loadText("gfxsay") === "1" && !HD) {
+  saveText("gfxsay", "");
+  setTimeout(() => say("Máy này chưa chạy được đồ họa nét cao, đã chuyển sang bản nhẹ"), 1200);
 }
-// vừa đổi chế độ đồ họa: quay lại đúng chỗ đang đứng
+// card đồ họa của máy bị thu lại (hay gặp khi để app dưới nền lâu): mọi hình đã dựng mất theo, nên tải lại trang và về đúng chỗ đang đứng
+$("game").addEventListener(
+  "webglcontextlost",
+  () => {
+    const inStage = (mode === "play" || mode === "pause") && state.stage && !coop;
+    saveText("resume", inStage ? state.stage!.def.id : mode === "title" || mode === "starter" ? "" : "hub");
+    if (!document.hidden) return HD && crashed() ? fallBack() : location.reload();
+    document.addEventListener("visibilitychange", () => location.reload(), { once: true });
+  },
+  { capture: true, once: true },
+);
 const back = loadText("resume");
 if (back) {
   saveText("resume", "");

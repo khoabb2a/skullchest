@@ -4,10 +4,13 @@ Bản đầy đủ (cập nhật liên tục): https://claude.ai/artifact/32UW7a
 Từ 09/12/2026 game đi theo GDD v2: chương → màn 2–4 phút. Từ 17/12/2026 đổi bối cảnh sang **không gian** ở nhánh `space`; khung chơi,
 kinh tế, lộ trình của GDD giữ nguyên. Phần "Bản biển" ở cuối là lịch sử.
 
-## Bản không gian (nhánh `space`) — trạng thái 22/12/2026
+## Bản không gian — trạng thái 24/12/2026
 
 Đổi chữ khi đọc GDD: biển → không gian · đảo → tiểu hành tinh, trạm bỏ hoang · đảo nhà → trạm nhà · hải đồ → tinh đồ · Ngọc Biển → Ngọc Sao ·
 gỗ → sợi carbon · chìm → nổ · bến → cảng trạm · hải quân → đội tuần tra · cá voi giữ tên, bơi trong tinh vân.
+
+Đồ họa: từ 24/12/2026 game chạy **nét cao** (Khoa chọn): ánh sáng thật, bóng mềm, quầng sáng, tinh vân, giao diện kính; mọi hình vẫn sinh bằng code. Bản pixel cũ chỉ còn là
+bản nhẹ dự phòng cho máy không chạy nổi. Trụ cột 4 ở dưới viết cho bản pixel: góc camera ngang và "nhìn là hiểu" vẫn giữ, phần "pixel" và "tranh AI" không còn đúng.
 
 Đã có, theo giai đoạn của GDD:
 

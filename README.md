@@ -1,8 +1,7 @@
 # Rương Đầu Lâu
 
-Game hải tặc pixel 3D: trận đánh dựng bằng code (three.js), giao diện ngoài trận là tranh pixel (tranh AI đã hạ lưới). Bản thử nghiệm M3: vòng lặp chuyến (thẻ lên cấp, 8 vũ khí,
-truy nã, cá voi, tàu buôn lưu động, kho báu bí mật, Đô đốc Sắt, Kraken Vực Thẳm) và Hang ổ giữa các chuyến (3 tàu × 3 bậc,
-Lò rèn, Quán rượu, công trình, hợp đồng; tự lưu trong máy).
+Game cướp biển không gian 3D trên trình duyệt: tự lái phi thuyền, vũ khí tự bắn, hàng cướp được chất trên lưng tàu. Cảnh, hiệu ứng, âm thanh và nhạc đều sinh bằng code (three.js,
+Web Audio). 4 chương 40 màn, thử thách, chơi chung hai người; tiến trình lưu trong máy. Quy tắc và kiến trúc: `CLAUDE.md`; trạng thái từng phần: `docs/GDD.md`.
 
 ## Chạy thử
 

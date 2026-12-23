@@ -13,8 +13,8 @@ async function clean(p) {
 }
 
 const PORT = 4181;
-/** Chế độ đồ họa để kiểm: GFX=hd hoặc pixel (mặc định). */
-const GFX = process.env.GFX ?? "pixel";
+/** Cách vẽ để kiểm: nét cao (bản chính, mặc định) hoặc GFX=pixel cho bản nhẹ dự phòng. */
+const GFX = process.env.GFX ?? "hd";
 const OUT = ".tmp/shots";
 mkdirSync(OUT, { recursive: true });
 const only = process.argv[2] ?? "";

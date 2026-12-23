@@ -5,8 +5,8 @@ import { mkdirSync } from "node:fs";
 import { isShown, launch, richProfile, scanFit, serve, tapOutside } from "./ui-kit.mjs";
 
 const PORT = 4198, SIZES = [[740, 360], [667, 375], [932, 430], [800, 284], [568, 320]].filter(([w]) => !process.env.ONLY || process.env.ONLY === String(w));
-/** Chế độ đồ họa để kiểm: GFX=hd hoặc pixel (mặc định). */
-const GFX = process.env.GFX ?? "pixel";
+/** Cách vẽ để kiểm: nét cao (bản chính, mặc định) hoặc GFX=pixel cho bản nhẹ dự phòng. */
+const GFX = process.env.GFX ?? "hd";
 mkdirSync(".tmp/fit", { recursive: true });
 let bads = 0, seen = 0;
 const stop = await serve(PORT);
