@@ -6,6 +6,9 @@ import { PAL } from "./palette";
 import { SKINS } from "../data/meta";
 import { evoSpecs } from "./evoships";
 import { FOE_SPECS } from "./foeships";
+import { HD } from "./gfx";
+import { lootHd } from "./hd/decor";
+import { smoothMap } from "./hd/hullhd";
 import { cap, decal, engine, fin, mx, rect, side, slab, socket, strip, type Eng, type P2, type Scheme, type Spec } from "./hull";
 
 // Phi thuyền dựng bằng code, nhìn chéo từ trên xuống: thân là các tấm đa giác vát cạnh xếp tầng (thân dưới, sống lưng,
@@ -425,24 +428,33 @@ export function playerFlame(model: string, skin: string): number {
   return sk ? sk.flame : engineColor(model);
 }
 
+/** Nét cao: hình mỗi dòng tàu chỉ dựng một lần, các tàu cùng loại dùng chung (userData.keep: đừng trả bộ nhớ khi bỏ tàu). */
+const hdShips = new Map<string, THREE.BufferGeometry>();
+
 export function makeShip(cls: ShipClassDef, tier = 1, skin = "base"): ShipModel {
   const S = specOf(cls.model);
   const sk = skin !== "base" ? SKINS.find((s) => s.id === skin) : undefined;
   const C = sk ? { ...S.scheme, top: sk.top, hull: sk.hull, dark: sk.dark, glow: sk.glow, glass: sk.glass, accent: sk.glow } : S.scheme;
+  const key = HD ? `${cls.model}|${tier}|${skin}|${cls.hardpoints.map((h) => h.id + h.offset.join()).join(";")}` : "", kept = hdShips.get(key);
   const b = new Builder();
-  S.build(b, C, tier);
+  if (!kept) S.build(b, C, tier);
   const big = S.len >= 4.3;
-  for (const h of cls.hardpoints) {
+  for (const h of kept ? [] : cls.hardpoints) {
     if (!socketOpen(h, tier)) continue;
     const [x, y, z] = mountPoint(cls.model, h);
     socket(b, x, y - 0.05, z, C, big ? 0.2 : 0.17);
   }
   const flame = sk ? sk.flame : engineColor(cls.model), ally = S.kind === "pirate" || S.kind === "junk";
-  for (const e of S.engines) engine(b, e, flame, ally ? C.trim : C.dark, ally && tier >= 4);
+  for (const e of kept ? [] : S.engines) engine(b, e, flame, ally ? C.trim : C.dark, ally && tier >= 4);
 
   const g = new THREE.Group();
   g.rotation.order = "YXZ";
-  const body = new THREE.Mesh(b.build()!, litMaterial());
+  const geo = kept ?? b.build()!;
+  if (HD && !kept) {
+    geo.userData.keep = true;
+    hdShips.set(key, geo);
+  }
+  const body = new THREE.Mesh(geo, litMaterial());
   body.castShadow = true;
   body.receiveShadow = true;
   g.add(body);
@@ -455,31 +467,37 @@ export function makeShip(cls: ShipClassDef, tier = 1, skin = "base"): ShipModel 
 
 /** Dựng buồm cong ô màu theo bitmap. Gốc: giữa mép trên. Buồm phồng về phía +z (mũi tàu). */
 export function sail(b: Builder, w: number, h: number, bulge: number, bmp: string[], pal: Record<string, number>, glow: Record<string, number> = {}): void {
+  if (HD) bmp = smoothMap(bmp, 5);
   const rows = bmp.length, cols = bmp[0]!.length;
   const P = (u: number, v: number): number[] => {
     const x = (u - 0.5) * w;
     const z = bulge * (1 - (2 * u - 1) * (2 * u - 1)) * (0.45 + 0.55 * v);
     return [x, -v * h, z];
   };
+  // nét cao: gộp các ô liền nhau cùng màu thành dải (cắt mỗi 1/8 bề ngang cho mặt buồm vẫn cong)
+  const seg = HD ? Math.max(1, Math.round(cols / 8)) : 1;
   for (let r = 0; r < rows; r++)
-    for (let c = 0; c < cols; c++) {
+    for (let c = 0, e = 1; c < cols; c = e, e = c + 1) {
       const ch = bmp[r]![c]!;
+      while (e < cols && bmp[r]![e] === ch && e % seg !== 0) e++;
       if (ch === ".") continue;
       const col = pal[ch] ?? 0xff00ff;
-      const u0 = c / cols, u1 = (c + 1) / cols, v0 = r / rows, v1 = (r + 1) / rows;
+      const u0 = c / cols, u1 = e / cols, v0 = r / rows, v1 = (r + 1) / rows;
       b.quad2(P(u0, v0), P(u0, v1), P(u1, v1), P(u1, v0), col, col, glow[ch] ?? 0);
     }
 }
 
 /** Cờ phẳng ô màu, gốc ở mép cán cờ, bay về phía -x. */
 export function flag(b: Builder, w: number, h: number, bmp: string[], pal: Record<string, number>): void {
-  const rows = bmp.length, cols = bmp[0]!.length;
+  if (HD) bmp = smoothMap(bmp, 5);
+  const rows = bmp.length, cols = bmp[0]!.length, seg = HD ? Math.max(1, Math.round(cols / 10)) : 1;
   for (let r = 0; r < rows; r++)
-    for (let c = 0; c < cols; c++) {
+    for (let c = 0, e = 1; c < cols; c = e, e = c + 1) {
       const ch = bmp[r]![c]!;
+      while (e < cols && bmp[r]![e] === ch && e % seg !== 0) e++;
       if (ch === ".") continue;
       const col = pal[ch] ?? 0xff00ff;
-      const x0 = -(c / cols) * w, x1 = -((c + 1) / cols) * w;
+      const x0 = -(c / cols) * w, x1 = -(e / cols) * w;
       const wave = (x: number): number => Math.sin(x * 5) * 0.05;
       const y0 = -(r / rows) * h, y1 = -((r + 1) / rows) * h;
       b.quad2([x0, y0, wave(x0)], [x0, y1, wave(x0)], [x1, y1, wave(x1)], [x1, y0, wave(x1)], col);
@@ -491,6 +509,10 @@ export function flag(b: Builder, w: number, h: number, bmp: string[], pal: Recor
 /** Dựng một món hàng vào builder (đáy món hàng ở y của khung đặt). */
 export function lootInto(b: Builder, kind: LootKind, p: { x?: number; y?: number; z?: number; ry?: number; rz?: number; s?: number }): void {
   b.push(p);
+  if (HD && lootHd(b, kind)) {
+    b.pop();
+    return;
+  }
   if (kind === "chest") {
     b.block(0.6, 0.27, 0.42, PAL.wood);
     b.block(0.62, 0.15, 0.44, PAL.woodLight, { y: 0.27 });

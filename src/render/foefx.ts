@@ -5,6 +5,7 @@ import { FOE_AI } from "../data/foes";
 import { Builder } from "./builder";
 import { litMaterial } from "./materials";
 import type { Sparks } from "./sparks";
+import { S } from "./hd/sprites";
 
 // Hiệu ứng của địch chương 2–4 và boss: tia ngắm và tia bắn của Bắn Tỉa, tia quét xoay của Pháo Đài Sấm, vòm khiên của
 // Tàu Khiên, tia hồi máu của Sửa Chữa, hào quang tinh nhuệ. Đọc từ trạng thái lõi.
@@ -60,6 +61,7 @@ export class FoeFx {
   }
 
   update(state: GameState, posOf: (id: number) => THREE.Object3D | null, t: number, dt: number): void {
+    const hd = this.sparks.hd;
     // tia ngắm (vạch mờ nhấp nháy, sáng dần tới lúc bắn) và tia bắn
     this.pool(this.beams, state.beams.length, () => {
       const body = new THREE.Group(), core = new THREE.Mesh(this.beamGeo.rail!, litMaterial()), line = flatMesh(this.strip, 0xff4a3a);
@@ -83,6 +85,12 @@ export class FoeFx {
         B.line.scale.set(b.kind === "rail" ? (lock ? 0.24 : 0.1) : b.w * (0.35 + 0.65 * k), 1, b.len);
         B.line.material.color.setHex(b.faction === "player" ? 0x5ff0ff : b.kind === "rail" ? (lock ? 0xffd0a0 : 0xff4a3a) : 0xb48aff);
         B.line.material.opacity = lock ? 0.6 + 0.4 * Math.sin(t * 60) : (0.2 + 0.35 * k) * (0.75 + 0.25 * Math.sin(t * 24));
+        if (hd) {
+          B.line.visible = false;
+          const w = B.line.scale.x, c = B.line.material.color.getHex(), ex = sx + Math.sin(b.a) * b.len, ez = sz + Math.cos(b.a) * b.len;
+          hd.line(sx, HOVER + 0.25, sz, ex, HOVER + 0.25, ez, Math.max(0.12, w * 0.8), c, B.line.material.opacity * (lock ? 0.9 : 0.55));
+          if (b.kind !== "rail") hd.batch.add(0, S.glow, (sx + ex) / 2, 0.05, (sz + ez) / 2, w * 0.7, b.len * 0.6, c, 0.4 * k, 1, 0, 2, b.a + Math.PI);
+        }
         return;
       }
       const gk = b.faction === "player" ? "lance" : b.kind;
@@ -94,6 +102,13 @@ export class FoeFx {
       B.body.rotation.y = b.a;
       const w = b.kind === "rail" ? b.w * Math.max(0.15, b.time / 0.22) * 1.3 : b.w * (0.84 + 0.16 * Math.sin(t * 40 + i));
       B.core.scale.set(w, 1, b.len);
+      if (hd) {
+        const c = gk === "rail" ? 0xff6a3a : gk === "sweep" ? 0xb48aff : 0x5ff0ff;
+        B.body.visible = false;
+        hd.line(sx, HOVER + 0.3, sz, sx + Math.sin(b.a) * b.len, HOVER + 0.3, sz + Math.cos(b.a) * b.len, w * 1.15, c, 1, true, 0.6);
+        hd.batch.add(2, S.flash, sx, HOVER + 0.3, sz, w * 1.8, w * 1.8, c, 1, 0.25, Math.random());
+        hd.batch.add(0, S.glow, sx + (Math.sin(b.a) * b.len) / 2, 0.05, sz + (Math.cos(b.a) * b.len) / 2, w * 2.2, b.len * 0.6, c, 0.45, 1, 0, 2, b.a + Math.PI);
+      }
       if (b.kind === "sweep")
         for (let k = 0; k < 2; k++) {
           const d = Math.random() * b.len;
@@ -104,6 +119,7 @@ export class FoeFx {
     // tia hồi máu của Sửa Chữa, dây năng lượng từ trụ khiên
     let n = 0;
     const link = (ax: number, az: number, bx: number, bz: number, color: number, w: number): void => {
+      if (hd) return hd.line(ax, HOVER + 0.3, az, bx, HOVER + 0.3, bz, w * 1.6, color, 0.5 + 0.2 * Math.sin(t * 12 + ax), true, 0.8);
       this.pool(this.links, n + 1, () => {
         const m = flatMesh(this.strip, color);
         this.overlay.add(m);
@@ -139,6 +155,11 @@ export class FoeFx {
     // vòm khiên: Tàu Khiên và pháo đài còn trụ
     let d = 0;
     const dome = (x: number, z: number, r: number, k: number): void => {
+      if (hd) {
+        hd.groundRing(x, z, r, 0x6ab8ff, 0.5 * k + 0.1 * Math.sin(t * 5 + x));
+        hd.batch.add(2, S.shield, x, HOVER * 0.5, z, r, r, 0x4a90ff, 0.2 + 0.12 * k, 0.12 + 0.1 * Math.sin(t * 1.3 + x), 0, 0, 0, 0.2);
+        return;
+      }
       this.pool(this.domes, d + 1, () => {
         const ring = flatMesh(this.ringGeo, 0x6ab8ff), fill = flatMesh(this.discGeo, 0x4a90ff);
         this.overlay.add(ring, fill);
@@ -167,6 +188,12 @@ export class FoeFx {
     let a = 0;
     for (const s of state.ships) {
       if ((!s.affix && s.truce <= 0) || s.sinking > 0 || s.ghost || s.hidden) continue;
+      if (hd) {
+        const c = s.truce > 0 ? 0xffd84a : (AURA[s.affix] ?? 0xffd84a), r = s.cls.radius * (1.75 + 0.1 * Math.sin(t * 6 + s.id));
+        hd.groundRing(s.x, s.z, r, c, 0.75);
+        hd.cloud(s.x, s.z, r * 1.25, c, 0.7, (s.id % 13) / 13);
+        continue;
+      }
       this.pool(this.auras, a + 1, () => {
         const m = flatMesh(this.auraGeo, 0xffd84a);
         this.overlay.add(m);
@@ -184,6 +211,12 @@ export class FoeFx {
 
   /** Bắn Tỉa bắn: vệt sáng dọc tia, rung nhẹ khi trúng. */
   rail(x: number, z: number, a: number, len: number, hit: boolean): void {
+    if (this.sparks.hd) {
+      const hd = this.sparks.hd, c = 0xff8a4a;
+      for (let i = 0; i < 14; i++) hd.scatter(x + Math.sin(a) * (i / 14) * len, HOVER + 0.3, z + Math.cos(a) * (i / 14) * len, 1, 2, [c, 0xffe0c8]);
+      if (hit) this.host.addShake(0.3);
+      return;
+    }
     for (let i = 0; i < 26; i++) {
       const d = (i / 26) * len + Math.random();
       this.sparks.spawn(x + Math.sin(a) * d, HOVER + 0.3, z + Math.cos(a) * d, { vx: (Math.random() - 0.5) * 1.5, vy: 0.6, vz: (Math.random() - 0.5) * 1.5, life: 0.35, size: 0.2, grow: -0.4, color: i % 2 ? 0xff7a4a : 0xffe0c8 });
@@ -193,6 +226,12 @@ export class FoeFx {
 
   /** Sét đánh từ trên xuống. */
   bolt(x: number, z: number, r: number): void {
+    if (this.sparks.hd) {
+      this.sparks.hd.lightning(x + 1.5, 13, z - 3, x, 0.3, z, 0xffe45a, 0.34, 0.34);
+      this.host.pulse(x, z, r * 1.2, 0xffe45a, 0.45);
+      this.host.addShake(0.14);
+      return;
+    }
     let ox = 0, oz = 0;
     for (let i = 0; i < 22; i++) {
       ox = i < 2 ? 0 : Math.max(-1.2, Math.min(1.2, ox + (Math.random() - 0.5) * 0.7));

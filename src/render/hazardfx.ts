@@ -3,6 +3,7 @@ import type { GameState } from "../core/state";
 import { Builder } from "./builder";
 import { litMaterial } from "./materials";
 import type { Sparks } from "./sparks";
+import { S } from "./hd/sprites";
 
 // Hiểm họa vùng: đám tinh vân (đĩa sương đỏ tím mờ + hạt lấp lánh), giếng hấp dẫn (cầu đen + đĩa bồi tụ + hạt xoáy),
 // bão điện từ (sét ngẫu nhiên quanh tàu ta, rung nhẹ). Đọc từ state.hazard.
@@ -78,6 +79,26 @@ export class HazardFx {
       this.zonesKey = key;
       this.rebuild(state);
     }
+    const hd = this.sparks.hd;
+    if (hd) {
+      for (const f of this.fog) f.visible = false;
+      let q = 0;
+      for (const Z of H.zones) {
+        const sd = (Math.abs(Z.x * 7 + Z.z * 3) % 10) / 10;
+        if (Z.kind === "nebula") {
+          hd.cloud(Z.x, Z.z, Z.r * 1.18, 0xff4a94, 1.1, sd);
+          hd.cloud(Z.x + 0.6, Z.z - 0.4, Z.r * 0.75, 0xffa0c8, 0.8, sd + 0.4);
+          hd.groundRing(Z.x, Z.z, Z.r, 0xff6aa8, 0.22);
+          continue;
+        }
+        const w = this.wells[q++];
+        if (w) w.disk.visible = w.ring.visible = false;
+        hd.batch.add(0, S.disk, Z.x, HOVER, Z.z, 3.5, 3.5, 0x9a5cff, 1.1, 1, sd, 2, 0);
+        hd.batch.add(2, S.ring, Z.x, HOVER, Z.z, 1.06, 1.06, 0xffd8b0, 1.4, 1, 0.5);
+        hd.groundRing(Z.x, Z.z, Z.r, 0x9a5cff, 0.4 + 0.12 * Math.sin(t * 4));
+        hd.hole(Z.x, HOVER, Z.z, 1.6, 0.42);
+      }
+    }
     // tinh vân: lấp lánh hạt tinh thể
     for (const Z of H.zones) {
       if (Z.kind === "nebula" && Math.random() < dt * Z.r * 1.2) {
@@ -107,7 +128,8 @@ export class HazardFx {
         const x0 = p.x + Math.cos(a) * r, z0 = p.z + Math.sin(a) * r, x1 = x0 + (Math.random() - 0.5) * 6, z1 = z0 + (Math.random() - 0.5) * 6;
         const n = 14;
         let off = 0;
-        for (let k = 0; k <= n; k++) {
+        if (hd) hd.lightning(x0, 1.2, z0, x1, 1.3, z1, 0xb58cff, 0.26, 0.2);
+        else for (let k = 0; k <= n; k++) {
           off = k === 0 || k === n ? 0 : Math.max(-0.6, Math.min(0.6, off + (Math.random() - 0.5) * 0.5));
           const f = k / n;
           this.sparks.spawn(x0 + (x1 - x0) * f + off, 1.2 + Math.random() * 0.3, z0 + (z1 - z0) * f - off, { vx: 0, vy: 0, vz: 0, life: 0.18, size: k % 3 ? 0.16 : 0.24, grow: -0.4, color: k % 3 ? 0xb58cff : 0xf0e6ff });

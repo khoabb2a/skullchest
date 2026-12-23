@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import type { HdFx } from "./hd/fx";
+import { S } from "./hd/sprites";
 
 // Hạt nhỏ bay trong không trung: vệt khói sau đạn, khói nòng pháo, mảnh gỗ văng khi trúng đạn.
 // Mỗi hạt là một tấm vuông luôn quay về camera, tan dần bằng hoà sắc (dither) theo lưới pixel của
@@ -32,6 +34,10 @@ export class Sparks {
   private next = 0;
   private m = new THREE.Matrix4();
   private c = new THREE.Color();
+  /** Nét cao: hạt đi vào mẻ tấm sáng chung thay vì lưới hoà sắc của bản pixel. */
+  hd: HdFx | null = null;
+  private readonly hex: Uint32Array;
+  private readonly dark: Uint8Array;
 
   constructor(private max = 700) {
     const geo = new THREE.PlaneGeometry(1, 1);
@@ -93,12 +99,18 @@ export class Sparks {
     this.mesh.count = 0;
     this.data = new Float32Array(max * STRIDE);
     this.colors = new Float32Array(max * 3);
+    this.hex = new Uint32Array(max);
+    this.dark = new Uint8Array(max);
   }
 
   spawn(x: number, y: number, z: number, o: SparkOpts): void {
     const i = this.next++ % this.max;
     this.data.set([x, y, z, o.vx ?? 0, o.vy ?? 0, o.vz ?? 0, o.life, o.life, o.size, o.grow ?? 0, o.grav ?? 0, o.solid ? 1 : 0, 0], i * STRIDE);
     this.c.setHex(o.color);
+    if (this.hd) {
+      this.hex[i] = o.color;
+      this.dark[i] = Math.max((o.color >> 16) & 255, (o.color >> 8) & 255, o.color & 255) < 120 ? 1 : 0;
+    }
     this.colors[i * 3] = this.c.r;
     this.colors[i * 3 + 1] = this.c.g;
     this.colors[i * 3 + 2] = this.c.b;
@@ -106,6 +118,7 @@ export class Sparks {
 
   /** Mảnh gỗ văng tung toé khi đạn trúng thân tàu. */
   splinters(x: number, y: number, z: number, n: number, colors: readonly number[]): void {
+    if (this.hd) return this.hd.debris(x, y, z, Math.ceil(n / 5), 0.7);
     for (let k = 0; k < n; k++) {
       const a = Math.random() * Math.PI * 2, sp = 1.6 + Math.random() * 2.8;
       this.spawn(x, y, z, {
@@ -148,6 +161,13 @@ export class Sparks {
       d[o + 5] = vz;
       d[o + 6] = life;
       d[o + 8] = size;
+      if (this.hd) {
+        const k = life / (d[o + 7] || 1), sp = Math.hypot(vx, vy, vz), B = this.hd.batch;
+        if (this.dark[i]) B.add(1, S.smoke, x, y, z, size * 1.5, size * 1.5, this.hex[i]!, 1.6, k, (i % 53) / 53);
+        else if (sp > 2.2) B.add(2, S.streak, x, y, z, size * 0.42, size * 0.5 + sp * 0.045, this.hex[i]!, 1, Math.min(1, k * 1.6), 0, 1, vx, vy, vz);
+        else B.add(2, S.spark, x, y, z, size * 0.8, size * 0.8, this.hex[i]!, 1, Math.min(1, k * 1.6));
+        continue;
+      }
       this.m.makeScale(size, size, size).setPosition(x, y, z);
       this.mesh.setMatrixAt(n, this.m);
       const k = life / (d[o + 7] || 1);
@@ -156,6 +176,7 @@ export class Sparks {
       n++;
     }
     this.mesh.count = n;
+    if (this.hd) return;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.life.needsUpdate = true;
     this.col.needsUpdate = true;

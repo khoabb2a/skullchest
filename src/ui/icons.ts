@@ -1,3 +1,5 @@
+import { HD } from "../render/gfx";
+import { HD_ICONS } from "./iconsHd";
 import { UI_ICONS } from "./iconsUi";
 
 // Biểu tượng pixel cho giao diện, vẽ bằng SVG từ bitmap chữ (không dùng file ảnh).
@@ -756,6 +758,9 @@ export const ICONS = {
   ]),
   ...(Object.fromEntries(Object.entries(UI_ICONS).map(([k, rows]) => [k, svg(rows)])) as Record<keyof typeof UI_ICONS, string>),
 } as const;
+
+// chế độ nét cao: thay bằng bản véc-tơ cùng tên
+if (HD) for (const [k, v] of Object.entries(HD_ICONS)) if (k in ICONS) (ICONS as Record<string, string>)[k] = v;
 
 export type IconName = keyof typeof ICONS;
 

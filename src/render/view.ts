@@ -25,6 +25,16 @@ import { arenaCrew } from "../data/trials";
 import type { UltId } from "../data/ultimates";
 import { Wake } from "./wake";
 import { makeWater, SPACE_TONES, type WaterMesh } from "./water";
+import { HD } from "./gfx";
+import { AOBaker, setBaker } from "./hd/ao";
+import { makeEnv } from "./hd/env";
+import { hdUniforms } from "./hd/lit";
+import { HdFx } from "./hd/fx";
+import { HDRenderer } from "./hd/pipe";
+import { S as SPR } from "./hd/sprites";
+import { makeSpace, type Space } from "./hd/space";
+import { bakeSurfaces } from "./hd/surface";
+import { HD_TONES, type Tone } from "./hd/tones";
 
 // Phần vẽ chỉ đọc trạng thái lõi, không quyết định luật chơi.
 
@@ -39,7 +49,8 @@ const LINES = 300;
 const HOVER = 0.5;
 const NEAR = 20;
 const FAR = 160;
-const SUN_OFF = new THREE.Vector3(-16, 30, 14);
+/** Nét cao: nắng chếch từ góc trên trái màn hình, để mặt trên bắt sáng và bóng đổ về phía người chơi. */
+const SUN_OFF = HD ? new THREE.Vector3(-27, 28, 3) : new THREE.Vector3(-16, 30, 14);
 
 export interface Snapshot {
   x: number;
@@ -109,6 +120,15 @@ const SKY: [number, number, number, number, number][] = [
   [1, 0x6a80d0, 0.6, 0.45, 0xffffff],
 ];
 
+/** Nét cao: giờ trong trận chỉ đổi màu nắng và độ gắt (nền tinh vân tự có tông theo chương). */
+const SKY_HD: [number, number, number, number, number][] = [
+  [0, 0xffffff, 3.5, 0.55, 0xffffff],
+  [0.5, 0xfff0d8, 3.3, 0.52, 0xfffaf2],
+  [0.72, 0xffb888, 3.0, 0.46, 0xffe6d6],
+  [0.86, 0xc8a0f0, 2.3, 0.42, 0xe6d8ff],
+  [1, 0x9ab0ff, 1.9, 0.38, 0xdfe6ff],
+];
+
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -120,7 +140,13 @@ export class GameView {
   readonly scene = new THREE.Scene();
   readonly fx = new FxLayer();
   readonly overlay: THREE.Scene;
-  private px: PixelRenderer;
+  private px: PixelRenderer | HDRenderer;
+  /** Nét cao: nền tinh vân, tông màu đang dùng, ảnh môi trường theo tông. */
+  private space: Space | null = null;
+  private tone: Tone = HD_TONES[0]!;
+  private readonly envs = new Map<number, THREE.Texture>();
+  /** Nét cao: mọi hiệu ứng sáng (null ở chế độ pixel). */
+  private hd: HdFx | null = null;
   private sun = new THREE.DirectionalLight(0xfff3dc, 2.05);
   private hemi = new THREE.HemisphereLight(0xd6ecff, 0x2a4a5a, 1.05);
   private camR = new THREE.Vector3();
@@ -199,13 +225,21 @@ export class GameView {
   constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.BasicShadowMap;
+    this.renderer.shadowMap.type = HD ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
     // bóng chỉ tính một lần mỗi khung (đường vẽ pixel gọi render nhiều lượt)
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.info.autoReset = false;
     container.appendChild(this.renderer.domElement);
-    this.px = new PixelRenderer(this.renderer);
-    this.px.setOutline(PAL.outline, 1.06);
+    if (HD) {
+      const S = bakeSurfaces(this.renderer);
+      hdUniforms.uSA.value = S.a;
+      hdUniforms.uSN.value = S.n;
+      setBaker(new AOBaker(this.renderer));
+      this.px = new HDRenderer(this.renderer);
+    } else {
+      this.px = new PixelRenderer(this.renderer);
+      this.px.setOutline(PAL.outline, 1.06);
+    }
 
     this.camera.position.copy(CAM_OFF);
     this.camera.lookAt(0, 0, 0);
@@ -214,17 +248,32 @@ export class GameView {
     this.camU.setFromMatrixColumn(this.camera.matrixWorld, 1);
     this.camF.setFromMatrixColumn(this.camera.matrixWorld, 2).negate();
 
+    if (this.px instanceof HDRenderer) {
+      this.hd = new HdFx(this.scene, this.px, null, this.camR, this.camU, this.camF);
+      this.hd.sparks = this.sparks;
+      this.sparks.hd = this.hd;
+      this.sparks.mesh.visible = false;
+    }
+
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.mapSize.setScalar(HD ? 2048 : 1024);
     Object.assign(this.sun.shadow.camera, { left: -26, right: 26, top: 22, bottom: -22, near: 1, far: 120 });
     this.sun.shadow.bias = -0.0015;
     this.sun.shadow.normalBias = 0.02;
+    if (HD) {
+      this.sun.shadow.bias = -0.0006;
+      this.sun.shadow.normalBias = 0.035;
+      this.sun.shadow.radius = 3;
+      Object.assign(this.sun.shadow.camera, { left: -29, right: 29, top: 26, bottom: -26 });
+    }
     this.scene.add(this.sun, this.sun.target, this.hemi, this.world);
     this.scene.background = new THREE.Color(PAL.deep);
 
     this.overlay = this.fx.scene;
     this.arcs.add(this.arcLayer.mesh);
     this.overlay.add(this.arcs, this.tele.mesh);
+    // nét cao vẽ mọi thứ trong một lượt (khử răng cưa một lần), lớp phủ nằm luôn trong cảnh
+    if (HD) this.scene.add(this.overlay);
 
     for (const look of PROJ_LOOKS)
       for (const side of SIDES) {
@@ -276,8 +325,13 @@ export class GameView {
   resize(): void {
     this.cssW = window.innerWidth;
     this.cssH = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, HD ? 3 : 2);
     this.px.setSize(this.cssW, this.cssH, dpr, LINES);
+    this.fitCamera();
+  }
+
+  /** Khung nhìn theo cỡ ảnh đang vẽ. */
+  private fitCamera(): void {
     const { bufW, bufH, lowW, lowH, ps } = this.px;
     const asp = this.cssW / this.cssH;
     const worldW = Math.max(VIEW_W * Math.min(asp, 1.9), MIN_W);
@@ -305,7 +359,8 @@ export class GameView {
     if (this.water) this.scene.remove(this.water);
     const tone = state.stage?.def.tone ?? state.stage?.def.chapter ?? 0;
     this.deepCol = SPACE_TONES[tone]?.[0] ?? PAL.deep;
-    this.water = makeWater(state.islands, tone);
+    if (HD) this.water = this.hdWorld(state, tone);
+    else this.water = makeWater(state.islands, tone);
     this.scene.add(this.water);
     // cụm thiên thạch đứng yên và không có phần động: gộp hết vào một lưới
     const lumps: THREE.BufferGeometry[] = [];
@@ -338,10 +393,37 @@ export class GameView {
     this.camTarget.copy(this.lookAt(state.player.x, state.player.z, 0, 0));
   }
 
+  /** Nét cao: nền tinh vân, ánh sáng môi trường và màu viền theo tông của vùng. */
+  private hdWorld(state: GameState, id: number): WaterMesh {
+    const key = HD_TONES[id] ? id : 0, T = HD_TONES[key]!;
+    this.tone = T;
+    if (this.space) {
+      this.scene.remove(this.space.extras);
+      this.space.dispose();
+    }
+    let half = 40;
+    for (const I of state.islands) half = Math.max(half, Math.abs(I.x) + I.r + 12, Math.abs(I.z) + I.r + 12);
+    this.space = makeSpace(this.renderer, state.islands, key, T, half, SUN_OFF, Math.round((state.islands[1]?.x ?? 3) * 100) + 7);
+    this.scene.add(this.space.extras);
+    if (this.hd) {
+      this.hd.noise = this.space.noise;
+      this.hd.clear();
+    }
+    let env = this.envs.get(key);
+    if (!env) this.envs.set(key, (env = makeEnv(this.renderer, T, SUN_OFF)));
+    this.scene.environment = env;
+    hdUniforms.uRim.value.setHex(T.rim);
+    hdUniforms.uMist.value.setHex(T.mist).multiplyScalar(0.8);
+    return this.space.mesh;
+  }
+
   /** Bỏ một mô hình khỏi cảnh và trả bộ nhớ GPU của hình (mỗi mô hình có hình riêng, vật liệu dùng chung). */
   private drop(o: THREE.Object3D): void {
     this.world.remove(o);
-    o.traverse((c) => (c as THREE.Mesh).geometry?.dispose());
+    o.traverse((c) => {
+      const g = (c as THREE.Mesh).geometry;
+      if (g && !g.userData.keep) g.dispose();
+    });
   }
 
   private lookAt(px: number, pz: number, a: number, v: number): THREE.Vector3 {
@@ -428,6 +510,7 @@ export class GameView {
 
   /** Khiên năng lượng: trúng (chấm sáng trên vòm), vỡ (mảnh bắn ra + vòng), hồi đầy (vòng sáng). */
   shieldFx(x: number, z: number, r: number, what: "hit" | "break" | "up"): void {
+    if (this.hd) return this.hd.shield(x, HOVER + 0.2, z, r, what);
     const n = what === "hit" ? 14 : 28;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.2, out = what === "break" ? 3 : 0.3;
@@ -453,6 +536,11 @@ export class GameView {
   }
 
   spawnFx(name: Parameters<FxLayer["spawn"]>[0], x: number, y: number, z: number, flip = false): void {
+    if (this.hd) {
+      if (name === "explosion") this.hd.boom(x, y + 0.4, z, 0.85);
+      else if (name === "bigExplosion") this.hd.boom(x, y + 0.4, z, 2.1);
+      return; // chớp nòng đã có ở muzzleSmoke
+    }
     this.fx.spawn(name, x, y, z, { flip });
   }
 
@@ -460,9 +548,12 @@ export class GameView {
   render(state: GameState, prev: Map<number, Snapshot>, alpha: number, dt: number, realDt = dt): void {
     this.lastShips = state.ships;
     this.t += dt;
+    if (this.px instanceof HDRenderer && this.px.tick(realDt)) this.fitCamera();
     this.shiftK += ((this.lowerPlayer ? 1 : 0) - this.shiftK) * Math.min(1, realDt * 5);
     const t = this.t;
     glowUniforms.uT.value = t;
+    this.hd?.batch.begin(t);
+    this.hd?.ribbons.begin();
     this.setSky(state.endless ? 0.3 : state.stage ? 0.12 + 0.62 * Math.min(1, state.t / state.stage.def.time) : Math.min(1, state.t / BALANCE.runSeconds));
 
     // tàu và quái
@@ -557,7 +648,14 @@ export class GameView {
       }
       // lửa động cơ: hạt sáng phun ra sau từ từng miệng phun (màu theo phe), dài và dày hơn khi chạy nhanh
       v.wakeAcc += dt;
-      if (sink === 0 && v.engines.length && v.wakeAcc >= 1 / 60) {
+      if (this.hd && sink === 0 && v.engines.length && g.visible) {
+        const thr = Math.min(1, s.v / 5), ca = Math.cos(a), sa = Math.sin(a), gp = g.position;
+        v.engines.forEach((m, i) => {
+          const wx = gp.x + m.x * ca + m.z * sa, wz = gp.z - m.x * sa + m.z * ca, wy = gp.y + m.y;
+          this.hd!.plume(wx, wy, wz, -sa, -ca, m.r, thr, v.engineCol, i * 0.37 + v.phase);
+          if (m.r > 0.145 && !s.ghost) this.hd!.ribbons.push(`${s.id}:${i}`, wx, wy, wz, m.r * 0.85, v.engineCol, dt);
+        });
+      } else if (!this.hd && sink === 0 && v.engines.length && v.wakeAcc >= 1 / 60) {
         v.wakeAcc = 0;
         const thr = Math.min(1, s.v / 5);
         const ca = Math.cos(a), sa = Math.sin(a);
@@ -592,7 +690,7 @@ export class GameView {
     for (const [id, v] of this.ships)
       if (!seen.has(id)) {
         this.world.remove(v.model.group);
-        v.model.body.geometry.dispose();
+        if (!v.model.body.geometry.userData.keep) v.model.body.geometry.dispose();
         v.stack?.geometry.dispose();
         this.ships.delete(id);
       }
@@ -637,7 +735,15 @@ export class GameView {
     this.trailAcc += dt;
     const puff = this.trailAcc >= 1 / 45;
     if (puff) this.trailAcc = 0;
-    for (const pr of state.projectiles) {
+    if (this.hd)
+      for (const pr of state.projectiles) {
+        const look = WEAPONS[pr.weaponId]?.look ?? "ball", arcH = pr.lob ? 4.2 : look === "flame" ? 0.7 : Math.min(0.35, BALANCE.combat.arcHeight), ally = pr.faction === "player";
+        // vẽ sớm hơn vị trí lõi phần nội suy của khung để đạn trôi mượt giữa hai bước mô phỏng
+        const back = (1 - alpha) * BALANCE.fixedDt, y = 0.6 + HOVER + Math.sin(Math.PI * Math.min(1, pr.age / pr.life)) * arcH;
+        this.hd.shot(pr.lob ? "mortar" : look, ally, pr.x - pr.vx * back, y, pr.z - pr.vz * back, pr.vx, pr.vz, pr.id, pr.weaponId === "heavy_cannon" ? 1.35 : 1);
+        if (puff && (pr.lob || look === "flame")) this.sparks.spawn(pr.x, y, pr.z, { life: pr.lob ? 0.45 : 0.24, size: 0.24, grow: -0.3, color: TRAIL[ally ? "ally" : "foe"] });
+      }
+    else for (const pr of state.projectiles) {
       const side = pr.faction === "player" ? "ally" : "foe";
       const look0 = WEAPONS[pr.weaponId]?.look ?? "ball";
       const key = `${look0}|${side}`;
@@ -755,6 +861,16 @@ export class GameView {
       }
       u.uSN!.value = n;
     }
+    this.space?.update(this.camTarget, t, sinP);
+    if (this.hd) {
+      for (const s of this.lastShips) {
+        if (s.sinking > 0 || s.hidden || s.ghost || s.faction === "monster" || s.attach) continue;
+        const P = this.ships.get(s.id)?.model.group.position ?? this.fighterObj.get(s.id)?.position;
+        if (P) this.hd.halo(P.x, P.z, s.cls.radius * 2.15, s.faction === "player" ? PAL.glowAlly : s.faction === "merchant" || s.faction === "trader" ? 0xffb45a : PAL.glowFoe, s.id === p.id ? 0.62 : 0.55, t * 0.2 + s.id);
+      }
+      this.hd.update(dt, (x, y, z) => this.project(x, y, z), this.cssW, this.cssH, this.wpp);
+      this.hd.flush(dt);
+    }
     const su = this.sparks.material.uniforms;
     (su.uCamR!.value as THREE.Vector3).copy(this.camR);
     (su.uCamU!.value as THREE.Vector3).copy(this.camU);
@@ -803,6 +919,7 @@ export class GameView {
 
   /** Trúng thân tàu: mảnh gỗ văng (chí mạng văng nhiều hơn). */
   hitFx(x: number, z: number, crit: boolean, byPlayer: boolean): void {
+    if (this.hd) return this.hd.hit(x, 0.9, z, crit, byPlayer);
     this.sparks.splinters(x, 0.9, z, crit ? 12 : 7, CHIPS);
     // chớp lửa nhỏ, sắc nét tại điểm trúng (thay cho đám khói lớn che mất tàu)
     const col = byPlayer ? 0xbff8ff : 0xff5a7a;
@@ -831,6 +948,7 @@ export class GameView {
 
   /** Chớp plasma ở đầu nòng sau phát bắn (không gian: không có khói), màu theo phe. */
   muzzleSmoke(x: number, z: number, a: number, ally = true): void {
+    if (this.hd) return this.hd.muzzle(x, 0.4 + HOVER, z, a, ally);
     const col = ally ? 0xbff8ff : 0xff7a9a;
     for (let k = 0; k < 4; k++) {
       const sp = 1.6 + k * 0.7;
@@ -843,6 +961,7 @@ export class GameView {
 
   /** Vòng loang trên mặt biển: nổ lan, xúc tu đập, đào xong kho báu. */
   pulse(x: number, z: number, r: number, color: number, life = 0.6): void {
+    if (this.hd) return this.hd.ring(x, z, r, color, life);
     const mesh = flat(new THREE.RingGeometry(0.82, 1, 40), color);
     this.overlay.add(mesh);
     this.pulses.push({ mesh, x, z, r, t: 0, life });
@@ -928,7 +1047,12 @@ export class GameView {
     // kho báu bí mật: dấu X trên bãi đá, vòng vàng đầy dần khi đào
     const TR = state.happen.treasure;
     this.treasure.visible = !!TR;
-    this.digRing.visible = this.digFill.visible = !!TR;
+    this.digRing.visible = this.digFill.visible = !!TR && !this.hd;
+    if (TR && this.hd) {
+      const k = Math.min(1, TR.dig / BALANCE.events.digSeconds), R = BALANCE.events.digRadius;
+      this.hd.groundRing(TR.x, TR.z, R, 0xffd166, 0.55 + 0.25 * Math.sin(t * 4));
+      if (k > 0) this.hd.batch.add(0, SPR.cloud, TR.x, 0.3, TR.z, R * k, R * k, 0xffd166, 1, 1, 0.3, 2);
+    }
     if (TR) {
       this.treasure.position.set(TR.x, 0.24, TR.z);
       const k = Math.min(1, TR.dig / BALANCE.events.digSeconds);
@@ -944,12 +1068,19 @@ export class GameView {
 
   private setSky(k: number): void {
     let i = 0;
-    while (i < SKY.length - 2 && k > SKY[i + 1]![0]) i++;
-    const a = SKY[i]!, b = SKY[i + 1]!;
+    const S = HD ? SKY_HD : SKY;
+    while (i < S.length - 2 && k > S[i + 1]![0]) i++;
+    const a = S[i]!, b = S[i + 1]!;
     const f = Math.min(1, Math.max(0, (k - a[0]) / (b[0] - a[0])));
     this.sun.color.setHex(a[1]).lerp(this.skyCol.setHex(b[1]), f);
     this.sun.intensity = a[2] + (b[2] - a[2]) * f;
     this.hemi.intensity = a[3] + (b[3] - a[3]) * f;
+    if (HD) {
+      this.sun.color.multiply(this.tintCol.setHex(this.tone.sun));
+      this.hemi.color.setHex(this.tone.sky);
+      this.hemi.groundColor.setHex(this.tone.mist);
+      this.scene.environmentIntensity = 0.75 - 0.2 * smooth(0.62, 1, k);
+    }
     const night = smooth(0.62, 1, k);
     glowUniforms.uGlowMix.value = smooth(0.55, 0.8, k);
     glowUniforms.uGlow.value = 0.25 + 1.25 * smooth(0.6, 0.95, k);

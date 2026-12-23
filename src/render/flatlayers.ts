@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { HD } from "./gfx";
 
 // Hai lớp phẳng của khung giao tranh, mỗi lớp gộp thành một draw call:
 // góc bắn quanh tàu ta (mọi cung một lưới, màu và độ mờ từng cung qua uniform) và vòng đỏ báo trước (vẽ theo bản thể).
@@ -18,6 +19,21 @@ export interface ArcDef {
 const flatMat = (o: THREE.ShaderMaterialParameters): THREE.ShaderMaterial =>
   new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, ...o });
 
+// nét cao: một dải cho mỗi cung, toạ độ (dọc cung, ra xa) nội suy; nền loang dần ra mép, mép là nét sáng mảnh có vạch chia
+const ARC_V = `attribute float aId; attribute vec2 aR; uniform vec4 uC[${MAX_ARC * 2}]; varying vec4 vF, vE; varying vec2 vR;
+  void main() { int i = int(aId + 0.5); vF = uC[i]; vE = uC[i + 1]; vR = aR; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const ARC_F = `varying vec4 vF, vE; varying vec2 vR;
+  void main() {
+    if (vE.a < 0.01) discard;
+    float e = vR.y, w = fwidth(e), side = min(vR.x, 1.0 - vR.x), ws = fwidth(vR.x);
+    float ln = smoothstep(w * 1.9, w * 0.5, abs(e - 0.985)), glow = exp(-abs(e - 0.985) * 34.0) * step(e, 1.0);
+    float tick = smoothstep(ws * 14.0, ws * 5.0, abs(fract(vR.x * 12.0) - 0.5)) * smoothstep(0.945, 0.955, e) * step(e, 0.985);
+    float sd = smoothstep(ws * 2.4, ws * 0.6, side) * smoothstep(0.15, 1.0, e) * 0.5;
+    float fill = pow(max(0.0, e), 3.0) * 0.5;
+    vec3 c = vE.rgb * (ln * 0.95 + glow * 0.24 + tick * 0.5 + sd * 0.55) * vE.a + vE.rgb * fill * vE.a * 0.09;
+    gl_FragColor = vec4(c, 1.0);
+  }`;
+
 export class ArcLayer {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private ids: string[] = [];
@@ -31,9 +47,10 @@ export class ArcLayer {
       new THREE.BufferGeometry(),
       flatMat({
         uniforms: { uC: { value: this.col } },
-        vertexShader: `attribute float aId; uniform vec4 uC[${MAX_ARC * 2}]; varying vec4 vC;
+        vertexShader: HD ? ARC_V : `attribute float aId; uniform vec4 uC[${MAX_ARC * 2}]; varying vec4 vC;
           void main() { vC = uC[int(aId + 0.5)]; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: "varying vec4 vC; void main() { if (vC.a < 0.01) discard; gl_FragColor = vC; }",
+        fragmentShader: HD ? ARC_F : "varying vec4 vC; void main() { if (vC.a < 0.01) discard; gl_FragColor = vC; }",
+        ...(HD ? { depthTest: true, blending: THREE.AdditiveBlending } : {}),
       }),
     );
     this.mesh.renderOrder = 1;
@@ -42,15 +59,16 @@ export class ArcLayer {
 
   /** Dựng lại lưới khi đổi vũ khí hoặc tầm bắn. */
   rebuild(arcs: ArcDef[]): void {
-    const pos: number[] = [], ids: number[] = [], idx: number[] = [], SEG = 32;
+    const pos: number[] = [], ids: number[] = [], idx: number[] = [], SEG = HD ? 64 : 32, ar: number[] = [];
     this.ids = arcs.slice(0, MAX_ARC).map((a) => a.id);
     arcs.slice(0, MAX_ARC).forEach((A, k) => {
-      for (const [e, r0, r1] of [[0, 1.4, A.range - 0.25], [1, A.range - 0.25, A.range]] as const) {
+      for (const [e, r0, r1] of HD ? ([[0, 1.4, A.range]] as const) : ([[0, 1.4, A.range - 0.25], [1, A.range - 0.25, A.range]] as const)) {
         const base = pos.length / 3;
         for (let i = 0; i <= SEG; i++) {
           const t = A.start + (i / SEG) * A.arc, c = Math.cos(t), s = Math.sin(t);
           pos.push(A.x + c * r0, 0.05, A.z - s * r0, A.x + c * r1, 0.05, A.z - s * r1);
           ids.push(k * 2 + e, k * 2 + e);
+          ar.push(i / SEG, 0, i / SEG, 1);
           if (i < SEG) idx.push(base + i * 2, base + i * 2 + 1, base + i * 2 + 2, base + i * 2 + 2, base + i * 2 + 1, base + i * 2 + 3);
         }
       }
@@ -58,6 +76,7 @@ export class ArcLayer {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("aId", new THREE.Float32BufferAttribute(ids, 1));
+    if (HD) g.setAttribute("aR", new THREE.Float32BufferAttribute(ar, 2));
     g.setIndex(idx);
     this.mesh.geometry.dispose();
     this.mesh.geometry = g;
@@ -84,6 +103,21 @@ export interface TeleDef {
   total: number;
 }
 
+// nét cao: viền đôi sáng, vạch cảnh báo xoay, nền đỏ dâng dần tới mép (chạm mép là đập)
+const TELE_F = `varying vec2 vP; varying float vK; uniform float uT; uniform vec3 cR, cP;
+  void main() {
+    float d = length(vP), w = fwidth(d);
+    if (d > 1.0) discard;
+    float an = atan(vP.y, vP.x) / 6.2831853;
+    float ln = smoothstep(w * 2.4, w * 0.6, abs(d - 0.975)) + exp(-abs(d - 0.975) * 26.0) * 0.45;
+    float dash = smoothstep(0.42, 0.5, abs(fract(an * 18.0 + uT * 0.35) - 0.5) * 2.0) * smoothstep(0.84, 0.86, d) * smoothstep(0.945, 0.925, d);
+    float front = smoothstep(0.05, 0.0, vK - d) * step(d, vK), body = step(d, vK) * (0.18 + 0.3 * d * d);
+    float pulse = 0.75 + 0.25 * sin(uT * (10.0 + 14.0 * vK));
+    vec3 c = cR * (ln * 1.9 * pulse + dash * 0.9) + cP * (front * 1.6 + body * 0.9);
+    float a = clamp(body * 0.55 + front * 0.6 + ln * 0.7 + dash * 0.6 + 0.07, 0.0, 0.9);
+    gl_FragColor = vec4(c / max(a, 0.05) * 0.8, a);
+  }`;
+
 /** Vòng đỏ báo trước: viền, nền nhấp nháy, đĩa đậm lớn dần; chạm viền là lúc đập. */
 export class TeleLayer {
   readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -101,7 +135,8 @@ export class TeleLayer {
         uniforms: { uT: { value: 0 }, cR: { value: new THREE.Color(0xff3b3b) }, cP: { value: new THREE.Color(0xff6a3b) } },
         vertexShader: `attribute float aK; varying vec2 vP; varying float vK;
           void main() { vP = position.xy; vK = aK; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position.x, 0.0, -position.y, 1.0); }`,
-        fragmentShader: `varying vec2 vP; varying float vK; uniform float uT; uniform vec3 cR, cP;
+        ...(HD ? { depthTest: true } : {}),
+        fragmentShader: HD ? TELE_F : `varying vec2 vP; varying float vK; uniform float uT; uniform vec3 cR, cP;
           void main() {
             float d = length(vP);
             if (d > 1.0) discard;

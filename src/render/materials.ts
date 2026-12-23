@@ -1,5 +1,7 @@
 import * as THREE from "three";
-import { PAL } from "./palette";
+import { HD } from "./gfx";
+import { glowUniforms } from "./glow";
+import { hdMaterial } from "./hd/lit";
 
 // Vật liệu toon dùng chung. Mọi mô hình dựng bằng Builder dùng MỘT vật liệu màu theo đỉnh,
 // có thêm thuộc tính aEmit: phần đèn và cửa sổ ban ngày là kính tối, chạng vạng sáng dần lên.
@@ -14,13 +16,7 @@ function gradient(levels: number[]): THREE.DataTexture {
 /** Bốn bậc sáng: mặt khuất không tối hẳn để màu vẫn tươi như tranh vẽ tay. */
 export const TOON_GRADIENT = gradient([120, 170, 218, 255]);
 
-/** Đồng phục chung: độ sáng đèn (0 ban ngày, ~1.4 ban đêm) và mức chuyển kính → đèn (0..1). */
-export const glowUniforms = {
-  uGlow: { value: 0 },
-  uGlowMix: { value: 0 },
-  uGlass: { value: new THREE.Color(PAL.glass) },
-  uT: { value: 0 },
-};
+export { glowUniforms };
 
 function patchLit(m: THREE.MeshToonMaterial, extraVertex = "", key = "rdl-lit"): THREE.MeshToonMaterial {
   m.onBeforeCompile = (sh) => {
@@ -38,62 +34,79 @@ function patchLit(m: THREE.MeshToonMaterial, extraVertex = "", key = "rdl-lit"):
   return m;
 }
 
-let lit: THREE.MeshToonMaterial | null = null;
+// drone: cánh quạt rung nhẹ khi lơ lửng (trước là hải âu vỗ cánh), pha lấy theo vị trí từng con
+const BIRD_VERTEX = `#ifdef USE_INSTANCING
+        float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 0.9;
+      #else
+        float ph = 0.0;
+      #endif
+      float wing = max(0.0, abs(transformed.x) - 0.08);
+      transformed.y += sin(uT * 34.0 + ph) * wing * 0.12;`;
+
+// nét cao: bóng ma là lớp khói lục trong, đậm ở mép; ảo ảnh là hình chiếu xanh có vạch quét chạy dọc thân
+// vừa trúng đạn: loé trắng nóng dọc mép và chỗ khuất, vẫn nhìn ra màu tàu
+const FLASH_END = `outgoingLight = outgoingLight * 1.25 + vec3(1.0, 0.42, 0.28) * (0.16 + 1.1 * pow(1.0 - ndv, 1.7));`;
+const GHOST_END = `float gk = pow(1.0 - ndv, 1.6);
+  outgoingLight = outgoingLight * 0.35 + vec3(0.12, 1.0, 0.62) * (0.12 + gk * 1.3);
+  diffuseColor.a = 0.22 + 0.6 * gk;`;
+const HOLO_END = `float hk = pow(1.0 - ndv, 1.5), sl = 0.55 + 0.45 * sin(vOP.z * 38.0 - uT * 9.0);
+  outgoingLight = outgoingLight * 0.25 + vec3(0.2, 0.9, 1.0) * (0.18 + hk * 1.5) * sl;
+  diffuseColor.a = (0.3 + 0.6 * hk) * (0.6 + 0.4 * sl);`;
+
+type Mat = THREE.MeshToonMaterial | THREE.MeshStandardMaterial;
+
+let lit: Mat | null = null;
 /** Vật liệu chung cho mọi khối dựng bằng Builder. */
-export function litMaterial(): THREE.MeshToonMaterial {
-  if (!lit) lit = patchLit(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRADIENT }));
+export function litMaterial(): Mat {
+  if (!lit) lit = HD ? hdMaterial({ key: "lit" }) : patchLit(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRADIENT }));
   return lit;
 }
 
-let flash: THREE.MeshToonMaterial | null = null;
+let flash: Mat | null = null;
 /** Cùng vật liệu nhưng ửng đỏ: tàu vừa trúng đạn. */
-export function flashMaterial(): THREE.MeshToonMaterial {
-  if (!flash) flash = patchLit(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRADIENT, emissive: new THREE.Color(0xd8d2c8) }));
+export function flashMaterial(): Mat {
+  if (!flash) flash = HD ? hdMaterial({ key: "flash", end: FLASH_END }) : patchLit(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRADIENT, emissive: new THREE.Color(0xd8d2c8) }));
   return flash;
 }
 
-let ghost: THREE.MeshToonMaterial | null = null;
+let ghost: Mat | null = null;
 /** Tàu đang hoá bóng: ô bàn cờ trong suốt theo pixel cảnh, ửng lục. */
-export function ghostMaterial(): THREE.MeshToonMaterial {
+export function ghostMaterial(): Mat {
+  if (!ghost && HD) ghost = hdMaterial({ key: "ghost", emissive: 0x0c4a34, transparent: true, end: GHOST_END });
   if (!ghost) {
     ghost = patchLit(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRADIENT, emissive: new THREE.Color(0x1a7a58) }), "", "rdl-ghost");
-    const base = ghost.onBeforeCompile;
-    ghost.onBeforeCompile = (sh, r) => {
-      base.call(ghost!, sh, r);
+    const g = ghost, base = g.onBeforeCompile;
+    g.onBeforeCompile = (sh, r) => {
+      base.call(g, sh, r);
       sh.fragmentShader = sh.fragmentShader.replace("void main() {", "void main() {\nif (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 1.0) discard;");
     };
   }
   return ghost;
 }
 
-let holo: THREE.MeshToonMaterial | null = null;
+let holo: Mat | null = null;
 /** Ảo ảnh của Cánh Én: vạch quét ngang trong suốt, ửng xanh lơ. */
-export function holoMaterial(): THREE.MeshToonMaterial {
+export function holoMaterial(): Mat {
+  if (!holo && HD) holo = hdMaterial({ key: "holo", emissive: 0x0a5a70, transparent: true, end: HOLO_END });
   if (!holo) {
     holo = patchLit(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRADIENT, emissive: new THREE.Color(0x2ab8d8) }), "", "rdl-holo");
-    const base = holo.onBeforeCompile;
-    holo.onBeforeCompile = (sh, r) => {
-      base.call(holo!, sh, r);
+    const h = holo, base = h.onBeforeCompile;
+    h.onBeforeCompile = (sh, r) => {
+      base.call(h, sh, r);
       sh.fragmentShader = sh.fragmentShader.replace("void main() {", "void main() {\nif (mod(floor(gl_FragCoord.y), 2.0) < 1.0) discard;");
     };
   }
   return holo;
 }
 
-let bird: THREE.MeshToonMaterial | null = null;
+let bird: Mat | null = null;
 /** Chim hải âu: cánh vỗ trong shader (đỉnh càng xa thân càng nâng hạ nhiều), pha lấy theo vị trí từng con. */
-export function birdMaterial(): THREE.MeshToonMaterial {
+export function birdMaterial(): Mat {
+  if (!bird && HD) bird = hdMaterial({ key: "bird", vertex: BIRD_VERTEX });
   if (!bird)
     bird = patchLit(
       new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRADIENT }),
-      `#ifdef USE_INSTANCING
-        float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 0.9;
-      #else
-        float ph = 0.0;
-      #endif
-      float wing = max(0.0, abs(transformed.x) - 0.08);
-      // drone: cánh quạt rung nhẹ khi lơ lửng (trước là hải âu vỗ cánh)
-      transformed.y += sin(uT * 34.0 + ph) * wing * 0.12;`,
+      BIRD_VERTEX,
       "rdl-bird",
     );
   return bird;

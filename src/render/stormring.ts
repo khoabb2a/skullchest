@@ -1,9 +1,31 @@
 import * as THREE from "three";
 import type { GameState } from "../core/state";
 import type { Sparks } from "./sparks";
+import { HD } from "./gfx";
 
 // Vòng bão của đấu trường: trong vòng trong suốt, mép là dải điện sáng nhấp nháy, ngoài vòng là sương tím hoà sắc
 // (Bayer 4×4 khoá theo toạ độ thế giới như mặt không gian) trôi chậm. Một tấm phẳng, một draw call.
+
+// nét cao: bức tường điện mảnh sáng rực, phía ngoài là mây bão tím cuộn chậm có chớp ngầm
+const STORM_F = /* glsl */ `
+  varying vec2 vP; uniform float uR, uT, uHot;
+  float h1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y); }
+  float fb(vec2 p) { return vn(p) * 0.5 + vn(p * 2.1 + 3.7) * 0.3 + vn(p * 4.3 + 9.1) * 0.2; }
+  void main() {
+    float d = length(vP), an = atan(vP.x, vP.y), e = d - uR;
+    if (e < -2.2) discard;
+    float wob = (vn(vec2(an * 40.0, uT * 6.0)) - 0.5) * 0.5 + (vn(vec2(an * 90.0, uT * 11.0)) - 0.5) * 0.22;
+    float ln = exp(-pow((e + wob) / 0.09, 2.0)), gl = exp(-abs(e) * 1.7);
+    vec3 edge = mix(vec3(0.62, 0.4, 1.0), vec3(1.0, 0.78, 0.4), uHot);
+    vec2 q = vec2(fb(vP * 0.16 + uT * 0.05), fb(vP * 0.16 - uT * 0.04 + 7.0));
+    float n = fb(vP * 0.3 + q * 2.2 + vec2(uT * 0.12, -uT * 0.08));
+    float out1 = smoothstep(0.0, 5.0, e), fl = pow(vn(vec2(uT * 2.3, floor(an * 3.0))), 14.0);
+    vec3 cl = mix(vec3(0.07, 0.03, 0.16), vec3(0.42, 0.18, 0.8), smoothstep(0.35, 0.8, n)) + vec3(0.6, 0.5, 1.0) * fl * smoothstep(0.4, 0.9, n);
+    float a = out1 * (0.5 + 0.38 * n);
+    vec3 c = cl * a + edge * (ln * 4.0 + gl * 0.5);
+    gl_FragColor = vec4(c / max(0.02, a + ln * 0.6 + gl * 0.2), min(0.95, a + ln * 0.6 + gl * 0.2));
+  }`;
 
 export class StormRing {
   private readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -16,7 +38,8 @@ export class StormRing {
       depthWrite: false,
       uniforms: { uR: { value: 30 }, uT: { value: 0 }, uHot: { value: 0 } },
       vertexShader: "varying vec2 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }",
-      fragmentShader: /* glsl */ `
+      ...(HD ? { depthTest: true } : {}),
+      fragmentShader: HD ? STORM_F : /* glsl */ `
         varying vec2 vP;
         uniform float uR, uT, uHot;
         float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }

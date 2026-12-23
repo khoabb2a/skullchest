@@ -4,6 +4,11 @@ import { Builder, rng, type Place } from "./builder";
 import { litMaterial } from "./materials";
 import { PAL, PLANET_PALS, type PlanetPal } from "./palette";
 import { flag, lootInto } from "./ships";
+import { HD } from "./gfx";
+import { K } from "./hd/kinds";
+import { houseHd, scatterPlanet, skullHd, stationDetail } from "./hd/decor";
+import { planetTerrain, type Crater } from "./hd/planet";
+import { boulder } from "./hd/shapes";
 
 // Đảo dựng bằng code: bãi cát thoai thoải → vách đá xếp viên → mép cỏ nhô ra → mặt cỏ loang màu.
 // Bến gỗ, bậc đá lên đỉnh, đường mòn, cây (dừa, cây tròn, thông, hoa), nhà, đèn lồng sáng ban đêm.
@@ -90,6 +95,11 @@ function hill(b: Builder, x: number, z: number, r: number, h: number, seed: numb
   const pa = seed * 1.7, pb = seed * 2.9;
   const Rh: R = (th) => r * (1 + 0.12 * Math.sin(3 * th + pa) + 0.06 * Math.sin(5 * th + pb));
   b.push({ x, y: TOP - 0.02, z });
+  if (HD && P) {
+    planetTerrain(b, (th) => Rh(th) * 1.22, r * 1.22, h + 0.02, P, [], [{ x: 0, z: 0, r: r * 0.95 }], seed * 31, 0.42);
+    b.pop();
+    return;
+  }
   terrain(
     b,
     Rh,
@@ -196,7 +206,14 @@ const STATION_RINGS: Ring[] = [
 ];
 const STATION_SEG = 12;
 
+/** Nét cao: hố đục thẳng vào địa hình, nên chỉ ghi lại rồi dựng địa hình sau cùng. */
+let hdCraters: Crater[] = [];
+
 function crater(b: Builder, x: number, z: number, r: number, P: PlanetPal): void {
+  if (HD) {
+    hdCraters.push({ x, z, r: r * 1.35 });
+    return;
+  }
   b.cyl(r * 1.28, r * 1.28, 0.03, 12, P.rim, { x, y: TOP, z });
   b.cyl(r, r, 0.045, 12, P.crater, { x, y: TOP, z });
 }
@@ -204,8 +221,15 @@ function crater(b: Builder, x: number, z: number, r: number, P: PlanetPal): void
 /** Hành tinh nhỏ: sườn sọc theo vĩ độ lốm đốm hố, vành bụi nằm trên mặt phẳng (vài hành tinh), mặt trăng con quay quanh. */
 function planetBase(b: Builder, g: THREE.Group, I: Island, R: R, rnd: Rnd, anim: ((t: number) => void)[]): void {
   const P = planetPal(I);
-  terrain(b, R, PLANET_RINGS, (band, sg) => (hash(sg, band + I.id * 3) < 0.13 ? P.crater : P.bands[Math.min(band, P.bands.length - 1)]!), { y: TOP, color: () => P.top }, 56);
-  if (P.ring) {
+  if (HD) hdCraters = [];
+  else terrain(b, R, PLANET_RINGS, (band, sg) => (hash(sg, band + I.id * 3) < 0.13 ? P.crater : P.bands[Math.min(band, P.bands.length - 1)]!), { y: TOP, color: () => P.top }, 56);
+  if (P.ring && HD) {
+    // vành bụi: đá vụn đủ cỡ rải quanh quỹ đạo, dày ở giữa vành
+    for (let i = 0; i < 70; i++) {
+      const a = rnd() * TAU, q = (rnd() + rnd() + rnd()) / 3, d = I.r * (1.28 + q * 0.62), sz = 0.05 + Math.pow(rnd(), 3) * 0.26;
+      b.addHd(boulder(sz, Math.floor(rnd() * 900), sz > 0.14 ? 3 : 1), (n) => (n.y > 0.4 ? P.rim : P.bands[3]!), { x: Math.cos(a) * d, y: 0.1 + rnd() * 0.35, z: Math.sin(a) * d }, 0, K.rock);
+    }
+  } else if (P.ring) {
     let r = I.r * 1.3;
     const w = [0.16, 0.08, 0.22];
     for (let i = 0; i < 3; i++) {
@@ -215,8 +239,9 @@ function planetBase(b: Builder, g: THREE.Group, I: Island, R: R, rnd: Rnd, anim:
     }
   }
   if (P.moon) {
-    const mb = new Builder();
-    mb.addFn(new THREE.IcosahedronGeometry(0.55, 1), (n) => (n.y > 0.3 ? P.rim : n.y < -0.3 ? P.crater : P.bands[3]!));
+    const mb = new Builder(K.rock);
+    if (HD) mb.addHd(boulder(0.6, I.id * 7 + 3, 6), (n) => (n.y > 0.45 ? P.rim : P.bands[4]!), {}, 0, K.rock);
+    else mb.addFn(new THREE.IcosahedronGeometry(0.55, 1), (n) => (n.y > 0.3 ? P.rim : n.y < -0.3 ? P.crater : P.bands[3]!));
     const moon = mesh(mb);
     g.add(moon);
     const a0 = rnd() * TAU;
@@ -305,6 +330,7 @@ function stationBase(b: Builder, I: Island, R: R, rnd: Rnd, phi: number): void {
     b.box(len, 0.05, 0.025, PAL.solarLine);
     b.pop();
   }
+  if (HD) stationDetail(b, R, TOP, STATION_SEG, phi, seed);
   // vài tấm sàn bong mất
   for (let i = 0; i < 2; i++) {
     const s = at(R, rnd() * TAU, 0.3 + rnd() * 0.3);
@@ -409,6 +435,11 @@ function bush(b: Builder, rnd: Rnd, p: Place): void {
 }
 
 function rockLump(b: Builder, rnd: Rnd, p: Place, r: number, mossy = false): void {
+  if (HD) {
+    const k = 0.85 + rnd() * 0.35, kz = 0.85 + rnd() * 0.35;
+    b.addHd(boulder(r * 1.12, Math.floor(rnd() * 990), r > 0.9 ? 10 : r > 0.35 ? 6 : 2), (n) => (n.y > 0.5 ? (mossy ? PAL.moss : PAL.rockLight) : n.y < -0.35 ? PAL.rockDark : PAL.rock), { ...p, sx: (p.sx ?? 1) * k, sz: (p.sz ?? 1) * kz, ry: rnd() * 3 }, 0, K.rock);
+    return;
+  }
   // tảng đá tròn méo (khối 80 mặt), đỉnh sáng hoặc phủ rêu, chân tối
   const geo = new THREE.IcosahedronGeometry(r, 1);
   const sx = 0.85 + rnd() * 0.35, sz = 0.85 + rnd() * 0.35;
@@ -439,6 +470,7 @@ function crate(b: Builder, p: Place): void {
 
 /** Nhà: tường kem, mái dốc hai mái lợp từng hàng ngói, cửa, cửa sổ sáng ban đêm. Mặt tiền nhìn về +z. */
 function house(b: Builder, p: Place, w: number, d: number, h: number, roof: number, roofDark: number, opts: { chimney?: boolean; wall?: number } = {}): void {
+  if (HD) return houseHd(b, p, w, d, h, roof, roofDark, !!opts.chimney);
   // Mô-đun ở (thay nhà mái ngói): vỏ kim loại, mái vòm dẹt theo màu công trình, cửa khoá khí, dải cửa sổ sáng.
   // Mặt tiền nhìn về +z.
   b.push(p);
@@ -606,6 +638,7 @@ function path(b: Builder, R: R, phi: number, fromK: number): void {
 // ---------------- cột mốc ----------------
 
 export function skullRock(b: Builder, p: Place, s = 1, tint: number = PAL.bone, ears = false): void {
+  if (HD) return skullHd(b, p, s, ears ? 0xffb43a : 0x7affc8, ears);
   // ngửa mặt lên ~17° để camera (cúi 56°) nhìn thấy hốc mắt
   b.push({ ...p, s: (p.s ?? 1) * s, rx: -0.3 });
   const shade = tint === PAL.bone ? PAL.boneShade : 0x9a9488;
@@ -795,7 +828,7 @@ export function makeIsland(I: Island, home: HomeLevels = {}): IslandModel {
   g.position.set(I.x, 0, I.z);
   const R = shapeOf(I);
   const rnd = rng(I.id * 7919 + 17 + Math.round(I.pa * 1000));
-  const b = new Builder();
+  const b = new Builder(I.kind !== "rock" && lookOf(I) === "station" ? K.plate : K.paint, 0.7);
   const model: IslandModel = { group: g, setChests: () => {}, setGold: () => {}, update: () => {} };
   const anim: ((t: number) => void)[] = [];
 
@@ -840,7 +873,9 @@ export function makeIsland(I: Island, home: HomeLevels = {}): IslandModel {
       if (spots.list.some((a) => Math.hypot(a[0]! - x, a[1]! - z) < a[2]! + 0.2)) continue;
       crater(b, x, z, 0.22 + rnd() * 0.3, P);
     }
-    flowers(b, rnd, R, 40, spots.list);
+    flowers(b, rnd, R, HD ? 90 : 40, spots.list);
+    if (HD) scatterPlanet(b, R, TOP, P, spots.list, I.id * 7 + 3, I.kind === "home" ? [0xb06cff, 0x6ae0ff] : I.theme === 1 ? [0xffa03c, 0xff5a3c] : I.theme === 5 ? [0x8fe8ff, 0xb8a0ff] : [0xc07aff, 0x5ff0c8]);
+    if (HD) planetTerrain(b, R, I.r, TOP, P, hdCraters, spots.list.map((q) => ({ x: q[0]!, z: q[1]!, r: q[2]! + 0.25 })), I.id * 13 + 5);
   }
   g.add(mesh(b));
   model.update = (t) => {

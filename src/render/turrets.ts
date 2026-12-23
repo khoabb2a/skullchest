@@ -4,6 +4,8 @@ import { WEAPONS } from "../data/weapons";
 import { Builder } from "./builder";
 import { litMaterial } from "./materials";
 import { PAL } from "./palette";
+import { HD } from "./gfx";
+import { turretHd } from "./hd/decor";
 import { hasSpec, mountPoint } from "./ships";
 
 // Đầu súng xoay theo địch: mỗi họ đầu súng (nòng đơn, nòng chùm, hộp phóng) × phe là một InstancedMesh, đặt lên ổ lắp
@@ -23,6 +25,10 @@ export const SIZE: Record<string, number> = { heavy_cannon: 1.3, swivel_gun: 0.8
 
 export function turretGeometry(fam: Fam, ally: boolean): THREE.BufferGeometry {
   const b = new Builder();
+  if (HD) {
+    turretHd(b, fam, ally);
+    return b.build()!;
+  }
   const metal = ally ? 0x5c6a8e : 0x9a9eb0, dark = ally ? 0x262c40 : 0x4a4e5e, tip = ally ? PAL.plasma : PAL.energyFoe;
   b.cyl(0.13, 0.15, 0.07, 8, dark);
   if (fam === "gun") {

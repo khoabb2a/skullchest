@@ -5,6 +5,7 @@ import { Builder } from "./builder";
 import { litMaterial } from "./materials";
 import { PAL } from "./palette";
 import type { Sparks } from "./sparks";
+import { S } from "./hd/sprites";
 
 // Hiệu ứng tuyệt kỹ: tia Pháo Đầu Lâu (khối phát sáng kéo dài từ mũi tàu), Hố Đen (quả cầu đen, đĩa bồi tụ xoay, hạt
 // xoắn vào tâm), thiên thạch rơi (khối cầu nóng + vệt lửa, vòng báo chỗ rơi), sét Xích Lôi (hạt sáng theo đường gấp khúc).
@@ -103,6 +104,7 @@ export class UltFx {
   /** Thiên thạch chạm đất (sự kiện "strike"). */
   impact(x: number, z: number, r: number): void {
     this.host.addShake(0.16);
+    if (this.sparks.hd) return this.sparks.hd.boom(x, 0.4, z, r * 0.72);
     this.host.pulse(x, z, r * 1.2, 0xffa040, 0.45);
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * 3;
@@ -112,6 +114,7 @@ export class UltFx {
 
   /** Sét gấp khúc giữa hai điểm, vẽ bằng hạt sáng ngắn ngủi. */
   private bolt(x0: number, z0: number, x1: number, z1: number): void {
+    if (this.sparks.hd) return this.sparks.hd.lightning(x0, HOVER + 0.4, z0, x1, HOVER + 0.5, z1, 0x7fdcff, 0.4, 0.26);
     const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, n = Math.max(4, Math.ceil(L / 0.22));
     const px = -dz / L, pz = dx / L;
     let off = 0;
@@ -128,13 +131,20 @@ export class UltFx {
     const U = this.ally ? state.allyUlt : state.ult, id = this.ally ? me.cls.ultimate : state.baseCls.ultimate, on = U.time > 0 && !!player && me.sinking === 0;
     // tia Pháo Đầu Lâu
     const beamOn = on && id === "beam";
-    this.beam.visible = beamOn;
+    const hd = this.sparks.hd;
+    this.beam.visible = beamOn && !hd;
     if (beamOn && player) {
       const a = player.rotation.y, r = me.cls.radius;
       this.beam.position.set(player.position.x + Math.sin(a) * r, player.position.y + 0.15, player.position.z + Math.cos(a) * r);
       this.beam.rotation.y = a;
       const w = ULT.beam.width * (0.86 + 0.14 * Math.sin(t * 46));
       this.beamBody.scale.set(w, 1, ULT.beam.length);
+      if (hd) {
+        const B = this.beam.position, sx = Math.sin(a), cz = Math.cos(a), L = ULT.beam.length;
+        hd.line(B.x, B.y, B.z, B.x + sx * L, B.y, B.z + cz * L, w * 1.25, PAL.plasma, 1, true, 0.3);
+        hd.batch.add(2, S.flash, B.x, B.y, B.z, w * 2.1, w * 2.1, PAL.plasma, 1.1, 0.25 + 0.1 * Math.random(), Math.random());
+        hd.batch.add(0, S.glow, B.x + sx * L * 0.5, 0.05, B.z + cz * L * 0.5, w * 2.6, L * 0.62, PAL.plasma, 0.5, 1, 0, 2, a + Math.PI);
+      }
       this.host.addShake(0.05);
       for (let i = 0; i < 3; i++) {
         const k = Math.random() * ULT.beam.length, side = (Math.random() - 0.5) * w;
@@ -155,6 +165,13 @@ export class UltFx {
       this.holeArea.position.set(U.x, 0.06, U.z);
       this.holeArea.scale.setScalar(ULT.hole.radius);
       this.holeArea.material.opacity = 0.35 + 0.15 * Math.sin(t * 10);
+      if (hd) {
+        this.holeDisk.visible = this.holeArea.visible = false;
+        hd.batch.add(0, S.disk, U.x, HOVER + 0.05, U.z, 4.4 * k, 4.4 * k, 0xb070ff, 1.2, 1, 0.2, 2, 0);
+        hd.batch.add(2, S.ring, U.x, HOVER + 0.2, U.z, 1.36 * k, 1.36 * k, 0xffd8b0, 1.6, 1, 0.5);
+        hd.groundRing(U.x, U.z, ULT.hole.radius, 0xb070ff, 0.5 + 0.15 * Math.sin(t * 6));
+        hd.hole(U.x, HOVER + 0.2, U.z, 2.1 * k, 0.5);
+      }
       if (holeOn)
         for (let i = 0; i < 5; i++) {
           const ang = Math.random() * Math.PI * 2, R = ULT.hole.radius * (0.55 + Math.random() * 0.45);
@@ -171,6 +188,12 @@ export class UltFx {
       if (s.kind !== "meteor") continue;
       const k = Math.min(1, s.t / s.delay);
       const x = s.x + (1 - k) * -5, y = HOVER * 0.4 + (1 - k) * 16, z = s.z + (1 - k) * -6;
+      if (hd) {
+        const vx = 5, vy = -16, vz = 6;
+        hd.batch.add(2, S.plume, x - vx * 0.13, y - vy * 0.13, z - vz * 0.13, 0.85, 2.4, 0xff8a3a, 1.2, 1, (s.id % 9) / 9, 1, -vx, -vy, -vz);
+        hd.batch.add(2, S.flame, x, y, z, 0.62, 0.62, 0xffa040, 1.3, 1, (s.id % 7) / 7);
+        continue;
+      }
       if (n < this.rocks.instanceMatrix.count) {
         this.v.set(x, y, z);
         this.q.setFromAxisAngle(this.one, t * 6 + s.id);
@@ -185,6 +208,13 @@ export class UltFx {
     let w = 0;
     for (const s of state.strikes) {
       if (s.kind === "blast" || w >= this.warn.instanceMatrix.count) continue;
+      if (hd) {
+        const c = s.kind === "bolt" ? 0xffe45a : s.hazard ? 0xff3b3b : 0xffa040, q = Math.min(1, s.t / s.delay);
+        hd.groundRing(s.x, s.z, s.r, c, 0.7 + 0.2 * Math.sin(t * 20));
+        hd.groundRing(s.x, s.z, s.r * q, c, 0.4);
+        hd.groundGlow(s.x, s.z, s.r * 1.1, c, 0.12 + 0.35 * q * q);
+        continue;
+      }
       this.v.set(s.x, 0.06, s.z);
       this.warnS.setScalar(s.r * (0.6 + 0.4 * Math.min(1, s.t / s.delay)));
       this.warn.setMatrixAt(w, this.m.compose(this.v, this.warnQ, this.warnS));

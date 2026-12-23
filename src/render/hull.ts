@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { Builder } from "./builder";
 import { PAL } from "./palette";
+import { HD } from "./gfx";
+import { emblem, engineHd, slabHd, socketHd } from "./hd/hullhd";
 
 // Bộ dựng hình chung cho mọi phi thuyền: tấm đa giác vát cạnh, vạch, vây, huy hiệu ô màu, ống động cơ, ổ lắp vũ khí.
 
@@ -109,6 +111,7 @@ export interface SlabOpt {
  * nên toon ra mảng màu sạch; mặt trên sáng nhất, sườn dưới chìm trong bóng tạo độ dày.
  */
 export function slab(b: Builder, poly: P2[], y0: number, ym: number, y1: number, top: number, o: SlabOpt = {}): void {
+  if (HD) return slabHd(b, poly, y0, ym, y1, top, o);
   const T = inset(poly, o.dt ?? 0), B = inset(poly, o.db ?? 0);
   const sideC = o.side ?? top, low = o.low ?? sideC, emit = o.emit ?? 0;
   cap(b, T, y1, top, true, emit);
@@ -137,6 +140,7 @@ export const rect = (cx: number, cz: number, w: number, d: number): P2[] => [
 export function strip(b: Builder, a: P2, c: P2, y: number, w: number, col: number, emit = 0): void {
   const dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz) || 1;
   const px = (-dz / l) * (w / 2), pz = (dx / l) * (w / 2);
+  if (HD) y += 0.014; // nằm trên các tấm giáp ốp thêm
   cap(b, [[a[0] + px, a[1] + pz], [c[0] + px, c[1] + pz], [c[0] - px, c[1] - pz], [a[0] - px, a[1] - pz]], y, col, true, emit);
 }
 
@@ -149,6 +153,7 @@ export function fin(b: Builder, x: number, y0: number, prof: P2[], t: number, co
 
 /** Huy hiệu ô màu dán phẳng trên mặt ở độ cao y; hàng đầu của bitmap quay về mũi tàu. */
 export function decal(b: Builder, bmp: string[], pal: Record<string, number>, cx: number, y: number, cz: number, cell: number, glow: Record<string, number> = {}): void {
+  if (HD && emblem(b, bmp, pal, cx, y, cz, cell, glow)) return;
   const rows = bmp.length, cols = bmp[0]!.length;
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
@@ -161,6 +166,7 @@ export function decal(b: Builder, bmp: string[], pal: Record<string, number>, cx
 
 /** Ống động cơ nằm dọc thân, miệng phun tự phát sáng ở mặt sau (z của Eng). */
 export function engine(b: Builder, e: Eng, flame: number, ring: number, boost: boolean): void {
+  if (HD) return engineHd(b, e, flame, ring, boost);
   b.cyl(e.r, e.r * 1.12, 0.7, 8, PAL.iron, { x: e.x, y: e.y, z: e.z + 0.04, rx: Math.PI / 2 });
   b.cyl(e.r * 1.2, e.r * 1.2, 0.1, 8, ring, { x: e.x, y: e.y, z: e.z + 0.03, rx: Math.PI / 2 });
   b.cyl(e.r * 0.84, e.r * 0.84, 0.05, 8, flame, { x: e.x, y: e.y, z: e.z - 0.02, rx: Math.PI / 2 }, 2.4);
@@ -169,6 +175,7 @@ export function engine(b: Builder, e: Eng, flame: number, ring: number, boost: b
 
 /** Ổ lắp vũ khí: bệ tròn và vòng sáng màu phe (ổ trống vẫn thấy chỗ cắm). */
 export function socket(b: Builder, x: number, y: number, z: number, C: Scheme, r: number): void {
+  if (HD) return socketHd(b, x, y, z, C, r);
   b.cyl(r * 1.15, r * 1.25, 0.05, 8, C.dark, { x, y, z });
   b.cyl(r, r, 0.02, 8, C.glow, { x, y: y + 0.04, z }, 1.4);
 }
