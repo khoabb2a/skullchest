@@ -2,7 +2,7 @@
 // - Cảnh 3D, hiệu ứng, âm thanh vẫn dựng bằng code: chặn mọi file âm thanh, mô hình 3D.
 // - Ảnh chỉ được dùng cho giao diện 2D: tranh AI đã hạ lưới pixel (src/art → assets/, sinh bằng npm run art)
 //   và biểu tượng app (public/icons → icons/). Ảnh nằm chỗ khác, hoặc định dạng khác PNG/WebP, là lỗi.
-// - Ngân sách: cả bản build ≤ 8 MB, riêng ảnh ≤ 3 MB.
+// - Ngân sách: cả bản build ≤ 8 MB, riêng ảnh ≤ 4 MB (3 MB cho một bộ tranh; tạm nới khi bộ pixel và bộ nét cao còn đi song song).
 import { readdirSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 
@@ -45,7 +45,7 @@ if (total > 8 * 1024 * 1024) {
   console.error("Bản build vượt ngân sách 8 MB trong GDD.");
   process.exit(1);
 }
-if (imgBytes > 3 * 1024 * 1024) {
-  console.error("Ảnh giao diện vượt ngân sách 3 MB.");
+if (imgBytes > 4 * 1024 * 1024) {
+  console.error("Ảnh giao diện vượt ngân sách 4 MB.");
   process.exit(1);
 }
