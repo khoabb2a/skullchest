@@ -14,6 +14,8 @@ import { WEAPONS } from "../data/weapons";
 import { topScores } from "../platform/leaderboard";
 import { bindActs, esc, ic, $, resHtml, short } from "./kit";
 import { homeLive } from "./live/home";
+import { HD } from "../render/gfx";
+import { plateAt } from "./homeHd";
 import { HOME_BUILDINGS, mountScene, widthPct } from "./maps";
 import { achPage, DAILY_POPS, dailyPage, questCard } from "./pages/daily";
 import { betterGear, GEAR_POPS, gearPage, itemName } from "./pages/gear";
@@ -95,9 +97,14 @@ export class HubScreen {
       HOME_BUILDINGS.map((B) => `<button class="bld" data-b="${B.id}" style="left:${B.x}%;top:${B.y}%;width:${widthPct(B.art, "home").toFixed(2)}%;aspect-ratio:${homeLive.ratio(B.art)}" aria-label="${esc(B.name)}"></button>`).join("") +
       HOME_BUILDINGS.map((B) => `<span class="plate" data-p="${B.id}" style="left:${B.x}%;top:${B.y}%"><b>${esc(B.name)}</b><small></small></span>`).join("");
     box.querySelectorAll<HTMLButtonElement>(".bld").forEach((b) => {
-      b.onclick = () => this.tapBuilding(b.dataset.b!);
+      b.onclick = (e) => this.tapBuilding((HD && plateAt(e.clientX, e.clientY)) || b.dataset.b!);
       b.onpointerdown = () => homeLive.press(b.dataset.b!);
     });
+    if (HD)
+      box.onclick = (e) => {
+        const id = e.target === box ? plateAt(e.clientX, e.clientY) : null;
+        if (id) this.tapBuilding(id);
+      };
     document.querySelectorAll<HTMLButtonElement>(".homeSide button[data-nav]").forEach((b) => (b.onclick = () => this.open(b.dataset.nav as HubNav)));
     $("mapB").onclick = () => this.go("world");
     $("hubHomeB").onclick = () => this.close();
