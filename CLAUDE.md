@@ -25,6 +25,17 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
   tranh 2D **dựng bằng code** (tools/artlab vẽ bằng chính bộ vẽ 3D của game rồi hạ về lưới pixel), tách lớp để **cảnh chuyển động**
   (ui/live). Cài vào màn hình chính (PWA) để chơi toàn màn hình; điện thoại dựng đứng thì nhắc xoay ngang.
 
+**Hai chế độ đồ họa (nhánh `hd`, 24/12/2026, chờ Khoa chọn):** `src/render/gfx.ts` chốt một lần lúc mở game (`?gfx=hd|pixel`, hoặc lựa chọn đã lưu;
+nút hình bảng màu ở màn đầu, tạm dừng, cài đặt đổi qua lại và vào lại đúng màn đang chơi). Lõi, dữ liệu, luật chơi dùng chung, chỉ khác cách vẽ:
+
+- `pixel`: như mô tả ở trên, không đổi.
+- `hd` (mặc định của nhánh này): độ phân giải thật + khử răng cưa, vật liệu PBR có vân và khe tối, ánh sáng môi trường từ tinh vân, bóng mềm, quầng sáng,
+  bẻ cong hình (sóng nổ, hố đen). Mọi thứ vẫn sinh bằng code. Mã ở `src/render/hd/`; mô hình cũ tự nâng cấp vì đều đi qua `Builder`.
+  Màn đầu và trạm nhà là cảnh 3D thật (`stageHome` trong `main.ts`, `view.setShot`), tinh đồ và bản đồ chương là ảnh chụp cảnh 3D + `ui/live/mapsHd.ts`.
+  Giao diện: `ui/hd.css` (chỉ áp khi `<html class="hd">`, bố cục giữ nguyên), chữ Chakra Petch, biểu tượng `ui/iconsHd.ts`, chân dung `ui/faces.ts`.
+- `render/hd/pace.ts` tự hạ và nâng độ phân giải theo nhịp khung hình; máy không dịch được shader thì tự lùi về pixel.
+- Thêm mô hình, vũ khí, địch: khai báo như cũ, xem ở cả hai chế độ. Thêm biểu tượng: vẽ thêm bản véc-tơ cùng tên trong `iconsHd.ts`.
+
 **Quy tắc giao diện (Khoa yêu cầu 22/12/2026, áp cho mọi trang mới):**
 
 - Mỗi trang vừa **một màn hình, không cuộn**: lưới chia theo khổ trống (`.hubBody` là container, dùng `cqw`/`cqh`), danh sách dài thì chia trang.
@@ -42,8 +53,9 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
 1. **Cảnh 3D, hiệu ứng, âm thanh, nhạc và tranh bằng code.** Không nạp mô hình, âm thanh, nhạc. Tranh giao diện sinh bằng
    `npm run art3d` (→ `src/art/*.png`, `public/icons/`, `src/ui/shipAnchors.ts`, `src/ui/live/sceneMeta.ts`) rồi `src/ui/art.ts` tự sinh. Còn hai tấm tranh AI:
    biểu tượng món đồ và chân dung thủy thủ (`art/src/*.webp`, `npm run art`); tranh biển cũ cất ở `art/sea/`. Font: VT323
-   (`@fontsource/vt323`). `npm run build` chạy `tools/check-assets.mjs`: chặn âm thanh, mô hình, ảnh nằm ngoài `assets/` và `icons/`,
-   ảnh vượt 3 MB.
+   (`@fontsource/vt323`), Chakra Petch cho nét cao. `npm run build` chạy `tools/check-assets.mjs`: chặn âm thanh, mô hình, ảnh nằm ngoài
+   `assets/` và `icons/`, ảnh vượt 4 MB (3 MB cho một bộ tranh, tạm nới khi còn hai bộ). Ảnh nét cao (`src/art/hd/*.webp`: tàu, trang bị, boss, rương,
+   bản đồ) chụp từ chính mô hình trong game bằng `npm run art3d-hd`.
 2. **`src/core/` headless và tất định.** Không `import "three"`, không `window`/`document`, không `Math.random`, không đọc giờ thật.
    Không gọi `Math.sin/cos/atan2/hypot/pow`: dùng `dsin, dcos, datan2, hypot` ở `core/math.ts` để iPhone và Android ra cùng từng bit
    (`npm run coop-check` chặn). Lõi phải chạy được trên Node cho các bộ mô phỏng.
@@ -142,6 +154,7 @@ npm run life-sim           # khi đụng kinh tế — 14 ngày chơi: tới mà
 npm run ship-balance       # khi đụng chỉ số tàu, tiến hóa — bốn tàu ngang sức (BATTLE=1 đo bằng trận thật)
 npm run coop-check         # khi đụng src/core — hai máy khớp từng bit, không dùng hàm toán của trình duyệt
 npm run art3d              # khi đổi mô hình tàu, công trình, tranh (ONLY=ships,trials chạy riêng)
+npm run art3d-hd           # như trên cho bộ ảnh nét cao (ONLY=ship-sloop,g-,boss,region,world chụp riêng)
 npm run build              # gồm check-assets (+ sinh sw.js cho bản cài vào màn hình chính)
 npm run ui-check           # khi đụng ui/, main.ts, core/profile.ts — chơi qua mọi chức năng ở 3 cỡ màn hình (ONLY=mobile, PART=sea|meta chạy riêng) (.tmp/ui/)
 npm run fit-check          # khi đụng ui/, style.css, hub.css hoặc chữ trong src/data — 5 cỡ màn hình, ~475 cửa sổ chi tiết: nút nằm trọn màn hình,
@@ -156,6 +169,8 @@ Sim phải đạt: TTK tàu buôn 3–6 giây (Tàu Pháo 2–6), tuần tra 8�
 45–100 (Tàu Lướt), lên cấp 7–14 lần mỗi chuyến.
 Stage-sim phải đạt: mỗi cặp màn/tàu thắng ít nhất 2/4 lần; cả bốn chương bằng hồ sơ thắng hết; mọi nhật ký trận chạy lại khớp.
 Life-sim: lực chiến khi vào màn mới quanh 1,0–1,4 lần gợi ý ở cả 4 tàu; Nhật ký thuyền trưởng đi hết.
+
+Các bộ kiểm có trình duyệt chạy ở chế độ pixel; thêm `GFX=hd` để kiểm nét cao (máy không có GPU vẽ rất chậm, nên `ui-check` chỉ vẽ 1/6 số khung).
 
 Lần đầu chạy các bộ kiểm có trình duyệt: `npx playwright install chromium` (hoặc đặt CHROME_PATH tới một Chromium có sẵn).
 Đọc ảnh chụp để xác nhận: không lỗi console, tàu rõ khối, góc bắn hiện khi có địch gần, HUD không chồng nút cảm ứng.
