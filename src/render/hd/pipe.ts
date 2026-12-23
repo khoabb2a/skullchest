@@ -8,6 +8,12 @@ import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 const VERT = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 const LEVELS = 6;
 export const MAX_WARP = 8;
+/** Đường cong phim (xấp xỉ ACES của Stephen Hill). Xưởng tranh (tools/artlab/hd.ts) dùng chung để ảnh tàu cùng tông với trận. */
+export const ACES = /* glsl */ `vec3 aces(vec3 v) {
+        v = mat3(0.59719, 0.076, 0.0284, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * v;
+        v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
+        return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * v, 0.0, 1.0);
+      }`;
 
 export class HDRenderer {
   readonly renderer: THREE.WebGLRenderer;
@@ -85,12 +91,7 @@ export class HDRenderer {
         uLift: { value: new THREE.Color(0x02040c) }, uVig: { value: 0.34 },
       },
       /* glsl */ `uniform sampler2D t, tB; uniform float uBloom, uExp, uAsp, uT, uVig; uniform vec4 uW[${MAX_WARP}]; uniform int uWN; uniform vec3 uLift; varying vec2 vUv;
-      // đường cong phim (xấp xỉ ACES của Stephen Hill), giữ màu tươi hơn bằng cách trộn lại sắc gốc
-      vec3 aces(vec3 v) {
-        v = mat3(0.59719, 0.076, 0.0284, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * v;
-        v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
-        return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * v, 0.0, 1.0);
-      }
+      ${ACES}
       void main() {
         vec2 uv = vUv;
         float ring = 0.0;

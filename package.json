@@ -21,6 +21,7 @@
     "art": "node tools/art.mjs",
     "coop-check": "tsx tools/coop-check.ts",
     "art3d": "node tools/art3d.mjs",
+    "art3d-hd": "node tools/art3d-hd.mjs",
     "trial-sim": "tsx tools/trial-sim.ts",
     "life-sim": "tsx tools/life-sim.ts",
     "ship-balance": "tsx tools/ship-balance.ts"

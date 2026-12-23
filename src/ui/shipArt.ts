@@ -1,5 +1,6 @@
 import { SKINS } from "../data/meta";
 import { ART, type ArtName } from "./art";
+import { HD_BOX, HD_PAD, hdPic, hdSrc } from "./artHd";
 import { pic, ready, rnd, still } from "./pics";
 import { SHIP_ANCHORS } from "./shipAnchors";
 
@@ -134,7 +135,131 @@ class ShipArt {
   }
 }
 
-const live = new Set<ShipArt>();
+/** Bản nét cao: cùng bố cục, vẽ theo điểm ảnh thật của màn hình; ảnh chụp mô hình nét cao, lửa và vòng sáng là chuyển sắc cộng sáng. */
+class ShipArtHd {
+  private readonly g: CanvasRenderingContext2D;
+  private readonly img: HTMLImageElement;
+  private readonly eng: [number, number, number, number, number][];
+  private readonly rgb: string;
+
+  constructor(readonly cv: HTMLCanvasElement, private readonly art: ArtName, flame: number, private readonly hero: boolean) {
+    this.g = cv.getContext("2d")!;
+    this.img = hdPic(art)!;
+    this.eng = SHIP_ANCHORS[art] ?? [];
+    this.rgb = `${(flame >> 16) & 255},${(flame >> 8) & 255},${flame & 255}`;
+  }
+
+  draw(t: number): void {
+    const cv = this.cv, g = this.g, cw = cv.clientWidth, ch = cv.clientHeight;
+    if (!cw || !ch) return;
+    const d = Math.min(2.5, window.devicePixelRatio || 1), W = Math.round(cw * d), H = Math.round(ch * d);
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W;
+      cv.height = H;
+    }
+    const [bw, bh] = HD_BOX, k = this.hero ? Math.min((W * 0.94) / bw, (H * 0.8) / bh) : Math.min(W / (bw + PAD_X), H / (bh + PAD_Y * 2));
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.globalAlpha = 1;
+    g.clearRect(0, 0, W, H);
+    const e0 = this.eng[0], l = e0 ? Math.hypot(e0[3], e0[4]) || 1 : 1, ux = e0 ? e0[3] / l : -1, uy = e0 ? e0[4] / l : 0;
+    // sao trôi ngược hướng tàu
+    g.lineCap = "round";
+    for (let i = 0; i < (this.hero ? 90 : 30); i++) {
+      const v = rnd(i, 3), sp = (4 + v * v * 30) * k, x = (((rnd(i, 1) * W + ux * sp * t) % W) + W) % W, y = (((rnd(i, 2) * H + uy * sp * t) % H) + H) % H, L = v > 0.7 ? 7 * k * v : 0;
+      g.strokeStyle = v > 0.7 ? "#e8f2ff" : v > 0.35 ? "#8fb4ff" : "#5a74c0";
+      g.globalAlpha = 0.25 + v * 0.6;
+      g.lineWidth = (0.5 + v * 0.7) * k * 0.62;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + ux * L + 0.01, y + uy * L);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    const bob = Math.sin(t * 1.7) * 2, dx = this.hero ? W / k / 2 - bw / 2 + 5 : PAD_X, dy = (this.hero ? (H / k) * 0.47 - bh / 2 : PAD_Y) + bob;
+    g.setTransform(k, 0, 0, k, dx * k, dy * k);
+    if (this.hero) this.pad(t, bw / 2 - 4, bh * 0.86 - bob);
+    g.globalCompositeOperation = "lighter";
+    for (const [ex, ey, r, vx, vy] of this.eng) {
+      const n = Math.hypot(vx, vy) || 1, ax = vx / n, ay = vy / n, len = r * 5.2 * (0.85 + 0.12 * Math.sin(t * 23 + ex) + 0.08 * Math.sin(t * 41 + ey));
+      const halo = g.createRadialGradient(ex, ey, 0, ex, ey, r * 3.4);
+      halo.addColorStop(0, `rgba(${this.rgb},.55)`);
+      halo.addColorStop(1, `rgba(${this.rgb},0)`);
+      g.fillStyle = halo;
+      g.fillRect(ex - r * 3.4, ey - r * 3.4, r * 6.8, r * 6.8);
+      for (const [w, q, a, white] of [[1.25, 1, 0.4, 0], [0.86, 0.8, 0.75, 0], [0.5, 0.52, 1, 1]] as const) {
+        const L = len * q, x1 = ex + ax * L, y1 = ey + ay * L, px = -ay * r * w, py = ax * r * w;
+        const f = g.createLinearGradient(ex, ey, x1, y1), c = white ? "255,255,255" : this.rgb;
+        f.addColorStop(0, `rgba(${c},${a})`);
+        f.addColorStop(0.45, `rgba(${c},${a * 0.5})`);
+        f.addColorStop(1, `rgba(${c},0)`);
+        g.fillStyle = f;
+        g.beginPath();
+        g.moveTo(ex + px, ey + py);
+        g.quadraticCurveTo(ex + ax * L * 0.4 + px * 1.15, ey + ay * L * 0.4 + py * 1.15, x1, y1);
+        g.quadraticCurveTo(ex + ax * L * 0.4 - px * 1.15, ey + ay * L * 0.4 - py * 1.15, ex - px, ey - py);
+        g.closePath();
+        g.fill();
+      }
+    }
+    g.globalCompositeOperation = "source-over";
+    if (ready(this.img)) g.drawImage(this.img, -HD_PAD[0], -HD_PAD[1], bw + HD_PAD[0] * 2, bh + HD_PAD[1] * 2);
+    const age = t - burstAt;
+    if (this.hero && age >= 0 && age < 0.9) this.burst(age, bw / 2, bh / 2);
+  }
+
+  /** Bệ sáng dưới tàu: quầng mềm và hai vòng elip đứt đoạn quay ngược chiều. */
+  private pad(t: number, cx: number, cy: number): void {
+    const g = this.g;
+    g.save();
+    g.translate(cx, cy);
+    g.scale(1, 0.27);
+    const q = g.createRadialGradient(0, 0, 10, 0, 0, 92);
+    q.addColorStop(0, "rgba(70,150,255,.34)");
+    q.addColorStop(1, "rgba(70,150,255,0)");
+    g.fillStyle = q;
+    g.fillRect(-92, -92, 184, 184);
+    g.shadowColor = "#5fd8ff";
+    g.shadowBlur = 8;
+    for (const [r, sp, c, w, n] of [[78, 0.22, "rgba(90,170,255,.75)", 1.1, 5], [62, -0.4, "rgba(130,240,255,.9)", 1.7, 3]] as const)
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + t * sp;
+        g.strokeStyle = c;
+        g.lineWidth = w;
+        g.beginPath();
+        g.arc(0, 0, r, a, a + (Math.PI * 2 * 0.72) / n);
+        g.stroke();
+      }
+    g.restore();
+  }
+
+  private burst(age: number, cx: number, cy: number): void {
+    const g = this.g, k = age / 0.9, e = 1 - (1 - k) * (1 - k);
+    g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 64; i++) {
+      const a = rnd(i, 5) * Math.PI * 2, d = (24 + rnd(i, 6) * 86) * e, s = 0.8 + rnd(i, 7) * 1.5;
+      g.fillStyle = i % 3 ? "#ffd257" : "#ffffff";
+      g.globalAlpha = 1 - k;
+      g.beginPath();
+      g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.62, s, 0, 7);
+      g.fill();
+    }
+    g.globalAlpha = (1 - k) * 0.9;
+    g.strokeStyle = "#fff0b0";
+    g.lineWidth = 3 * (1 - k) + 0.4;
+    g.beginPath();
+    g.ellipse(cx, cy, 20 + k * 92, (20 + k * 92) * 0.6, 0, 0, 7);
+    g.stroke();
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
+  }
+
+  get ready(): boolean {
+    return ready(this.img);
+  }
+}
+
+const live = new Set<ShipArt | ShipArtHd>();
 let raf = 0;
 function loop(ms: number): void {
   raf = 0;
@@ -160,9 +285,9 @@ export function shipArtHtml(shipId: string, tier = 1, skin = "base", branch = ""
 export function mountShips(root: ParentNode): void {
   root.querySelectorAll<HTMLCanvasElement>("canvas.shipArt:not([data-on])").forEach((cv) => {
     cv.dataset.on = "1";
-    const name = cv.dataset.art as ArtName, s = new ShipArt(cv, name, Number(cv.dataset.flame), cv.classList.contains("heroArt"));
+    const name = cv.dataset.art as ArtName, s = new (hdSrc(name) ? ShipArtHd : ShipArt)(cv, name, Number(cv.dataset.flame), cv.classList.contains("heroArt"));
     if (still()) {
-      const img = pic(name), once = (): void => s.draw(0);
+      const img = hdPic(name) ?? pic(name), once = (): void => s.draw(0);
       if (ready(img)) once();
       else img.addEventListener("load", once, { once: true });
       return;

@@ -77,7 +77,7 @@ float wear = gA.b * step(vMat, 0.5) + gA.b * 0.6 * step(6.5, vMat) * step(vMat, 
 diffuseColor.rgb *= max(0.0, 1.0 + (gA.r * 2.0 - 1.0) * gKB.y);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.64, 0.68), wear * 0.75);
 if (vEmit <= 1.0) diffuseColor.rgb = mix(diffuseColor.rgb, uGlass, vEmit * (1.0 - uGlowMix) * 0.6);
-if (gK == 1) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.72)); // kim loại tối: nâng sáng để còn thấy khối
+if (gK == 1) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.6)) * 1.08; // kim loại tối: nâng sáng để còn thấy khối
 if (gK == 0) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.84)) * 1.06; // sơn tàu: nâng sáng màu tối cho khỏi chìm vào nền
 if (gK == 12) diffuseColor.rgb *= 0.25;
 if (gK == 16) diffuseColor.rgb *= 0.5;`;

@@ -1,4 +1,5 @@
 import { HD } from "../render/gfx";
+import { hdSrc } from "./artHd";
 import { HD_ICONS } from "./iconsHd";
 import { UI_ICONS } from "./iconsUi";
 
@@ -760,7 +761,10 @@ export const ICONS = {
 } as const;
 
 // chế độ nét cao: thay bằng bản véc-tơ cùng tên
-if (HD) for (const [k, v] of Object.entries(HD_ICONS)) if (k in ICONS) (ICONS as Record<string, string>)[k] = v;
+if (HD) {
+  for (const [k, v] of Object.entries(HD_ICONS)) if (k in ICONS) (ICONS as Record<string, string>)[k] = v;
+  for (const s of ["sloop", "brig", "frigate", "junk"]) (ICONS as Record<string, string>)[`s_${s}`] = `<img src="${hdSrc(`ship-${s}-1`)}" alt="" draggable="false">`;
+}
 
 export type IconName = keyof typeof ICONS;
 

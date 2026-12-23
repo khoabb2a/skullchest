@@ -136,6 +136,14 @@ html.hd b { font-weight: 400; }
 .hd .hubBody .tpic, .hd .tpic { background: radial-gradient(circle at 50% 55%, #4656b8 0, #1f2a68 55%, #121a42 100%); }
 .hd .instSteps li { border-width: 1px; border-radius: 10px; border-color: var(--line); }
 
+.hd #warpC { image-rendering: auto; }
+.hd #warpT > b, .hd #warpT small { text-shadow: 0 1px 4px #000, 0 0 18px rgba(90, 140, 255, 0.5); }
+/* ảnh tàu nét cao */
+.hd img.hdP, .hd canvas.heroArt, .hd .tpic img.hdP { image-rendering: auto; }
+.hd .ic > img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.hd .picks button { width: 62px; } .hd .picks button > .ic { width: 58px; height: 40px; }
+.hd .hero { background: radial-gradient(ellipse at 48% 46%, #3b4cb0, #1b2566 48%, #0b1034); }
+
 /* ---- màn đầu, trạm nhà: cảnh 3D thật nằm ngay sau giao diện ---- */
 .hd #titleO, .hd .ov.home { background: none; }
 .hd #titleScene, .hd #homeScene > canvas { display: none; }

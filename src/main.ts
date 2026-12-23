@@ -321,9 +321,9 @@ function stageHome(dt: number, snap = false): void {
   let w: number, x: number, z: number;
   if (hub) {
     Object.assign(P, berth, { v: 0 });
-    w = Math.max(21, 12.9 * asp);
+    w = Math.max(22, 14.6 * asp);
     x = H.x;
-    z = H.z + 1.5;
+    z = H.z + 0.7;
   } else {
     orbit += dt * 0.2;
     const Rx = H.r + 6.4, Rz = H.r + 5.4;
