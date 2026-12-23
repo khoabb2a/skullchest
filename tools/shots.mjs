@@ -13,6 +13,8 @@ async function clean(p) {
 }
 
 const PORT = 4181;
+/** Chế độ đồ họa để kiểm: GFX=hd hoặc pixel (mặc định). */
+const GFX = process.env.GFX ?? "pixel";
 const OUT = ".tmp/shots";
 mkdirSync(OUT, { recursive: true });
 const only = process.argv[2] ?? "";
@@ -29,7 +31,7 @@ async function page(w, h, touch = false) {
   const errors = [];
   p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   p.on("pageerror", (e) => errors.push(String(e)));
-  await p.goto(`http://localhost:${PORT}/`);
+  await p.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
   await p.waitForTimeout(2500);
   return { p, errors };
 }

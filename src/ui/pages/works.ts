@@ -3,6 +3,8 @@ import { STAT_NAME } from "../../data/gear";
 import { BLUEPRINT_COST, BUILDINGS, OFFICERS, type BuildingId } from "../../data/progression";
 import type { Rarity } from "../../data/types";
 import { ENEMY_WEAPONS, WEAPONS } from "../../data/weapons";
+import { HD } from "../../render/gfx";
+import { faceHd } from "../faces";
 import { portrait } from "../icons";
 import { chips, costHtml, esc, ic, modChips, modText, pips } from "../kit";
 import type { PopRender } from "./types";
@@ -15,6 +17,9 @@ const RARITY_COLOR: Record<Rarity, string> = { common: "#cfd5e6", rare: "#5aa0ff
 
 /** Tám khẩu của người chơi: bốn khẩu có sẵn, bốn khẩu phải học. */
 const ARMORY = Object.values(WEAPONS).filter((w) => !(w.id in ENEMY_WEAPONS));
+
+/** Chân dung sĩ quan: bản nét cao vẽ véc-tơ, bản pixel từ bitmap. */
+const face = (o: (typeof OFFICERS)[number]): string => (HD && faceHd(o.id)) || portrait(o.portrait);
 
 /** Tên gọn trên ô hình: bỏ chữ "Pháo", "Súng" khi phần sau đã đủ nghĩa. */
 const tileName = (n: string): string => { const m = /^(?:Pháo|Súng) (\S+ .+)$/.exec(n); return m ? m[1]![0]!.toUpperCase() + m[1]!.slice(1) : n; };
@@ -63,10 +68,10 @@ const buildPop: PopRender = (p, _ui, id) => {
 
 export function tavernPage(p: Profile): string {
   const slots = crewSlots(p), max = BUILDINGS.find((b) => b.id === "tavern")!.levels.length;
-  const seats = Array.from({ length: max }, (_, i) => `<i class="seat${i >= slots ? " lock" : ""}">${i < p.crew.length ? portrait(OFFICERS.find((o) => o.id === p.crew[i])!.portrait) : ic(i < slots ? "seat" : "lock")}</i>`).join("");
+  const seats = Array.from({ length: max }, (_, i) => `<i class="seat${i >= slots ? " lock" : ""}">${i < p.crew.length ? face(OFFICERS.find((o) => o.id === p.crew[i])!) : ic(i < slots ? "seat" : "lock")}</i>`).join("");
   const cards = OFFICERS.map((o) => {
     const own = p.officers.includes(o.id), on = p.crew.includes(o.id);
-    return `<button class="offC${on ? " on" : own ? "" : " off"}${!own && canAfford(p, o.cost) ? " dot" : ""}" data-act="pop" data-id="officer:${o.id}" aria-label="${esc(o.name)}"><span class="portrait">${portrait(o.portrait)}</span><span class="offR">${modChips(o.stats)}${on ? `<i class="badge">Trên tàu</i>` : own ? `<i class="badge dimB">Ở quán</i>` : costHtml(o.cost, p.res)}</span></button>`;
+    return `<button class="offC${on ? " on" : own ? "" : " off"}${!own && canAfford(p, o.cost) ? " dot" : ""}" data-act="pop" data-id="officer:${o.id}" aria-label="${esc(o.name)}"><span class="portrait">${face(o)}</span><span class="offR">${modChips(o.stats)}${on ? `<i class="badge">Trên tàu</i>` : own ? `<i class="badge dimB">Ở quán</i>` : costHtml(o.cost, p.res)}</span></button>`;
   }).join("");
   return `<div class="tavern"><button class="offC seats" data-act="pop" data-id="build:tavern" aria-label="Chỗ trên tàu: ${p.crew.length} trên ${slots}"><span class="seatR">${seats}</span><b>${p.crew.length}/${slots}</b></button>${cards}</div>`;
 }
@@ -78,7 +83,7 @@ const officerPop: PopRender = (p, _ui, id) => {
   // câu mô tả chỉ nhắc lại con số thì khỏi viết
   const same = (Object.entries(o.stats) as [keyof typeof STAT_NAME, number][]).every(([k, v]) => o.desc.startsWith(modText(v, k)));
   return {
-    pic: `<span class="portrait">${portrait(o.portrait)}</span>`, title: o.name, sub: `<span class="gold">${esc(o.role)}</span>`, body: `${chips(modChips(o.stats, "main"))}${same ? "" : `<p>${esc(o.desc)}</p>`}`,
+    pic: `<span class="portrait">${face(o)}</span>`, title: o.name, sub: `<span class="gold">${esc(o.role)}</span>`, body: `${chips(modChips(o.stats, "main"))}${same ? "" : `<p>${esc(o.desc)}</p>`}`,
     foot: own
       ? `${full ? whyHtml("Hết chỗ: nâng Quán rượu hoặc cho người khác nghỉ") : ""}<button class="${on ? "" : "pri"}" data-act="crew" data-id="${id}" ${full ? "disabled" : ""}>${on ? "Cho ở lại quán" : `${ic("ship")}Đưa lên tàu`}</button>`
       : `${costHtml(o.cost, p.res)}<button class="pri" data-act="hire" data-id="${id}" ${canAfford(p, o.cost) ? "" : "disabled"}>Thuê</button>`,

@@ -7,6 +7,8 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
 const PORT = 4179;
+/** Chế độ đồ họa để kiểm: GFX=hd hoặc pixel (mặc định). */
+const GFX = process.env.GFX ?? "pixel";
 const OUT = ".tmp/screenshots";
 mkdirSync(OUT, { recursive: true });
 
@@ -30,7 +32,7 @@ try {
     const errors = [];
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://localhost:${PORT}/`);
+    await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
     await page.waitForTimeout(2500);
     await page.screenshot({ path: `${OUT}/${s.name}-title.png` });
     await page.evaluate(() => window.__rdl.start(false));

@@ -5,6 +5,8 @@ import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 
 const PORT = 4188;
+/** Chế độ đồ họa để kiểm: GFX=hd hoặc pixel (mặc định). */
+const GFX = process.env.GFX ?? "pixel";
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", String(PORT), "--strictPort", "--bypass-lock"], { stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 2500));
 const browser = await chromium.launch({
@@ -24,7 +26,7 @@ const expectDeg = (dx, dy, sinP) => deg(Math.atan2(dx, dy / sinP));
 
 /** Mở game, vào chuyến biển êm, đặt tàu ra biển trống, bỏ các tàu khác. */
 async function openSea(page) {
-  await page.goto(`http://localhost:${PORT}/`);
+  await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
   await page.waitForTimeout(2000);
   await page.evaluate(() => window.__rdl.start(true));
   await page.evaluate(() => {

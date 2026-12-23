@@ -1,4 +1,5 @@
 import { ART, type ArtName } from "./art";
+import { hdSrc } from "./artHd";
 
 // Bố cục các màn 2D vẽ trên ảnh (đảo nhà, hải đồ, bản đồ chương). Mọi toạ độ là % của ảnh nền,
 // nên nút luôn nằm đúng chỗ trên tranh dù khung ảnh phóng to, cắt mép theo cỡ màn hình nào.
@@ -56,7 +57,7 @@ export function mountScene(el: HTMLElement, art?: ArtName): void {
     el.prepend(img);
   }
   if (img.dataset.name !== name) {
-    img.src = A.src;
+    img.src = hdSrc(name) ?? A.src;
     img.dataset.name = name;
   }
 }

@@ -353,7 +353,11 @@ export class GameView {
     const refit = (s?.w ?? 0) !== (this.shot?.w ?? 0);
     this.shot = s;
     if (refit) this.fitCamera();
-    if (s && snap) this.camTarget.set(s.x, 0, s.z);
+    if (!s || !snap) return;
+    // đặt luôn camera để đổi toạ độ màn hình ↔ thế giới đúng ngay trước khung vẽ kế tiếp
+    this.camTarget.set(s.x, 0, s.z);
+    this.camera.position.copy(this.camTarget).add(CAM_OFF);
+    this.camera.updateMatrixWorld();
   }
 
   /** Điểm neo các công trình trạm nhà trên màn hình (px CSS): chân, nóc, bề ngang. Tính theo đúng khung hình đang đặt. */

@@ -231,22 +231,28 @@ export function turretHd(b: Builder, fam: string, ally: boolean): void {
 
 // ---------------- hàng hoá ----------------
 
+/** Rương nắp cong nẹp kim loại, khe nắp hắt sáng. Bậc: 0 gỗ, 1 thép, 2 vàng, 3 bị nguyền (gai, mắt đỏ). */
+export function chestHd(b: Builder, tier: number): void {
+  const q = Math.PI / 2, W = 0.6, D = 0.42;
+  const [body, lid, band, dark, glow] = [[0x8a5230, 0x9c6238, PAL.gold, PAL.goldDark, 0xffc850], [0x6c7a98, 0x7e8dad, 0xdfe6f4, 0x59657f, 0x5fe6ff], [0xd89a2c, 0xf0b840, 0xfff0b8, 0xa86a14, 0xfff0a0], [0x3a2a52, 0x4c3870, 0x8a7ca8, 0x2a1c3e, 0xc060ff]][tier] as [number, number, number, number, number], wood = tier === 0 ? K.wood : tier === 2 ? K.gold : K.paint, metal = tier === 0 ? K.gold : tier === 2 ? K.gold : K.metal;
+  b.addHd(boxAt(W, 0.24, D, 0.02), () => body, { y: 0.12 }, 0, wood);
+  b.addHd(new THREE.CylinderGeometry(D / 2, D / 2, W, 24, 1, false, 0, Math.PI).rotateZ(q), () => lid, { y: 0.255, sy: 0.72 }, 0, wood);
+  for (const x of [-0.27, -0.12, 0.12, 0.27]) {
+    b.addHd(boxAt(0.045, 0.26, D + 0.025, 0.006), () => band, { x, y: 0.12 }, 0, metal);
+    b.addHd(new THREE.CylinderGeometry(D / 2 + 0.014, D / 2 + 0.014, 0.045, 24, 1, false, 0, Math.PI).rotateZ(q), () => band, { x, y: 0.255, sy: 0.74 }, 0, metal);
+    if (tier === 3) for (const a of [0.5, 1.2, 1.95, 2.64]) b.cone(0.022, 0.09, 6, 0xb8a8d8, { x, y: 0.255 + Math.sin(a) * D * 0.38, z: Math.cos(a) * D * 0.53, rx: q - a });
+  }
+  b.box(W + 0.03, 0.035, D + 0.03, dark, { y: 0.245 });
+  // khe nắp hắt sáng, ổ khoá
+  b.box(W * 0.96, 0.014, D + 0.036, glow, { y: 0.27 }, 1.8);
+  b.addHd(boxAt(0.12, 0.13, 0.035, 0.01), () => band, { y: 0.24, z: D / 2 + 0.022 }, 0, metal);
+  b.ico(0.028, tier === 1 ? 0x5fe6ff : 0xff5a5a, { y: 0.25, z: D / 2 + 0.045 }, 1, 2.0);
+}
+
 export function lootHd(b: Builder, kind: LootKind): boolean {
   const q = Math.PI / 2;
   if (kind === "chest") {
-    const W = 0.6, D = 0.42;
-    b.addHd(boxAt(W, 0.24, D, 0.02), () => 0x8a5230, { y: 0.12 }, 0, K.wood);
-    // nắp cong
-    b.addHd(new THREE.CylinderGeometry(D / 2, D / 2, W, 20, 1, false, 0, Math.PI).rotateZ(q), () => 0x9c6238, { y: 0.255, sy: 0.72 }, 0, K.wood);
-    for (const x of [-0.27, -0.12, 0.12, 0.27]) {
-      b.box(0.045, 0.26, D + 0.025, PAL.gold, { x, y: 0.12 });
-      b.addHd(new THREE.CylinderGeometry(D / 2 + 0.014, D / 2 + 0.014, 0.045, 20, 1, false, 0, Math.PI).rotateZ(q), () => PAL.gold, { x, y: 0.255, sy: 0.74 }, 0, K.gold);
-    }
-    b.box(W + 0.03, 0.035, D + 0.03, PAL.goldDark, { y: 0.245 });
-    // khe nắp hắt ánh vàng, ổ khoá đầu lâu
-    b.box(W * 0.96, 0.014, D + 0.036, 0xffc850, { y: 0.27 }, 1.8);
-    b.box(0.12, 0.13, 0.035, PAL.gold, { y: 0.24, z: D / 2 + 0.022 });
-    b.ico(0.028, 0xff5a5a, { y: 0.25, z: D / 2 + 0.045 }, 1, 2.0);
+    chestHd(b, 0);
     return true;
   }
   if (kind === "crate") {

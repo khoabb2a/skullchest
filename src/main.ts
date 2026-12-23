@@ -1415,7 +1415,8 @@ function moodNow(): Mood | null {
 function frame(now: number): void {
   // hẹn khung sau ngay từ đầu: một lỗi vẽ lẻ không làm đứng cả game
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - last) / 1000);
+  // mốc giờ của khung hình có thể lùi (vừa nghẽn lâu, vừa quay lại thẻ): không để thời gian âm làm hiệu ứng phình ngược
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
   // màn chờ nhảy không gian: trận đã dựng nhưng chưa chạy; chỉ vẽ cảnh 3D khi màn chờ bắt đầu mờ đi
   if (warp.active) {

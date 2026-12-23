@@ -1,6 +1,8 @@
 import { ART, type ArtName } from "../art";
 import { CHAPTER_MAPS, lanes, onCurve, WORLD_HUBS, WORLD_LANES, type Curve } from "../maps";
 import { rnd } from "../pics";
+import { HD } from "../../render/gfx";
+import { ChapterHd, WorldHd } from "./mapsHd";
 import { blast, bolt, Comet, dust, fly, glow, Live, mist, rocks, Stars, TAU, type Flyer, type G } from "./engine";
 
 // Bản đồ chuyển động, vẽ đè lên tranh nền: tinh đồ (tàu chạy trên tinh lộ, sét, hố đen xoáy) và bản đồ chương (đường đã đi sáng dần,
@@ -239,5 +241,6 @@ class ChapterLive extends Live {
   }
 }
 
-export const worldLive = new WorldLive();
-export const chapterLive = new ChapterLive();
+/** Chế độ nét cao dùng lớp chuyển động riêng (mapsHd.ts), cùng cách gọi. */
+export const worldLive: WorldLive | WorldHd = HD ? new WorldHd() : new WorldLive();
+export const chapterLive: ChapterLive | ChapterHd = HD ? new ChapterHd() : new ChapterLive();

@@ -1,5 +1,5 @@
-// Ảnh phi thuyền nét cao cho giao diện (Xưởng tàu, chọn tàu, trang phục, đấu trường, màn chờ): mở tools/artlab/hd.html trong Chromium,
-// chụp bằng đúng mô hình của chế độ nét cao rồi ghi ra src/art/hd/*.webp. Chạy: npm run art3d-hd (ONLY=sloop,brig chụp riêng; K=3 là tỉ lệ). Khung 220×144 đơn vị.
+// Ảnh nét cao cho giao diện (phi thuyền, trang bị, boss, phó bản, rương): mở tools/artlab/hd.html trong Chromium,
+// chụp bằng đúng mô hình của chế độ nét cao rồi ghi ra src/art/hd/*.webp. Chạy: npm run art3d-hd (ONLY=ship-sloop,g-,boss chụp riêng; K=3 là tỉ lệ). Khung 220×144 đơn vị.
 import { mkdirSync, statSync, readdirSync } from "node:fs";
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -16,10 +16,38 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tools/artlab/hd.html?gfx=hd`);
   await page.waitForFunction(() => window.__hd, null, { timeout: 240000 });
   mkdirSync("src/art/hd", { recursive: true });
-  const list = (await page.evaluate(() => window.__hd.list)).filter((n) => !only || only.some((o) => n.startsWith(`ship-${o}`)));
+  const list = (await page.evaluate(() => window.__hd.list)).filter((n) => !only || only.some((o) => n.startsWith(o)));
   for (const name of list) {
     const url = await page.evaluate(([n, k]) => window.__hd.shoot(n, k), [name, K]);
-    await sharp(Buffer.from(url.split(",")[1], "base64")).webp({ quality: 74, alphaQuality: 80, effort: 6 }).toFile(`src/art/hd/${name}.webp`);
+    await sharp(Buffer.from(url.split(",")[1], "base64")).webp({ quality: name.startsWith("ship-") ? 68 : 78, alphaQuality: 80, effort: 6 }).toFile(`src/art/hd/${name}.webp`);
+  }
+  // bản đồ chương và tinh đồ: dựng một thế giới 3D đúng chỗ các nút màn rồi chụp bằng chính đường vẽ của trận
+  const maps = ["region-1-1", "region-1-2", "region-1-3", "region-2-1", "world"].filter((n) => !only || only.some((o) => n.startsWith(o)));
+  if (maps.length) {
+    const g = await browser.newPage({ viewport: { width: 1600, height: 799 } });
+    g.on("pageerror", (e) => console.error("lỗi trang:", String(e).slice(0, 600)));
+    const open = async () => {
+      await g.goto(`http://127.0.0.1:${server.httpServer.address().port}/?gfx=hd`, { waitUntil: "commit", timeout: 120000 });
+      await g.waitForFunction(() => window.__rdl, null, { timeout: 240000 });
+      await g.addScriptTag({ type: "module", url: "/tools/artlab/hdmaps.ts" });
+      await g.waitForFunction(() => window.__map, null, { timeout: 60000 });
+    };
+    for (const n of maps) {
+      // lần đầu Vite có thể tự tải lại trang khi gặp thư viện mới: mở lại rồi làm tiếp
+      for (let k = 0; k < 4; k++) {
+        try {
+          if (k || n === maps[0]) await open();
+          await g.evaluate((n) => window.__map(n), n);
+          break;
+        } catch (e) {
+          console.log(`  ${n}: thử lại (${String(e).slice(0, 80)})`);
+          await g.waitForTimeout(2000);
+        }
+      }
+      await g.waitForTimeout(300);
+      await sharp(await g.screenshot({ timeout: 120000 })).webp({ quality: 76, effort: 6 }).toFile(`src/art/hd/${n}.webp`);
+    }
+    await g.close();
   }
   const files = readdirSync("src/art/hd");
   console.log(`art3d-hd: chụp ${list.length} ảnh; src/art/hd có ${files.length} ảnh, ${(files.reduce((a, f) => a + statSync(`src/art/hd/${f}`).size, 0) / 1024).toFixed(0)} KB`);

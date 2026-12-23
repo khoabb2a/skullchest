@@ -17,7 +17,7 @@ let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   page.on("pageerror", (e) => console.error("lỗi trang:", String(e).slice(0, 400)));
-  await page.goto(`http://127.0.0.1:${port}/tools/artlab/index.html${only ? `?only=${only}` : ""}`);
+  await page.goto(`http://127.0.0.1:${port}/tools/artlab/index.html?gfx=pixel${only ? `&only=${only}` : ""}`);
   await page.waitForFunction(() => window.__art || window.__artErr, null, { timeout: 240000 });
   const err = await page.evaluate(() => window.__artErr);
   if (err) throw new Error(err);

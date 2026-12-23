@@ -7,6 +7,8 @@ import { mkdirSync } from "node:fs";
 import { isShown, launch, scanFit, serve, tapOutside } from "./ui-kit.mjs";
 
 const PORT = 4181;
+/** Chế độ đồ họa để kiểm: GFX=hd hoặc pixel (mặc định). */
+const GFX = process.env.GFX ?? "pixel";
 const OUT = ".tmp/ui";
 mkdirSync(OUT, { recursive: true });
 const stop = await serve(PORT), browser = await launch();
@@ -23,7 +25,7 @@ async function run(name, width, height, touch) {
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(`http://localhost:${PORT}/`);
+  await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForTimeout(2000);

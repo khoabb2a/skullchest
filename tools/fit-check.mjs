@@ -5,6 +5,8 @@ import { mkdirSync } from "node:fs";
 import { isShown, launch, richProfile, scanFit, serve, tapOutside } from "./ui-kit.mjs";
 
 const PORT = 4198, SIZES = [[740, 360], [667, 375], [932, 430], [800, 284], [568, 320]].filter(([w]) => !process.env.ONLY || process.env.ONLY === String(w));
+/** Chế độ đồ họa để kiểm: GFX=hd hoặc pixel (mặc định). */
+const GFX = process.env.GFX ?? "pixel";
 mkdirSync(".tmp/fit", { recursive: true });
 let bads = 0, seen = 0;
 const stop = await serve(PORT);
@@ -14,7 +16,7 @@ try {
     const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: true });
     const fail = (name, msg) => { bads++; console.log(`  LỖI ${w}×${h} ${name}: ${msg}`); };
     p.on("pageerror", (e) => fail("trang", String(e).slice(0, 200)));
-    await p.goto(`http://localhost:${PORT}/?coop=local`);
+    await p.goto(`http://localhost:${PORT}/?coop=local&gfx=${GFX}`);
     await p.evaluate(() => localStorage.clear());
     await p.reload();
     await p.waitForTimeout(1500);
@@ -133,6 +135,8 @@ async function deep(p, fail, ev, wait) {
     return out;
   });
   let n = 0, miss = [];
+  /** Chờ thẻ vừa trượt vào đứng yên (máy vẽ chậm thì hiệu ứng kéo dài hơn). */
+  const settle = () => ev(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))).then(() => true));
   const measure = async (name) => {
     n++;
     const bad = (await scanFit(p)).filter((x) => /popC|worldCard|stageP|qCard/.test(x) || x.startsWith("nút"));
@@ -149,8 +153,8 @@ async function deep(p, fail, ev, wait) {
   await ev(() => window.__rdl.popup("skins:"));
   for (let i = 0; i < 8; i++) { await p.locator("#popC .skinT").nth(i).click(); await measure(`skins-${i}`); }
   await p.keyboard.press("Escape");
-  for (let i = 0; i < 28; i++) { await ev((i) => { const R = window.__rdl; R.profile.quest.step = i; R.profile.quest.prog = 0; R.hub(); R.popup("quest:"); }, i); await wait(340); await measure(`quest:${i + 1}`); }
-  for (const id of await ev(() => window.__rdl.keys.stages)) { await ev((k) => { const R = window.__rdl; R.unlock("9-9"); R.map(k); }, id); await measure(`stage:${id}`); await ev(() => document.getElementById("stageInfoB").click()); await measure(`stage-info:${id}`); await p.keyboard.press("Escape"); }
+  for (let i = 0; i < 28; i++) { await ev((i) => { const R = window.__rdl; R.profile.quest.step = i; R.profile.quest.prog = 0; R.hub(); R.popup("quest:"); }, i); await wait(340); await settle(); await measure(`quest:${i + 1}`); }
+  for (const id of await ev(() => window.__rdl.keys.stages)) { await ev((k) => { const R = window.__rdl; R.unlock("9-9"); R.map(k); }, id); await settle(); await measure(`stage:${id}`); await ev(() => document.getElementById("stageInfoB").click()); await measure(`stage-info:${id}`); await p.keyboard.press("Escape"); }
   await wait(50);
   seen += n;
   console.log(`  ${n} cửa sổ chi tiết đã đo${miss.length ? `; không mở được: ${miss.join(", ")}` : ""}`);
