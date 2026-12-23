@@ -195,19 +195,18 @@ export function makeSpace(r: THREE.WebGLRenderer, islands: Island[], toneId: num
         // quanh thiên thể: bóng tiếp xúc rồi quầng sương sáng ôm chân, sợi tơ tản ra ngoài
         vec2 f = texture2D(tField, p / uHalf * 0.5 + 0.5).rg;
         float d = f.x, rock = f.y;
-        float dw = d + (N2.r - 0.5) * 1.9 + (N1.g - 0.4) * 1.1;
-        float reach = mix(4.6, 2.4, rock);
-        float shore = exp(-max(dw, 0.0) * (1.9 / reach)) * step(d, reach * 3.0);
-        float wisp = smoothstep(0.34, 0.78, N2.g + (N2.b - 0.5) * 0.35);
-        vec3 glow = mix(cMist, mix(cMist, vec3(1.0), 0.55), wisp * shore);
-        float k = clamp(mist * 0.26 + shore * (0.34 + 0.6 * wisp), 0.0, 0.92);
-        vec3 lit = glow * (0.5 + 0.9 * wisp * shore + 0.3 * mist);
-        // bóng đổ xuống lớp sương (đậm nơi sương dày)
+        // bụi mỏng quanh thiên thể có trọng lực: mềm, không sợi, để không ra dáng bọt sóng; thiên thạch nhỏ thì không có
+        float soft = smoothstep(0.34, 0.72, N2.r * 0.6 + N1.r * 0.4);
+        float dw = max(d + (N1.r - 0.5) * 2.2, 0.0);
+        float dust = (1.0 - rock) * exp(-dw * 0.42) * step(d, 16.0);
+        float k = clamp(mist * 0.24 + dust * (0.08 + 0.34 * soft), 0.0, 0.6);
+        vec3 lit = cMist * (0.42 + 0.3 * mist + 0.5 * dust * soft);
+        // bóng tàu chỉ thoáng trên lớp sương: gợi độ cao mà không biến nền thành mặt đất
         float sh = getShadowMask();
         c = mix(c, lit, k);
-        c += cMist * exp(-max(d, 0.0) * 1.15) * 0.34 * (0.6 + 0.8 * N2.g); // quầng sáng ôm sát chân
-        c *= mix(0.52 + 0.1 * (1.0 - k), 1.0, sh);
-        c *= 1.0 - 0.34 * exp(-max(d, 0.0) * 4.2);
+        c += cMist * exp(-max(d, 0.0) * mix(0.95, 2.2, rock)) * mix(0.3, 0.1, rock);
+        c *= mix(0.74, 1.0, sh);
+        c *= 1.0 - 0.3 * exp(-max(d, 0.0) * 4.2);
 
         // Vực Thẳm: xoáy tối nuốt mây, tay xoáy rực dần ở giai đoạn 2
         if (uLair.w > 0.001) {

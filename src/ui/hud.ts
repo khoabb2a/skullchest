@@ -497,7 +497,7 @@ export class Hud {
       const ang = Math.atan2(l.ty - l.y, l.tx - l.x);
       const ca = Math.abs(Math.cos(ang)) || 1e-6, sa = Math.abs(Math.sin(ang)) || 1e-6;
       const dist = Math.min(l.w / 2 / ca, l.h / 2 / sa) + 3;
-      arrow.style.transform = `rotate(${ang}rad) translate(${dist}px,-50%)`;
+      arrow.style.transform = `translateY(-50%) rotate(${ang}rad) translateX(${dist}px)`;
     }
     for (const [id, e] of this.tags)
       if (!seen.has(id)) {

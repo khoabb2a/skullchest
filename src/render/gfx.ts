@@ -20,7 +20,13 @@ export const HD = GFX.mode === "hd";
 export function setGfx(mode: GfxMode): void {
   saveText("gfx", mode);
   const u = new URL(location.href);
-  u.searchParams.delete("gfx");
-  history.replaceState(null, "", u);
-  location.reload();
+  // bộ nhớ trình duyệt bị chặn thì mang lựa chọn theo địa chỉ trang
+  if (loadText("gfx") === mode) u.searchParams.delete("gfx");
+  else u.searchParams.set("gfx", mode);
+  try {
+    history.replaceState(null, "", u);
+    location.reload();
+  } catch {
+    location.replace(u);
+  }
 }

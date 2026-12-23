@@ -218,6 +218,8 @@ export class GameView {
   private worldW = 40;
   /** Màn hình tiêu đề: camera đặt đảo Hang ổ lệch phải để chừa chỗ cho bảng tiêu đề. */
   titleFocus: { x: number; z: number } | null = null;
+  /** Nét cao: khung hình dựng sẵn của màn đầu và trạm nhà (tâm nhìn, bề ngang thấy được); null là bám theo tàu. */
+  private shot: { x: number; z: number; w: number } | null = null;
   /** Đang chọn thẻ: camera dời lên để tàu hiện ở nửa dưới màn hình, không bị bảng thẻ che. */
   lowerPlayer = false;
   private shiftK = 0;
@@ -334,7 +336,7 @@ export class GameView {
   private fitCamera(): void {
     const { bufW, bufH, lowW, lowH, ps } = this.px;
     const asp = this.cssW / this.cssH;
-    const worldW = Math.max(VIEW_W * Math.min(asp, 1.9), MIN_W);
+    const worldW = this.shot ? this.shot.w : Math.max(VIEW_W * Math.min(asp, 1.9), MIN_W);
     this.worldW = worldW;
     // k: đơn vị thế giới trên một pixel thiết bị; khung pixel thấp phủ lowW×ps (≥ bufW) bắt đầu từ góc dưới trái
     const k = worldW / bufW;
@@ -343,6 +345,28 @@ export class GameView {
     Object.assign(this.camera, { left, right: left + lowW * ps * k, bottom, top: bottom + lowH * ps * k });
     this.camera.updateProjectionMatrix();
     this.fx.setLines(lowH);
+  }
+
+  /** Đặt khung hình dựng sẵn. snap: nhảy tới ngay, không trôi dần. */
+  setShot(s: { x: number; z: number; w: number } | null, snap = false): void {
+    const refit = (s?.w ?? 0) !== (this.shot?.w ?? 0);
+    this.shot = s;
+    if (refit) this.fitCamera();
+    if (s && snap) this.camTarget.set(s.x, 0, s.z);
+  }
+
+  /** Điểm neo các công trình trạm nhà trên màn hình (px CSS): chân, nóc, bề ngang. Tính theo đúng khung hình đang đặt. */
+  homeSpots(): Record<string, { x: number; y: number; top: number; w: number }> {
+    const out: Record<string, { x: number; y: number; top: number; w: number }> = {}, H = this.homeModel, g = H?.group.position;
+    if (!H?.anchors || !g) return out;
+    this.camera.position.copy(this.camTarget).add(CAM_OFF);
+    this.camera.updateMatrixWorld();
+    const px = this.cssW / this.worldW;
+    for (const [id, [x, z, top, w]] of Object.entries(H.anchors)) {
+      const a = this.project(g.x + x, 0.5, g.z + z), b = this.project(g.x + x, top, g.z + z);
+      out[id] = { x: a.x, y: a.y, top: b.y, w: w * px };
+    }
+    return out;
   }
 
   /** Dựng cảnh cho một chuyến mới. */
@@ -427,6 +451,7 @@ export class GameView {
   }
 
   private lookAt(px: number, pz: number, a: number, v: number): THREE.Vector3 {
+    if (this.shot) return new THREE.Vector3(this.shot.x, 0, this.shot.z);
     if (this.titleFocus) {
       const land = this.cssW / this.cssH > 1.2;
       return new THREE.Vector3(this.titleFocus.x - (land ? this.worldW * 0.17 : 0), 0, this.titleFocus.z + (land ? 1.0 : 5));

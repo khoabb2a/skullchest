@@ -3,6 +3,7 @@ import "@fontsource/vt323/latin-ext-400.css";
 import "@fontsource/vt323/vietnamese-400.css";
 import "./style.css";
 import "./ui/hub.css";
+import "./ui/hd.css";
 import { audioOn, setAudio, sfx, unlockAudio } from "./audio/sfx";
 import { musicEnabled, playMusic, setMusic, type Mood } from "./audio/music";
 import { chooseCard, openChoice } from "./core/cards";
@@ -50,6 +51,14 @@ import { shipArtName } from "./ui/shipArt";
 import { mountScene } from "./ui/maps";
 import { canInstall, enterFullscreen, fullscreenAvailable, initPwa, isStandalone, showInstall } from "./ui/pwa";
 import { REGIONS } from "./data/regions";
+import { HD, setGfx } from "./render/gfx";
+import { placeHome } from "./ui/homeHd";
+import { mountIconDefs } from "./ui/iconsHd";
+
+if (HD) {
+  document.documentElement.classList.add("hd");
+  mountIconDefs();
+}
 
 // Vòng lặp: logic chạy bước cố định 30 lần/giây, phần vẽ nội suy theo tốc độ màn hình.
 // Chế độ: màn đầu → Hang ổ (nâng cấp giữa các chuyến) → ra khơi (chọn thẻ thì thời gian chậm lại,
@@ -235,7 +244,8 @@ function stageBlock(id: string): string | null {
 }
 
 function homeKey(): string {
-  return `${profile.ship}|${profile.ships[profile.ship]?.level ?? 0}|${Object.values(profile.buildings).join(",")}`;
+  const S = profile.ships[profile.ship];
+  return `${profile.ship}|${S?.level ?? 0}|${Object.values(profile.buildings).join(",")}${HD ? `|${S?.branch ?? ""}|${profile.meta.skins.on}` : ""}`;
 }
 
 /** Kỹ năng bấm từ nút được xếp vào input; ở đây chỉ kiểm tra trước để báo lý do. */
@@ -286,10 +296,50 @@ function hideOverlays(): void {
 
 /** Thế giới 3D nằm chờ sau các màn phẳng: tàu đang chọn đậu ở bến, công trình theo cấp. */
 function titleWorld(): void {
+  if (HD && homeState === state && worldKey === homeKey()) return;
   worldKey = homeKey();
   state = createGame({ seed: 1, endless: true, loadout: loadoutFromProfile(profile) });
-  view.titleFocus = { x: state.home.x, z: state.home.z };
+  if (HD) {
+    // nét cao: chính cảnh này là hình nền của màn đầu và trạm nhà, chỉ giữ tàu của mình
+    state.ships = state.ships.filter((s) => s === state.player);
+    berth = { x: state.player.x, z: state.player.z, a: state.player.a };
+    homeState = state;
+    stageHome(0, true);
+  } else view.titleFocus = { x: state.home.x, z: state.home.z };
   view.setWorld(state, profile.buildings);
+  snapshot();
+}
+
+let homeState: GameState | null = null;
+let berth = { x: 0, z: 0, a: 0 };
+let orbit = 2.2;
+const shot = { x: 0, z: 0, w: 0 };
+
+/** Nét cao: khung hình và tàu cho màn đầu (tàu lượn quanh trạm, trạm lệch phải nhường chỗ cho tên game) và trạm nhà (tàu đậu ở bến). */
+function stageHome(dt: number, snap = false): void {
+  const H = state.home, P = state.player, asp = innerWidth / innerHeight, hub = mode === "hub";
+  let w: number, x: number, z: number;
+  if (hub) {
+    Object.assign(P, berth, { v: 0 });
+    w = Math.max(21, 12.9 * asp);
+    x = H.x;
+    z = H.z + 1.5;
+  } else {
+    orbit += dt * 0.2;
+    const Rx = H.r + 6.4, Rz = H.r + 5.4;
+    P.x = H.x + Math.cos(orbit) * Rx;
+    P.z = H.z + Math.sin(orbit) * Rz;
+    P.a = Math.atan2(-Math.sin(orbit) * Rx, Math.cos(orbit) * Rz);
+    P.v = 5;
+    w = Math.max(20, 14.5 * asp);
+    x = H.x - (asp > 1.2 ? w * 0.17 : 0);
+    z = H.z + 0.4;
+  }
+  const k = snap || !shot.w ? 1 : Math.min(1, dt * 3.2);
+  shot.w += (w - shot.w) * k;
+  if (Math.abs(shot.w - w) < 0.02) shot.w = w;
+  Object.assign(shot, { x, z });
+  view.setShot({ ...shot }, snap);
   snapshot();
 }
 
@@ -402,6 +452,7 @@ function startCoop(m: Extract<CoopMsg, { t: "start" }>): void {
   state = createGame({ seed: m.seed, loadout: structuredClone(m.host), stage: def, ally: structuredClone(m.guest) });
   view.follow = C.role === "guest" ? state.ally!.id : null;
   view.titleFocus = null;
+  view.setShot(null);
   view.setWorld(state, {});
   snapshot();
   input.clear();
@@ -518,6 +569,7 @@ function startStage(id: string): void {
   recorder = new Recorder(seed, id, loadout);
   state = createGame({ seed, loadout: structuredClone(loadout), stage: def });
   view.titleFocus = null;
+  view.setShot(null);
   view.setWorld(state, {});
   snapshot();
   input.clear();
@@ -688,6 +740,7 @@ function newRun(endless: boolean): void {
   recorder = null;
   state = createGame({ seed: (Math.random() * 1e9) | 0, endless, loadout: loadoutFromProfile(profile) });
   view.titleFocus = null;
+  view.setShot(null);
   view.setWorld(state, profile.buildings);
   snapshot();
   input.clear();
@@ -705,6 +758,7 @@ function newRun(endless: boolean): void {
 
 function toTitle(): void {
   mode = "title";
+  if (HD) titleWorld();
   hud.show(false);
   hideOverlays();
   $("titleO").hidden = false;
@@ -1217,6 +1271,17 @@ $("musB").onclick = $("setMusB").onclick = () => {
   paintAudio();
 };
 paintAudio();
+// đồ họa: nét cao hoặc pixel (tải lại trang, đang trong màn nào thì vào lại màn đó từ đầu)
+for (const id of ["setGfxB", "gfxT", "gfxP"]) {
+  const b = $(id), other = HD ? "Pixel" : "Nét cao";
+  b.innerHTML = id === "gfxT" ? ic("palette") : `${ic("palette")}<${id === "setGfxB" ? "small" : "span"}>${other}</${id === "setGfxB" ? "small" : "span"}>`;
+  b.setAttribute("aria-label", `Đổi đồ họa sang ${other}`);
+  b.title = `Đổi đồ họa sang ${other}`;
+  b.onclick = () => {
+    saveText("resume", mode === "pause" && state.stage ? state.stage.def.id : mode === "hub" ? "hub" : "");
+    setGfx(HD ? "pixel" : "hd");
+  };
+}
 $("logB").onclick = () => {
   $("setP").hidden = true;
   hub.questOn();
@@ -1332,6 +1397,7 @@ addEventListener("resize", () => {
 
 // ---------------- vòng lặp ----------------
 let acc = 0;
+let frameNo = 0;
 let last = performance.now();
 const DT = BALANCE.fixedDt;
 
@@ -1384,7 +1450,14 @@ function frame(now: number): void {
     }
   }
   // màn đầu, trạm nhà, tinh đồ, bản đồ chương là cảnh động 2D phủ kín: không vẽ cảnh 3D phía sau (đỡ tốn pin)
-  const flat = !force3d && (mode === "title" || mode === "starter" || mode === "hub" || mode === "world" || mode === "map");
+  const live3d = HD && !force3d && (mode === "title" || mode === "starter" || mode === "hub");
+  if (live3d) {
+    stageHome(dt);
+    if (mode === "hub") placeHome(view);
+    // có trang đè lên: vẽ thưa hơn cho đỡ tốn pin
+    if ((mode === "starter" || (mode === "hub" && hub.sheet)) && frameNo++ % 4) return;
+  }
+  const flat = !force3d && !live3d && (mode === "title" || mode === "starter" || mode === "hub" || mode === "world" || mode === "map");
   if (flat) (mode === "hub" ? homeLive : mode === "world" ? worldLive : mode === "map" ? chapterLive : titleLive).tick(now, mode === "starter" || (mode === "hub" && !!hub.sheet));
   else {
     const alpha = mode === "play" ? acc / DT : 1;
@@ -1396,12 +1469,21 @@ function frame(now: number): void {
     hud.update(state, dt, (x, y, z) => view.project(x, y, z), myShip());
   }
 }
-mountScene($("titleScene"));
-titleLive.mount($("titleScene"));
+if (!HD) {
+  mountScene($("titleScene"));
+  titleLive.mount($("titleScene"));
+}
 toTitle();
+// vừa đổi chế độ đồ họa: quay lại đúng chỗ đang đứng
+const back = loadText("resume");
+if (back) {
+  saveText("resume", "");
+  if (back === "hub") toHub();
+  else if (stageById(back)) startStage(back);
+}
 requestAnimationFrame(frame);
 // gỡ màn chờ tải khi tranh màn đầu đã về (tối đa 4 giây)
-void Promise.race([Promise.all([pic("splash").decode(), pic("splash-ship").decode(), document.fonts.ready]), new Promise((r) => setTimeout(r, 4000))])
+void Promise.race([HD ? Promise.all([document.fonts.ready, new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))]) : Promise.all([pic("splash").decode(), pic("splash-ship").decode(), document.fonts.ready]), new Promise((r) => setTimeout(r, 4000))])
   .catch(() => {})
   .then(() => {
     $("bootO").classList.add("off");

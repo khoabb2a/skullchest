@@ -24,6 +24,8 @@ export interface IslandModel {
   setChests(n: number): void;
   setGold(gold: number): void;
   update(t: number): void;
+  /** Trạm nhà: chỗ từng công trình (toạ độ cục bộ x, z, độ cao nóc, bề ngang) để giao diện nét cao đặt nút và bảng tên. */
+  anchors?: Record<string, [x: number, z: number, top: number, w: number]>;
 }
 
 type Rnd = () => number;
@@ -983,6 +985,8 @@ function buildHome(b: Builder, g: THREE.Group, I: Island, R: R, rnd: Rnd, spots:
   }
   // bến cảng mở rộng: cầu tàu thứ hai; cấp 2 thêm cần cẩu và hàng chất đống
   if ((home.harbor ?? 0) >= 1) pier(b, R, I.dockAngle + 0.62, home.harbor ?? 1);
+
+  model.anchors = { vault: [sx, sz, TOP + HH + 2.75, 2.6], tavern: [hx, hz, TOP + 1.55, 2.0], market: [ax, az, TOP + 1.35, 1.7], lighthouse: [tx, tz, TOP + ((home.lighthouse ?? 0) >= 1 ? 2.7 : 1.9), 1.5], forge: [ox, oz, TOP + 1.75, 1.7], shipyard: [rx, rz, 1.15, 2.8] };
 
   // đống vàng trước miệng đầu lâu: lớn dần theo số vàng đã cất
   const pileAt = { x: sx, z: sz + 1.05 };
