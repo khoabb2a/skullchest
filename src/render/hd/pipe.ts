@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+import { Pace } from "./pace";
 
 // Đường vẽ nét cao: cảnh + lớp phủ vẽ một lượt vào ảnh HDR khử răng cưa → quầng sáng (thu nhỏ dần rồi cộng ngược) →
 // bẻ cong hình (sóng nổ, hố đen) → nén sáng, chỉnh màu, tối góc. Tự hạ độ phân giải khi máy không kịp.
@@ -22,8 +23,8 @@ export class HDRenderer {
   lowH = 2;
   bufW = 1;
   bufH = 1;
-  /** Tỉ lệ độ phân giải đang dùng (tự hạ khi khung hình chậm). */
-  scale = 1;
+  /** Nhịp khung hình: tỉ lệ độ phân giải đang dùng và nấc tiết kiệm. */
+  readonly pace = new Pace();
   private readonly main: THREE.WebGLRenderTarget;
   private readonly down: THREE.WebGLRenderTarget[] = [];
   private readonly up: THREE.WebGLRenderTarget[] = [];
@@ -35,11 +36,7 @@ export class HDRenderer {
   private readonly outM: THREE.ShaderMaterial;
   private readonly size = new THREE.Vector2();
   private args: [number, number, number] = [1, 1, 1];
-  private acc = 0;
-  private n = 0;
-  private slow = 0;
-  private fast = 0;
-  private hold = 90;
+  private frame = 0;
   /** Sóng nổ và thấu kính hấp dẫn: xy = tâm (0..1), z = bán kính (theo chiều cao màn hình), w = độ mạnh (âm = hút vào). */
   readonly warps = Array.from({ length: MAX_WARP }, () => new THREE.Vector4());
   warpN = 0;
@@ -147,7 +144,7 @@ export class HDRenderer {
 
   setSize(cssW: number, cssH: number, dpr: number): void {
     this.args = [cssW, cssH, dpr];
-    const r = Math.min(dpr, Math.sqrt(this.cap() / Math.max(1, cssW * cssH))) * this.scale;
+    const r = Math.min(dpr, Math.sqrt(this.cap() / Math.max(1, cssW * cssH))) * this.pace.scale;
     this.renderer.setPixelRatio(r);
     this.renderer.setSize(cssW, cssH);
     this.renderer.getDrawingBufferSize(this.size);
@@ -162,36 +159,24 @@ export class HDRenderer {
     this.outM.uniforms.uAsp!.value = this.bufW / this.bufH;
   }
 
-  /**
-   * Tự chỉnh độ phân giải theo nhịp khung hình thật. Trả về true khi vừa đổi cỡ (view cần tính lại khung nhìn).
-   * Bỏ qua khung quá dài (vừa dựng cảnh, vừa chuyển thẻ).
-   */
+  /** Tự chỉnh độ phân giải theo nhịp khung hình thật (pace.ts). Trả về true khi vừa đổi cỡ: view cần tính lại khung nhìn. */
   tick(dt: number): boolean {
-    if (this.hold > 0) {
-      this.hold--;
+    const P = this.pace, lite = P.lite;
+    if (!P.push(dt)) return false;
+    if (P.lite !== lite) {
+      if (P.lite === 2) {
+        this.main.samples = 0;
+        this.main.dispose();
+      }
       return false;
     }
-    if (dt > 0.2 || dt <= 0) return false;
-    this.acc += dt;
-    if (++this.n < 30) return false;
-    const ms = (this.acc / this.n) * 1000;
-    this.acc = this.n = 0;
-    this.slow = ms > 23 ? this.slow + 1 : 0;
-    this.fast = ms < 17.5 ? this.fast + 1 : 0;
-    let s = this.scale;
-    if (this.slow >= 2) s = Math.max(0.5, s * 0.86);
-    else if (this.fast >= 12) s = Math.min(1, s * 1.1);
-    if (Math.abs(s - this.scale) < 0.01) return false;
-    this.scale = s;
-    this.slow = this.fast = 0;
-    this.hold = 30;
     this.setSize(...this.args);
     return true;
   }
 
   render(scene: THREE.Scene, _overlay: THREE.Scene, camera: THREE.Camera): void {
     const r = this.renderer;
-    r.shadowMap.needsUpdate = true;
+    r.shadowMap.needsUpdate = !this.pace.lite || this.frame++ % 2 === 0;
     r.setRenderTarget(this.main);
     r.render(scene, camera);
     // quầng sáng

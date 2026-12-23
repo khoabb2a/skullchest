@@ -83,7 +83,22 @@ function saveProfile(): void {
   saveText("profile", JSON.stringify(profile));
 }
 
-const view = new GameView($("game"));
+/** Nét cao không chạy được trên máy này: lùi về pixel và nhắc một câu. */
+const gfxFail = (): void => {
+  if (!HD || loadText("gfxfail")) return;
+  saveText("gfxfail", "1");
+  setGfx("pixel");
+};
+addEventListener("gfxfail", gfxFail);
+function openView(): GameView {
+  try {
+    return new GameView($("game"));
+  } catch (e) {
+    gfxFail();
+    throw e;
+  }
+}
+const view = openView();
 let state: GameState = createGame({ seed: 1, endless: true, loadout: loadoutFromProfile(profile) });
 let mode: Mode = "title";
 const prev = new Map<number, Snapshot>();
@@ -1280,6 +1295,7 @@ for (const id of ["setGfxB", "gfxT", "gfxP"]) {
   b.setAttribute("aria-label", `Đổi đồ họa sang ${other}`);
   b.title = `Đổi đồ họa sang ${other}`;
   b.onclick = () => {
+    saveText("gfxfail", "");
     saveText("resume", mode === "pause" && state.stage ? state.stage.def.id : mode === "hub" ? "hub" : "");
     setGfx(HD ? "pixel" : "hd");
   };
@@ -1477,6 +1493,10 @@ if (!HD) {
   titleLive.mount($("titleScene"));
 }
 toTitle();
+if (loadText("gfxfail") === "1" && !HD) {
+  saveText("gfxfail", "2");
+  setTimeout(() => say("Máy này chưa chạy được đồ họa nét cao, đã chuyển sang Pixel"), 1200);
+}
 // vừa đổi chế độ đồ họa: quay lại đúng chỗ đang đứng
 const back = loadText("resume");
 if (back) {

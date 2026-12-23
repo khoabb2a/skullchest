@@ -234,6 +234,11 @@ export class GameView {
     this.renderer.info.autoReset = false;
     container.appendChild(this.renderer.domElement);
     if (HD) {
+      // máy nào không dịch được shader nét cao thì báo cho main.ts lùi về pixel, thay vì để màn hình đen
+      this.renderer.debug.onShaderError = (gl, program, vs, fs) => {
+        console.error("shader nét cao lỗi:", gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs));
+        dispatchEvent(new Event("gfxfail"));
+      };
       const S = bakeSurfaces(this.renderer);
       hdUniforms.uSA.value = S.a;
       hdUniforms.uSN.value = S.n;

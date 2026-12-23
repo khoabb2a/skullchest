@@ -222,7 +222,7 @@ export function makeSpace(r: THREE.WebGLRenderer, islands: Island[], toneId: num
         if (uWhale.z > 0.001) c *= 1.0 - 0.6 * uWhale.z * smoothstep(4.2, 1.2, length((p - uWhale.xy) * vec2(1.0, 0.8)));
         if (uWave.w > 0.001) {
           float dr = length(p - uWave.xy) - uWave.z + (N2.r - 0.5) * 0.8;
-          c += mix(cMist, vec3(1.0), 0.5) * uWave.w * (exp(-dr * dr * 3.0) * 1.3 + step(dr, 0.0) * exp(dr * 0.5) * 0.35 * N2.g * 2.0);
+          c += mix(cMist * 1.6, vec3(1.0), 0.16) * uWave.w * (exp(-dr * dr * 3.0) * 1.3 + step(dr, 0.0) * exp(dr * 0.5) * 0.35 * N2.g * 2.0);
         }
         c *= uTint;
         c *= 1.0 - 0.3 * uNight;

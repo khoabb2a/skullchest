@@ -25,6 +25,20 @@ async function run(name, width, height, touch) {
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
+  // nét cao vẽ rất chậm khi không có GPU: chỉ vẽ 1/6 số khung để đồng hồ trận chạy kịp giờ thật
+  if (GFX === "hd")
+    await page.addInitScript(() => {
+      const t = setInterval(() => {
+        const v = window.__rdl?.view;
+        if (!v) return;
+        clearInterval(t);
+        const draw = v.render.bind(v);
+        let n = 0;
+        v.render = (...a) => {
+          if (n++ % 6 === 0) draw(...a);
+        };
+      }, 20);
+    });
   await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
