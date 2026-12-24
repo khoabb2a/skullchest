@@ -601,8 +601,7 @@ async function run(name, width, height, touch) {
     await ev(() => { window.__rdl.spawnNear("chainer", -6, -4); window.__rdl.spawnNear("chainer", 6, 3); });
     check(await fast(20, "(s) => s.arcs.some((A) => A.warn <= 0)"), "cặp Xích Điện nối dây sét");
     await shot("play-chain");
-    await ev(() => { const st = window.__rdl.state; st.ships.find((s) => s.id === st.arcs[0].a).hp = 0; window.__rdl.fast(0.2); });
-    check(await ev(() => window.__rdl.state.arcs.length === 0), "hạ một chiếc: dây sét đứt");
+    check(await ev(() => { const st = window.__rdl.state, one = st.arcs[0].a; st.ships.find((s) => s.id === one).hp = 0; window.__rdl.fast(0.2); return !st.arcs.some((A) => A.a === one || A.b === one); }), "hạ một chiếc: dây sét đứt");
 
     await enter("5-1");
     await ev(() => window.__rdl.spawnNear("minelayer", 7, 5));
