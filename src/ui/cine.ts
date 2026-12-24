@@ -63,7 +63,7 @@ export class Cine {
     this.shot = s;
     this.t = 0;
     this.el.hidden = false;
-    this.el.classList.toggle("bars", s.bars);
+    this.el.classList.toggle("lbx", s.bars);
     this.push(0);
   }
 

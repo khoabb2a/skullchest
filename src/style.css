@@ -504,14 +504,14 @@ body:has(#hand.drag:not([hidden])) #joy.hint .jk { animation: joyLead 1.9s infin
 #hud.cine > :not(#cine) { opacity: calc(1 - var(--k)) !important; }
 #cine { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 #cine i { position: absolute; left: 0; right: 0; height: calc(var(--k, 0) * 12.5%); background: #04050f; display: none; }
-#cine.bars i { display: block; }
+#cine.lbx i { display: block; }
 #cine .cA { top: 0; box-shadow: 0 2px 0 rgba(255, 90, 70, 0.55); }
 #cine .cB { bottom: 0; box-shadow: 0 -2px 0 rgba(255, 90, 70, 0.55); }
 #cine .cT { position: absolute; left: 6%; bottom: calc(12.5% + 10px); display: none; opacity: var(--k, 0); transform: translateX(calc((var(--k, 0) - 1) * 90px)); text-shadow: 0 3px 14px #000, 0 0 26px rgba(255, 60, 40, 0.65); }
-#cine.bars .cT { display: block; }
+#cine.lbx .cT { display: block; }
 #cine .cT::before { content: ""; position: absolute; left: -7vw; top: 6px; bottom: 6px; width: 5vw; background: linear-gradient(90deg, transparent, #ff5a45); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 #cine .cT small { display: block; font-size: 19px; color: #ffcdbc; letter-spacing: 0.5px; }
-#cine .cT b { display: block; height: auto; font-size: min(62px, 13vh); line-height: 1.02; color: #fff3ea; text-transform: uppercase; letter-spacing: 1px; }
+#cine .cT b { display: block; font-size: min(62px, 13vh); line-height: 1.02; color: #fff3ea; text-transform: uppercase; letter-spacing: 1px; }
 #cine .cW { position: absolute; left: 0; right: 0; top: 36%; padding: 10px 0 12px; text-align: center; opacity: var(--w, 0); transform: scaleY(calc(0.4 + 0.6 * var(--w, 0))); }
 #cine .cW b { display: inline-block; font-size: min(74px, 17vh); line-height: 1.05; letter-spacing: calc(18px - 12px * var(--w, 0)); }
 #cine .cW.good { background: linear-gradient(90deg, transparent, rgba(80, 48, 6, 0.86) 22% 78%, transparent); }

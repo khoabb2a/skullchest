@@ -4,9 +4,10 @@
 // Ví dụ: node tools/film.mjs .tmp/film/boss.mp4 5-10:brig:20:8:7919 6-10:frigate:46:10:7919
 // Tự mở máy chủ phát triển (trang nạp thẳng tools/bot.ts). Cần ffmpeg và Chromium (CHROME_PATH).
 // Nhạc và tiếng động: đồng hồ, hẹn giờ và Web Audio của trang chạy theo giờ phim (OfflineAudioContext, dừng lại ở từng khung).
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { createServer } from "vite";
 import { booted, launch } from "./ui-kit.mjs";
 
 const [out, ...clips] = process.argv.slice(2);
@@ -74,12 +75,9 @@ function filmClockKit() {
   };
 }
 
-const srv = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--port", String(PORT), "--strictPort", "--bypass-lock"], { stdio: "ignore" });
-process.on("exit", () => srv.kill());
-for (let i = 0; i < 80; i++) {
-  if (await fetch(`http://localhost:${PORT}/`).then((r) => r.ok, () => false)) break;
-  await new Promise((r) => setTimeout(r, 250));
-}
+// không canh file: sửa mã trong lúc đang quay cũng không làm trang tải lại
+const vite = await createServer({ server: { port: PORT, strictPort: true, hmr: false, watch: null }, logLevel: "error" });
+await vite.listen();
 const browser = await launch();
 const parts = [];
 try {
@@ -88,6 +86,8 @@ try {
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: DPR, hasTouch: true });
     page.on("pageerror", (e) => console.log("LỖI", String(e).slice(0, 300)));
     await page.addInitScript(filmClockKit);
+    // chỉ màn 1-1 quay kèm phần dẫn tay người mới
+    if (stage !== "1-1") await page.addInitScript(() => localStorage.setItem("rdl:coach", "steer,fetch,dock,bank,shoot,card,skill,ult,patch,dodge"));
     await page.goto(`http://localhost:${PORT}/?gfx=hd&lang=${process.env.UILANG ?? "vi"}`);
     await booted(page);
     // bot chơi hết màn trước (không vẽ) để có nhật ký, rồi dựng lại đúng trận đó
@@ -117,6 +117,7 @@ try {
       { stage, ship, seed: +seed, branch, hud: process.env.HUD !== "0", crew: process.env.CREW ?? "" },
     );
     console.log(`${clip}: ${info.won ? "thắng" : "thua"} ở giây ${info.time.toFixed(0)}`);
+    if (+from >= info.time) throw new Error(`Đoạn "${clip}" bắt đầu sau khi trận đã xong (giây ${info.time.toFixed(0)}): lùi giây đầu lại`);
     // tua không vẽ, không tiếng tới ngay trước đoạn cần quay; chạy mồi một giây cho đủ hiệu ứng và nhạc vào nhịp, rồi quay
     const LEAD = 30, n = Math.round(+len * FPS);
     await page.evaluate(
@@ -151,5 +152,5 @@ try {
   console.log(`film: ${out}`);
 } finally {
   await browser.close();
-  srv.kill();
+  await vite.close();
 }
