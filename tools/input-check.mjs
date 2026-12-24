@@ -34,7 +34,7 @@ async function sailFor(page, sec) {
 /** Mở game, vào chuyến biển êm, đặt tàu ra biển trống, bỏ các tàu khác. */
 async function openSea(page) {
   if (GFX === "hd") await thinFrames(page, 12);
-  await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
+  await page.goto(`http://localhost:${PORT}/?gfx=${GFX}&lang=${process.env.UILANG ?? "vi"}`);
   await booted(page);
   await page.waitForTimeout(2000);
   await page.evaluate(() => window.__rdl.start(true));

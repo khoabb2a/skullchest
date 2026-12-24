@@ -33,7 +33,7 @@ try {
     const errors = [];
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
+    await page.goto(`http://localhost:${PORT}/?gfx=${GFX}&lang=${process.env.UILANG ?? "vi"}`);
     await booted(page);
     await page.waitForTimeout(2500);
     await page.screenshot({ path: `${OUT}/${s.name}-title.png` });

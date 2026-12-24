@@ -1,3 +1,4 @@
+import { big, lang } from "../i18n/lang";
 import { DUNGEON_REWARD } from "../data/trials";
 import { skillMax } from "../core/game";
 import type { Ship, GameState, SkillId } from "../core/state";
@@ -369,6 +370,11 @@ export class Hud {
   /** Id nhãn đang là mục tiêu nhiệm vụ ("i<id>" đảo, "home", "s<id>" tàu). */
   private questTarget: string | null = null;
 
+  /** Nhãn phần dẫn tay muốn sáng lên (thay cho mục tiêu nhiệm vụ). */
+  guideMark: string | null = null;
+  /** Chừa thêm chỗ ở mép dưới cho viên chữ dẫn tay (px). */
+  lift = 0;
+
   /** Dòng nhiệm vụ dẫn dắt dưới mục tiêu màn (main đặt vài lần mỗi giây); null là ẩn. */
   setQuest(text: string | null, done: boolean, target: string | null): void {
     this.questTarget = target;
@@ -403,8 +409,8 @@ export class Hud {
     else if (D.kind === "fleet") {
       const left = S.waveIds.filter((id) => state.ships.some((s) => s.id === id && s.sinking === 0)).length;
       text = left ? `${S.wave + 1}/${D.goal} · còn ${left}` : `${Math.min(D.goal, S.wave + 2)}/${D.goal}`;
-    } else if (D.kind === "goldrush") text = `+${DUNGEON_REWARD.gold(D.power, S.score).gold!.toLocaleString("vi-VN")}`;
-    else if (D.kind === "endless") text = `Đợt ${Math.max(1, S.wave + 1)} · ${S.score.toLocaleString("vi-VN")}`;
+    } else if (D.kind === "goldrush") text = `+${big(DUNGEON_REWARD.gold(D.power, S.score).gold!)}`;
+    else if (D.kind === "endless") text = `Đợt ${Math.max(1, S.wave + 1)} · ${big(S.score)}`;
     // săn thuyền vàng, boss, đấu tay đôi: chỉ biểu tượng, tên đã có ở thanh máu và thông báo đầu trận
     const st = liveStars(state);
     const key = `${text}|${st.join()}`;
@@ -467,7 +473,7 @@ export class Hud {
     const K = state.happen.kraken;
     if (K && K.phase >= 1 && K.phase < 4) marks.push({ id: "lair", x: K.x, z: K.z, icon: "tentacle", cls: "nav", offOnly: K.phase > 1 });
     // mục tiêu nhiệm vụ: nhãn sẵn có được tô vàng và luôn hiện; tàu buôn chưa có nhãn thì thêm
-    const qt = this.questTarget;
+    const qt = this.guideMark ?? this.questTarget;
     if (qt) {
       const m = marks.find((x) => x.id === qt);
       if (m) {
@@ -480,7 +486,7 @@ export class Hud {
     }
     // vùng đặt nhãn: chừa góc trên (đồng hồ, vàng) và dải dưới (khoang hàng, nút kỹ năng)
     const W = window.innerWidth, H = window.innerHeight, pad = 64;
-    const L = 72, Rr = W - 72, T = 78, B = H - (W < 700 || H < 420 ? 112 : 128);
+    const L = 72, Rr = W - 72, T = 78, B = H - (W < 700 || H < 420 ? 112 : 128) - this.lift;
     const seen = new Set<string>();
     type Lab = { e: HTMLDivElement; x: number; y: number; w: number; h: number; tx: number; ty: number; edge: "" | "t" | "b" | "l" | "r" };
     const labs: Lab[] = [];
@@ -509,6 +515,7 @@ export class Hud {
         T.innerHTML = `<b class="ic">${ICONS[m.icon as IconName] ?? ""}</b>`;
         if (m.text) T.append(m.text);
       }
+      lang.flush();
       const lab: Lab = { e, x: tx, y: ty, w: e.offsetWidth || 120, h: e.offsetHeight || 26, tx, ty, edge: "" };
       if (on) lab.y -= 26;
       else {

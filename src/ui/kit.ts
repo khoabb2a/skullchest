@@ -3,6 +3,7 @@ import type { Cost } from "../data/progression";
 import { STAT_NAME, type GearSetDef } from "../data/gear";
 import type { StatusEffectType } from "../data/types";
 import type { Mods } from "../data/upgrades";
+import { big, dec } from "../i18n/lang";
 import { icon } from "./icons";
 
 // Đồ nghề dựng HTML dùng chung cho mọi trang: biểu tượng, chip chỉ số, vạch cấp, vòng tiến độ, giá.
@@ -18,9 +19,9 @@ export const RES_NAME: Record<keyof Resources, string> = { gold: "vàng", wood: 
 /** Số gọn: 9.500 · 20K · 12,5K · 1,2M. */
 export function short(n: number): string {
   const v = Math.floor(n);
-  if (v < 10000) return v.toLocaleString("vi-VN");
+  if (v < 10000) return big(v);
   const [q, u] = v < 1e6 ? [v / 1000, "K"] : [v / 1e6, "M"];
-  return `${(q >= 100 ? Math.floor(q) : Math.floor(q * 10) / 10).toString().replace(".", ",")}${u}`;
+  return `${dec(q >= 100 ? Math.floor(q) : Math.floor(q * 10) / 10)}${u}`;
 }
 
 /** Giá hoặc phần thưởng: từng loại tài nguyên một biểu tượng; thiếu thì tô đỏ. */
@@ -30,7 +31,7 @@ export function costHtml(c: Cost, have?: Resources): string {
 }
 
 export function resHtml(r: Resources): string {
-  return RES_KEYS.filter((k) => k !== "rubies" || r.rubies > 0).map((k) => `<span title="${Math.floor(r[k]).toLocaleString("vi-VN")} ${RES_NAME[k]}">${ic(RES_ICON[k])}${short(r[k])}</span>`).join("");
+  return RES_KEYS.filter((k) => k !== "rubies" || r.rubies > 0).map((k) => `<span title="${big(Math.floor(r[k]))} ${RES_NAME[k]}">${ic(RES_ICON[k])}${short(r[k])}</span>`).join("");
 }
 
 /** Biểu tượng của từng chỉ số (tên đầy đủ ở STAT_NAME, hiện khi giữ hoặc rê chuột). */
@@ -47,9 +48,9 @@ export const chips = (...c: string[]): string => `<div class="chips">${c.filter(
 
 /** Giá trị một chỉ số cộng thêm: +15% · +6 · +0,3%. */
 export function modText(v: number, stat: string): string {
-  if (stat === "armor" || stat === "cargo" || stat === "extraChoice") return `+${String(Math.round(v * 10) / 10).replace(".", ",")}`;
+  if (stat === "armor" || stat === "cargo" || stat === "extraChoice") return `+${dec(Math.round(v * 10) / 10)}`;
   const p = v * 100;
-  return `+${(p < 1 ? p.toFixed(2) : p.toFixed(1)).replace(/\.?0+$/, "").replace(".", ",")}%`;
+  return `+${dec((p < 1 ? p.toFixed(2) : p.toFixed(1)).replace(/\.?0+$/, ""))}%`;
 }
 export const modChip = (v: number, stat: keyof Mods, cls = ""): string => chip(STAT_ICON[stat], modText(v, stat), STAT_NAME[stat], cls);
 export const modChips = (m: Partial<Mods>, cls = ""): string => (Object.entries(m) as [keyof Mods, number][]).filter(([, v]) => v > 0.0005).map(([k, v]) => modChip(v, k, cls)).join("");

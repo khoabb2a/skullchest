@@ -1,3 +1,4 @@
+import { big } from "../../i18n/lang";
 import { currentQuest, questProgress } from "../../core/quests";
 import type { Profile } from "../../core/profile";
 import { achReady, dayChestReady, loginReady, titlesOf, weekChestReady } from "../../core/meta";
@@ -76,7 +77,7 @@ const achPop: PopRender = (p, _ui, id) => {
   const v = Math.min(A.n, p.meta.stats[A.stat]), st = state(p, A);
   return {
     pic: ic(GOAL_ICON[A.stat]), color: st ? "#ffd84a" : undefined, title: A.name, sub: esc(A.desc),
-    body: `<div class="meterL"><div class="meter pt"><b style="width:${(v / A.n) * 100}%"></b></div><b>${v.toLocaleString("vi-VN")}/${A.n.toLocaleString("vi-VN")}</b></div><div class="rw">${costHtml(A.reward)}${A.title ? `<span class="chip gold">${ic("crown")}<b>${esc(A.title)}</b></span>` : ""}</div>`,
+    body: `<div class="meterL"><div class="meter pt"><b style="width:${(v / A.n) * 100}%"></b></div><b>${big(v)}/${big(A.n)}</b></div><div class="rw">${costHtml(A.reward)}${A.title ? `<span class="chip gold">${ic("crown")}<b>${esc(A.title)}</b></span>` : ""}</div>`,
     foot: st === "can" ? `<button class="pri glow" data-act="claimAch" data-id="${id}">Nhận</button>` : st ? `<span class="badge">Đã nhận</span>` : "",
   };
 };

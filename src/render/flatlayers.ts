@@ -83,13 +83,13 @@ export class ArcLayer {
     for (const c of this.col) c.set(0, 0, 0, 0);
   }
 
-  /** GDD: góc bắn chỉ hiện mờ khi có địch ở gần; góc nào sắp bắn thì viền sáng vàng. */
-  set(id: string, on: boolean, near: boolean, k: number): void {
+  /** GDD: góc bắn chỉ hiện mờ khi có địch ở gần; góc nào sắp bắn thì viền sáng vàng. near: độ rõ của viền lúc chờ (0 = ẩn). */
+  set(id: string, on: boolean, near: number, k: number): void {
     const i = this.ids.indexOf(id);
     if (i < 0) return;
     const fill = this.col[i * 2]!, edge = this.col[i * 2 + 1]!, E = on ? this.hot : this.idle;
     fill.set(this.idle.r, this.idle.g, this.idle.b, fill.w + ((on ? 0.035 : near ? 0.012 : 0) - fill.w) * k);
-    edge.set(E.r, E.g, E.b, edge.w + ((on ? 0.75 : near ? 0.3 : 0) - edge.w) * k);
+    edge.set(E.r, E.g, E.b, edge.w + ((on ? 0.75 : near) - edge.w) * k);
   }
 }
 
@@ -169,3 +169,83 @@ export class TeleLayer {
     this.mesh.material.uniforms.uT!.value = t;
   }
 }
+
+const MAX_GUIDE = 48;
+
+/** Vệt mũi tên dẫn đường trên mặt phẳng bay (người mới): từng mũi trôi dần tới đích, đích có vòng sáng lan ra. Một draw call. */
+export class GuideLayer {
+  readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly a: THREE.InstancedBufferAttribute;
+  private readonly m = new THREE.Matrix4();
+  private readonly q = new THREE.Quaternion();
+  private readonly up = new THREE.Vector3(0, 1, 0);
+  private k = 0;
+  private path: { x: number; z: number }[] = [];
+
+  constructor() {
+    const geo = new THREE.PlaneGeometry(2, 2);
+    // x: độ sáng, y: 0 = mũi tên, 1 = vòng đích
+    this.a = new THREE.InstancedBufferAttribute(new Float32Array(MAX_GUIDE * 2), 2);
+    this.a.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute("aG", this.a);
+    this.mesh = new THREE.InstancedMesh(
+      geo,
+      flatMat({
+        uniforms: { uT: { value: 0 }, cG: { value: new THREE.Color(0xffd45e) } },
+        vertexShader: `attribute vec2 aG; varying vec2 vP, vG;
+          void main() { vP = position.xy; vG = aG; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position.x, 0.0, -position.y, 1.0); }`,
+        fragmentShader: `varying vec2 vP, vG; uniform float uT; uniform vec3 cG;
+          void main() {
+            float a;
+            if (vG.y > 0.5) {
+              float d = length(vP), w = fwidth(d), f = fract(uT * 0.8);
+              a = smoothstep(w * 2.5, w * 0.5, abs(d - 0.62)) * 0.8 + smoothstep(0.09, 0.0, abs(d - mix(0.5, 0.98, f))) * (1.0 - f) * 0.7;
+            } else {
+              // chữ V dày, đầu nhọn hướng +y
+              float v = vP.y + abs(vP.x) * 0.85, w = fwidth(v);
+              a = smoothstep(0.5 + w, 0.5 - w, v) * smoothstep(-0.12 - w, -0.12 + w, v) * smoothstep(0.86, 0.78, abs(vP.x));
+            }
+            if (a * vG.x < 0.01) discard;
+            gl_FragColor = vec4(cG${HD ? " * a * vG.x * 0.9, 1.0" : ", a * vG.x * 0.8"});
+          }`,
+        ...(HD ? { depthTest: true, blending: THREE.AdditiveBlending } : {}),
+      }),
+      MAX_GUIDE,
+    );
+    this.mesh.count = 0;
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
+  }
+
+  /** path: từ tàu tới đích (null = tắt dần). from: chỗ tàu đang vẽ, thay điểm đầu cho vệt bám sát tàu. */
+  update(path: { x: number; z: number }[] | null, from: { x: number; z: number }, t: number, dt: number): void {
+    if (path) this.path = path;
+    this.k += ((path ? 1 : 0) - this.k) * Math.min(1, dt * 5);
+    if (this.k < 0.02 || this.path.length < 2) {
+      this.mesh.visible = false;
+      return;
+    }
+    const P = [from, ...this.path.slice(1)], GAP = 1.9;
+    let L = 0;
+    for (let i = 0; i + 1 < P.length; i++) L += Math.hypot(P[i + 1]!.x - P[i]!.x, P[i + 1]!.z - P[i]!.z);
+    let n = 0, i = 0, done = 0;
+    for (let s = 2.1 + ((t * 2.6) % GAP); s < L - 1.6 && n < MAX_GUIDE - 1; s += GAP) {
+      while (i + 2 < P.length && s > done + Math.hypot(P[i + 1]!.x - P[i]!.x, P[i + 1]!.z - P[i]!.z)) done += Math.hypot(P[i + 1]!.x - P[i]!.x, P[i + 1]!.z - P[i++]!.z);
+      const A = P[i]!, B = P[i + 1]!, l = Math.hypot(B.x - A.x, B.z - A.z) || 1, u = (s - done) / l;
+      this.q.setFromAxisAngle(this.up, Math.atan2(B.x - A.x, B.z - A.z) + Math.PI);
+      this.m.compose(new THREE.Vector3(A.x + (B.x - A.x) * u, 0.09, A.z + (B.z - A.z) * u), this.q, ONE.setScalar(0.8));
+      this.mesh.setMatrixAt(n, this.m);
+      this.a.setXY(n++, this.k * Math.min(1, (s - 2) / 2) * Math.min(1, (L - 1.4 - s) / 1.5) * (0.8 + 0.4 * Math.sin(s * 0.9 - t * 5)), 0);
+    }
+    const E = P[P.length - 1]!;
+    this.m.makeScale(2.3, 1, 2.3).setPosition(E.x, 0.09, E.z);
+    this.mesh.setMatrixAt(n, this.m);
+    this.a.setXY(n++, this.k, 1);
+    this.mesh.count = n;
+    this.mesh.visible = true;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.a.needsUpdate = true;
+    this.mesh.material.uniforms.uT!.value = t;
+  }
+}
+const ONE = new THREE.Vector3(1, 1, 1);

@@ -64,6 +64,15 @@ Số liệu đổi cùng lúc (bot mô phỏng, chờ chơi thử):
   (trước đây cứ trúng đạn là đỏ gần hết màn hình điện thoại).
 - Cháy, hiểm họa, đâm đá, sửa tàu ở trạm tính theo mức mạnh của màn. Trước đây là số cố định của chương 1, càng về cuối càng vô nghĩa (hướng Ong Lửa thiệt nhất).
 
+Người mới, boss, đo máy, tiếng Anh (25/12/2026):
+
+- **Trận đầu dẫn bằng hình**: chọn tàu xong vào thẳng 1-1. Bàn tay chỉ cách kéo cần lái, vệt sáng dẫn tới trạm có rương rồi về cảng, góc bắn sáng lên khi dạy áp mạn; mỗi việc nhắc bằng
+  một câu ba đến năm chữ, làm được rồi thì thôi nhắc. Ở trạm, ngừng tay vài giây thì bàn tay chỉ nút của nhiệm vụ đang làm (16 nhiệm vụ đầu). Cổng A của GDD (chơi chương 1 không phải hỏi)
+  vẫn cần người thật chơi thử.
+- **Boss có màn ra mắt**: thời gian gần như dừng, máy quay lia tới, tên lớn; gặp lại thì ngắn hơn. Đòn kết liễu quay chậm và nổ dây chuyền. Chơi chung thì chỉ hiện tên, không làm chậm giờ.
+- **Đo máy** (Cài đặt): trận đông cố định 11 giây, báo khung/giây; chép kèm nhật ký 40 trận gần nhất (chỉ nằm trong máy người chơi) để gửi về chỉnh số liệu.
+- **Tiếng Anh**: đổi ở màn đầu hoặc Cài đặt; máy ở Việt Nam mặc định tiếng Việt, nơi khác tiếng Anh.
+
 Khác GDD, cần nhớ khi đọc:
 
 - Chìm tàu và rơi hàng giữ nguyên, thêm lớp khiên: khiên còn thì trúng đạn không rơi hàng.
@@ -75,7 +84,7 @@ Khác GDD, cần nhớ khi đọc:
 Còn lại:
 
 - [ ] Chơi thử trên điện thoại thật, chốt số liệu (mọi con số chương 2–6, tiến hóa, thử thách, chợ là của bot mô phỏng)
-- [ ] Bản tiếng Anh · làm lại sĩ quan · vùng 3 (chương 7–9) · thẻ ngày/tuần/tháng, vé mùa
+- [ ] Làm lại sĩ quan · vùng 3 (chương 7–9) · thẻ ngày/tuần/tháng, vé mùa
 - [ ] Lên store: gói Capacitor, mã AdMob, sản phẩm mua trong app, chính sách bảo mật
 - [ ] Máy chủ: đồng bộ hồ sơ, kiểm nhật ký trận trước khi nhận điểm (bảng xếp hạng hiện tin điểm máy gửi lên), đấu trường người thật
 

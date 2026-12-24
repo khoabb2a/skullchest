@@ -65,6 +65,7 @@
 
 <div class="ov" id="titleO">
   <div class="scene" id="titleScene" data-art="splash" data-live></div>
+  <button id="langB" class="langB" data-raw></button>
   <div class="titleBox">
     <h1 class="logo">RƯƠNG<span>ĐẦU LÂU</span></h1>
     <p class="titleRec" id="bestT"></p>
@@ -157,12 +158,14 @@
   <div class="card coopBox" role="dialog" aria-labelledby="coopH">
     <button class="x" id="coopCloseB" aria-label="Đóng"><i class="ic" data-icon="cross"></i></button>
     <h2 id="coopH"><i class="ic" data-icon="coop"></i> Chơi chung</h2>
-    <div class="roomCode" id="coopRoom" hidden></div>
+    <div class="roomCode" id="coopRoom" data-raw hidden></div>
     <p class="note" id="coopSt" aria-live="polite"></p>
     <div class="row"><button class="pri" id="coopNewB">Tạo phòng</button><input id="coopCode" maxlength="4" size="6" placeholder="MÃ" aria-label="Mã phòng" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="coopJoinB">Vào</button></div>
     <div class="row" id="coopRow2" hidden><button class="pri glow" id="coopGoB"><i class="ic" data-icon="rocket"></i>Xuất kích</button></div>
   </div>
 </div>
+<div id="benchRun" hidden><span role="status"><i class="ic" data-icon="phone"></i>Đang đo máy <b id="benchN"></b></span><button id="benchStopB" aria-label="Dừng đo"><i class="ic" data-icon="cross"></i></button></div>
+<div class="ov dlg" id="benchO" hidden><div class="card benchC" id="benchC" role="dialog" aria-label="Kết quả đo máy"></div></div>
 <div class="ov dlg" id="setP" hidden>
   <div class="card setG" role="dialog" aria-label="Cài đặt">
     <button id="setSndB"></button>
@@ -170,6 +173,8 @@
     <button id="setFsB" hidden><i class="ic" data-icon="expand"></i><small>Toàn màn</small></button>
     <button id="setInstB" hidden><i class="ic" data-icon="install"></i><small>Cài app</small></button>
     <button id="logB" hidden><i class="ic" data-icon="log"></i><small>Hướng dẫn</small></button>
+    <button id="langB2"><i class="ic" data-icon="globe"></i><small data-raw></small></button>
+    <button id="benchB"><i class="ic" data-icon="phone"></i><small>Đo máy</small></button>
     <button id="noAdsB"><i class="ic" data-icon="noAds"></i><small>Bỏ quảng cáo</small></button>
     <button id="hubBackB"><i class="ic" data-icon="exit"></i><small>Màn đầu</small></button>
   </div>

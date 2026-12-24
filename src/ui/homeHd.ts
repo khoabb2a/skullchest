@@ -1,4 +1,5 @@
 import type { GameView } from "../render/view";
+import { lang } from "../i18n/lang";
 import { keepIn } from "./maps";
 
 // Trạm nhà nét cao: tranh là cảnh 3D thật, nút và bảng tên đặt theo hình chiếu của từng công trình.
@@ -30,6 +31,7 @@ export function placeHome(view: GameView): void {
     }
   for (const q of Z) Object.assign(q.e.style, { left: `${((q.l + q.r) / 2).toFixed(1)}px`, top: `${q.b.toFixed(1)}px`, width: `${(q.r - q.l).toFixed(1)}px`, height: `${(q.b - q.t).toFixed(1)}px`, aspectRatio: "auto" });
   // bảng tên ở mép trước bãi của từng nhà; lấn nhau thì đẩy ra
+  lang.flush();
   const R = plates.flatMap((e) => {
     const q = S[e.dataset.p ?? ""];
     return q ? [{ e, w: e.offsetWidth, h: e.offsetHeight, x: q.x, y: q.y + e.offsetHeight * 0.3 }] : [];

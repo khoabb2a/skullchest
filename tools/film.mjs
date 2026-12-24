@@ -87,7 +87,7 @@ try {
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: DPR, hasTouch: true });
     page.on("pageerror", (e) => console.log("LỖI", String(e).slice(0, 300)));
     await page.addInitScript(filmClockKit);
-    await page.goto(`http://localhost:${PORT}/?gfx=hd`);
+    await page.goto(`http://localhost:${PORT}/?gfx=hd&lang=${process.env.UILANG ?? "vi"}`);
     await booted(page);
     // bot chơi hết màn trước (không vẽ) để có nhật ký, rồi dựng lại đúng trận đó
     const info = await page.evaluate(
@@ -99,10 +99,17 @@ try {
         // độ phân giải không tự hạ dù mỗi khung vẽ rất lâu
         R.view.px.pace.push = () => false;
         window.next = R.film(rec.finish(r.st));
-        // hoạt ảnh CSS chạy theo giờ thật, chậm hơn phim nhiều lần: đứng yên cho sạch
-        const st = document.createElement("style");
-        st.textContent = `*{animation:none!important;transition:none!important}${hud ? "" : "#hud{visibility:hidden!important}"}`;
-        document.head.append(st);
+        if (!hud) document.head.append(Object.assign(document.createElement("style"), { textContent: "#hud,#hand{visibility:hidden!important}" }));
+        // hoạt ảnh CSS (nút sáng, thông báo trượt vào, bàn tay) chạy theo giờ phim: giữ lại rồi đẩy từng khung
+        const seen = new WeakMap();
+        window.filmCss = (t) => {
+          for (const a of document.getAnimations()) {
+            if (!seen.has(a)) seen.set(a, t), a.pause();
+            const ms = (t - seen.get(a)) * 1000;
+            if (ms >= a.effect.getComputedTiming().endTime) a.finish();
+            else a.currentTime = ms;
+          }
+        };
         return { won: r.won, time: r.time };
       },
       { stage, ship, seed: +seed, branch, hud: process.env.HUD !== "0" },
@@ -124,7 +131,7 @@ try {
     const t0 = Date.now();
     let f = 0, shot = 0;
     for (let i = -LEAD; i < n; i++) {
-      if (!(await page.evaluate(async (t) => (await window.filmTo(t), window.next(true)), ++f / FPS))) break;
+      if (!(await page.evaluate(async (t) => { await window.filmTo(t); const on = window.next(true); window.filmCss(t); return on; }, ++f / FPS))) break;
       shot = Math.max(shot, i + 1);
       if (i >= 0) await page.screenshot({ path: `${dir}/${k}-${String(i).padStart(4, "0")}.jpg`, type: "jpeg", quality: 93, timeout: 120000 });
       if (i === 5) console.log(`  ${((Date.now() - t0) / f / 1000).toFixed(2)} giây mỗi khung, khoảng ${Math.round(((Date.now() - t0) / f) * (n - 5) / 60000)} phút`);

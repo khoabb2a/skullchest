@@ -1,3 +1,4 @@
+import { big } from "../../i18n/lang";
 import { dungeonPower, dungeonRunsLeft, featureOpen, loadoutFromProfile, progressTier, shipLevel, type Profile, type RunReport } from "../../core/profile";
 import { marketGift } from "../../core/meta";
 import { combatPower } from "../../core/power";
@@ -181,7 +182,7 @@ function offer(p: Profile, i: number) {
   const price = gift ? {} : D!.price(o.k), can = Object.entries(price).every(([k, v]) => p.res[k as keyof Profile["res"]] >= (v ?? 0));
   const [k, n] = (Object.entries(res)[0] ?? ["gold", 0]) as [keyof typeof RES_ICON, number];
   const g = GIVE_ART[o.id];
-  return { o, gift, name: gift ? "Quà hôm nay" : D!.name, gear, price, can, color: g ? RARITIES[g[1]]!.color : undefined, pic: g ? artImg(g[0]) : ic(RES_ICON[k]), amount: g ? "" : short(n), what: g ? `Một món trang bị phẩm chất ${RARITIES[g[1]]!.name}, ô ngẫu nhiên.` : `${n.toLocaleString("vi-VN")} ${RES_NAME[k]}.` };
+  return { o, gift, name: gift ? "Quà hôm nay" : D!.name, gear, price, can, color: g ? RARITIES[g[1]]!.color : undefined, pic: g ? artImg(g[0]) : ic(RES_ICON[k]), amount: g ? "" : short(n), what: g ? `Một món trang bị phẩm chất ${RARITIES[g[1]]!.name}, ô ngẫu nhiên.` : `${big(n)} ${RES_NAME[k]}.` };
 }
 
 export function marketPage(p: Profile): string {
@@ -209,7 +210,7 @@ export const TRIAL_POPS: Record<string, PopRender> = { name: namePop, dungeon: d
 /** Dòng riêng của trận thử thách trên bảng kết quả: sát thương, số đợt, hạng mới. */
 export function trialEndLine(state: GameState, rankBefore: number, rankNow: number): string {
   const S = state.stage!, won = S.result === "won", id = S.def.id;
-  if (id.startsWith("dg-gold")) return chips(chip("boom", Math.round(S.score).toLocaleString("vi-VN"), "sát thương", "main"));
+  if (id.startsWith("dg-gold")) return chips(chip("boom", big(Math.round(S.score)), "sát thương", "main"));
   if (id.startsWith("dg-forge")) return chips(chip("foe", `${won ? 5 : S.progress}/5`, "số đợt đã qua", "main"));
   if (id.startsWith("ar-") && won) return chips(chip("crown", `${rankBefore <= ARENA.crews && rankNow < rankBefore ? `#${rankBefore} → ` : ""}#${rankNow}`, "hạng đấu trường", "main"));
   return "";

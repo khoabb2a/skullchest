@@ -212,6 +212,16 @@ export const sfx = {
     noise(0.16, 3600, 0.12, "highpass");
     tone(1100, 420, 0.16, 0.06, "square");
   },
+  /** Boss ra mắt: cú đập trầm, tiếng gầm trườn xuống, kim loại rít xa. */
+  bossIn(): void {
+    noise(1.1, 220, 0.6);
+    tone(92, 30, 1.3, 0.3, "sine");
+    tone(130, 46, 1.5, 0.09, "sawtooth");
+    setTimeout(() => {
+      noise(0.7, 900, 0.16, "bandpass");
+      tone(620, 540, 0.9, 0.03, "sawtooth");
+    }, 260);
+  },
   level(): void {
     [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, f, 0.12, 0.06, "square"), i * 70));
   },

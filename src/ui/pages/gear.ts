@@ -1,3 +1,4 @@
+import { dec } from "../../i18n/lang";
 import { enhanceBlock, enhanceMax, slotOpen, type Profile } from "../../core/profile";
 import { extraValue, mainValue, mergeGroups, setCounts, slotDef, subValue, type GearItem } from "../../core/gear";
 import { BAG_SIZE, ENHANCE, GEAR_PASSIVES, GEAR_SETS, GEAR_SLOTS, MERGE_LEVEL, RARITIES, SALVAGE, type GearSlot } from "../../data/gear";
@@ -87,7 +88,7 @@ const itemPop: PopRender = (p, ui, id) => {
   const diff = cur && !worn ? mainValue(it, lv) - mainValue(cur, lv) : 0;
   return {
     pic: artImg(gearArt(it.slot, it.rarity)), color: RARITIES[it.rarity]!.color, title: itemName(it), cls: "wide",
-    sub: worn ? `<span class="badge">Đang lắp</span>` : diff ? `<span class="${diff > 0 ? "okc" : "noc"}">${diff > 0 ? "▲" : "▼"} ${Math.abs(diff * 100).toFixed(1).replace(".", ",")}%</span> <small>so với món đang lắp</small>` : "",
+    sub: worn ? `<span class="badge">Đang lắp</span>` : diff ? `<span class="${diff > 0 ? "okc" : "noc"}">${diff > 0 ? "▲" : "▼"} ${dec(Math.abs(diff * 100).toFixed(1))}%</span> <small>so với món đang lắp</small>` : "",
     body: itemBody(it, lv, setCounts(p.gear, (s) => slotOpen(p, s))[it.set ?? ""] ?? 0),
     foot: worn
       ? `<button data-act="unequipGear" data-id="${it.slot}">Tháo</button>`

@@ -1,3 +1,4 @@
+import { dec } from "../../i18n/lang";
 import { canAfford, equipOf, featureOpen, knownWeapons, levelBlock, nextBuild, shipAt, shipBlock, shipLevel, shipMods, type Profile } from "../../core/profile";
 import { skinOwned } from "../../core/meta";
 import { DRONES } from "../../data/drones";
@@ -95,8 +96,8 @@ function hpName(h: HardpointDef): string {
 export function weaponChips(W: WeaponDef): string {
   const st = W.status ? STATUS_ICON[W.status.type] : undefined;
   return chips(
-    chip("powder", W.count > 1 ? `${W.damage}×${W.count}` : W.damage, "sát thương"), chip("spyglass", String(W.range).replace(".", ","), "tầm bắn"), chip("reload", `${String(W.cooldown).replace(".", ",")}s`, "nạp"),
-    W.armorPen >= 15 ? chip("planks", W.armorPen, "xuyên giáp") : "", W.aoe ? chip("boom", String(W.aoe).replace(".", ","), "nổ lan") : "", st ? chip(st[0], `${Math.round(W.status!.chance * 100)}%`, st[1]) : "",
+    chip("powder", W.count > 1 ? `${W.damage}×${W.count}` : W.damage, "sát thương"), chip("spyglass", dec(W.range), "tầm bắn"), chip("reload", `${dec(W.cooldown)}s`, "nạp"),
+    W.armorPen >= 15 ? chip("planks", W.armorPen, "xuyên giáp") : "", W.aoe ? chip("boom", dec(W.aoe), "nổ lan") : "", st ? chip(st[0], `${Math.round(W.status!.chance * 100)}%`, st[1]) : "",
   );
 }
 
@@ -140,7 +141,7 @@ const shipPop: PopRender = (p, _ui, id) => {
   const other = br ? branchOf(id, br === "a" ? "b" : "a")! : null;
   return {
     pic: artImg(shipArtName(id, L, own ? p.meta.skins.on : "base", br)), title: S.name, sub: `<span class="gold">${esc(S.role ?? "")}</span>`, cls: "wide",
-    body: `<p>${esc(S.desc ?? "")}</p>${chips(chip("heart", hp, "máu"), chip("shield", sh, "khiên năng lượng"), chip("planks", S.armor, "giáp"), chip("speed", (S.maxSpeed * (1 + M.speed)).toFixed(1).replace(".", ","), "tốc độ"), chip("chest", S.cargoCapacity + Math.round(M.cargo), "ô hàng"), chip("slotW", S.hardpoints.length, "ổ vũ khí"))}${next}`,
+    body: `<p>${esc(S.desc ?? "")}</p>${chips(chip("heart", hp, "máu"), chip("shield", sh, "khiên năng lượng"), chip("planks", S.armor, "giáp"), chip("speed", dec((S.maxSpeed * (1 + M.speed)).toFixed(1)), "tốc độ"), chip("chest", S.cargoCapacity + Math.round(M.cargo), "ô hàng"), chip("slotW", S.hardpoints.length, "ổ vũ khí"))}${next}`,
     foot: other ? `<small>Đổi sang ${esc(other.name)}</small>${costHtml(EVOLVE.respec, p.res)}<button data-act="respec" data-id="${id}" ${canAfford(p, EVOLVE.respec) ? "" : "disabled"}>${ic("swap")}Đổi hướng</button>` : "",
   };
 };

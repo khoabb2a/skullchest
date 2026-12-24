@@ -52,7 +52,7 @@ async function fillLeaderboard(me: string): Promise<void> {
   const show = rows.map((r, i) => ({ r, i })).filter(({ i }) => i < fit - (mine >= fit ? 1 : 0) || i === mine);
   box.innerHTML =
     (rows.length
-      ? show.map(({ r, i }) => `<div class="lrow${i === mine ? " me" : ""}"><b>${i + 1}</b><span>${esc(r.name)}</span><small>${ic("foe")}${r.wave}</small><b class="gold">${short(r.score)}</b></div>`).join("")
+      ? show.map(({ r, i }) => `<div class="lrow${i === mine ? " me" : ""}"><b>${i + 1}</b><span${/^Thuyền trưởng \S{4}$/.test(r.name) ? "" : " data-raw"}>${esc(r.name)}</span><small>${ic("foe")}${r.wave}</small><b class="gold">${short(r.score)}</b></div>`).join("")
       : `<div class="none">${ic("trophy")}<small>Chưa có điểm tuần này</small></div>`) + (online ? "" : `<p class="note">Không có mạng: điểm trong máy này</p>`);
 }
 

@@ -26,7 +26,7 @@ async function run(name, width, height, touch) {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
   if (GFX === "hd") await thinFrames(page);
-  await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
+  await page.goto(`http://localhost:${PORT}/?gfx=${GFX}&lang=${process.env.UILANG ?? "vi"}`);
   await booted(page);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -79,8 +79,40 @@ async function run(name, width, height, touch) {
   await page.click('#starterBox .picks button[data-id="sloop"]');
   await page.click('#starterBox button[data-act="pick"]');
   await wait(600);
-  check(await ev(() => window.__rdl.mode === "hub" && window.__rdl.profile.ship === "sloop"), "chọn Xuồng Tia Chớp, vào Hang ổ");
+  // người mới: chọn tàu xong vào thẳng màn 1-1, có dẫn tay
+  await inBattle();
+  const guide = () => ev(() => { const p = document.getElementById("coach"), h = document.getElementById("hand"); return { hint: p.hidden ? "" : p.className, hand: !h.hidden, path: window.__rdl.view.guide?.length ?? 0 }; });
+  await page.waitForFunction(() => !document.getElementById("coach").hidden, null, { timeout: 15000 }).catch(() => {});
+  check(await ev(() => window.__rdl.state.stage?.def.id === "1-1" && window.__rdl.profile.ship === "sloop"), "chọn Xuồng Tia Chớp: vào thẳng màn 1-1");
+  const g1 = await guide();
+  check(g1.hint === "h-steer" && g1.path > 1 && (!touch || g1.hand), `dẫn tay: cách lái, vệt sáng tới trạm có rương (${JSON.stringify(g1)})`);
+  await shot("coach-steer");
+  await ev(async () => { const R = window.__rdl, v = R.view.guide; for (let i = 0; i < 100; i++) { const p = R.state.player, q = R.view.guide?.find((c) => Math.hypot(c.x - p.x, c.z - p.z) > 3) ?? v.at(-1), d = Math.hypot(q.x - p.x, q.z - p.z) || 1; R.drive({ move: { x: (q.x - p.x) / d, z: (q.z - p.z) / d } }); if (i % 6 === 5) await new Promise((r) => requestAnimationFrame(r)); } });
+  await wait(900);
+  const g2 = await guide();
+  check(g2.hint === "h-fetch" || g2.hint === "h-dock", `lái được rồi thì nhắc việc kế tiếp: lấy rương (${g2.hint})`);
+  await page.click("#pauseB");
+  await wait(250);
+  check(!(await guide()).hand, "tạm dừng: cất bàn tay");
+  await page.click("#quitB");
+  await page.waitForFunction(() => window.__rdl.mode === "end", null, { timeout: 15000 });
+  await wait(400);
+  await page.click("#seHomeB");
+  await wait(600);
+  check(await ev(() => window.__rdl.mode === "hub"), "rút lui: về trạm nhà");
+  /** Chờ bàn tay chỉ đúng vào một nút (ngừng tay vài giây mới hiện). */
+  const handOn = (sel) => page.waitForFunction((sel) => {
+    const h = document.getElementById("hand"), q = document.querySelector(sel)?.getBoundingClientRect(), m = /translate\(([\d.-]+)px, ([\d.-]+)px/.exec(h.style.transform);
+    return !h.hidden && q && m && +m[1] > q.left && +m[1] < q.right && +m[2] > q.top && +m[2] < q.bottom;
+  }, sel, { timeout: 20000 }).then(() => true, () => false);
   check(await page.locator("#hubQuest").isVisible() && (await page.locator("#hubQuest").innerText()).includes("Xuất kích 1-1"), "nhật ký thuyền trưởng: nhiệm vụ đầu tiên");
+  check(await handOn('#hubQuest [data-act="claimQuest"]'), "nhiệm vụ Xuất kích xong: bàn tay chỉ nút Nhận thưởng");
+  await shot("hub-quest-done");
+  const g0 = await ev(() => window.__rdl.profile.res.gold);
+  await page.click('#hubQuest [data-act="claimQuest"]');
+  await wait(200);
+  check(await ev((g) => window.__rdl.profile.quest.step === 1 && window.__rdl.profile.res.gold > g, g0), "nhận thưởng nhiệm vụ, sang nhiệm vụ kế");
+  check(await handOn("#sailB"), "nhiệm vụ kế ở trong trận: bàn tay chỉ nút Xuất kích");
   await page.click("#hubQuest .qCard");
   await wait(200);
   await shot("quest-pop");
@@ -106,7 +138,22 @@ async function run(name, width, height, touch) {
   await page.click("#setB");
   await wait(150);
   await shot("settings");
+  check(await ev(() => document.getElementById("hand").hidden), "mở cài đặt: bàn tay không chỉ xuyên qua cửa sổ");
   await outCloses("setP", "#setP .card", "cài đặt");
+  // đo máy: bấm dừng giữa chừng, rồi đo trọn một lượt
+  const bench = async () => { await page.click("#setB"); await wait(150); await page.click("#benchB"); await page.waitForFunction(() => window.__rdl.mode === "play", null, { timeout: 15000 }); await wait(700); };
+  await bench();
+  check(await shown("benchRun"), "Đo máy: đang chạy trận đo");
+  await page.click("#benchStopB");
+  await wait(300);
+  check((await ev(() => window.__rdl.mode)) === "hub" && !(await shown("benchO")) && !(await shown("benchRun")), "dừng đo giữa chừng: về trạm");
+  await bench();
+  await page.waitForFunction(() => !document.getElementById("benchO").hidden, null, { timeout: 120000 });
+  await wait(300);
+  check(await ev(() => /^RDL .*\nTB [\d.]+ .*\n.*1-1 sloop1 .* L /.test(document.getElementById("benchT").value) && +document.querySelector(".bnTop b").textContent > 0), "đo xong: có số khung/giây, kèm nhật ký trận vừa chơi");
+  await fits("kết quả đo máy");
+  await shot("bench");
+  await outCloses("benchO", "#benchO .card", "kết quả đo máy");
   // mở tính năng theo cấp: cấp 1 thì Quán rượu, Lò rèn khóa (cả lệnh lẫn giao diện)
   await bld("tavern");
   check((await page.locator("#hubBody .lockP").count()) === 1 && (await ev(() => document.querySelector('#homeBlds .bld[data-b="tavern"]').classList.contains("lock"))), "Quán rượu khóa ở cấp 1");
@@ -281,8 +328,8 @@ async function run(name, width, height, touch) {
     const st = window.__rdl.state;
     st.stats.gold = 600;
     st.happen.trader = { at: st.t + 0.05, shipId: null, until: 0, offers: [], robbed: false, docked: false, left: false };
+    window.__rdl.fast(3, (s) => s.ships.some((q) => q.faction === "trader"));
   });
-  await wait(500);
   await ev(() => {
     const st = window.__rdl.state;
     const tr = st.ships.find((s) => s.faction === "trader");
@@ -292,8 +339,9 @@ async function run(name, width, height, touch) {
       p.z = tr.z + 1.2;
       p.v = 0;
     }
+    window.__rdl.fast(3);
   });
-  await wait(800);
+  await wait(300);
   check(await ev(() => window.__rdl.mode === "trade"), "cập mạn mở bảng hàng");
   await shot("trade");
   await page.locator('#tradeRow button[data-i="0"]').click();
@@ -328,7 +376,7 @@ async function run(name, width, height, touch) {
     }, tr);
     await wait(900);
     await shot("treasure-dig");
-    await wait(2200);
+    await ev(() => window.__rdl.fast(6, (s) => s.stats.treasures > 0));
     check(await ev(() => window.__rdl.state.stats.treasures === 1), "đào xong kho báu");
   }
 
@@ -338,8 +386,9 @@ async function run(name, width, height, touch) {
     st.cargo = [];
     st.player.hp = st.player.cls.maxHp;
     st.happen.kraken.at = st.t + 0.05;
+    window.__rdl.fast(2, (s) => s.happen.kraken.phase === 1);
   });
-  await wait(400);
+  await wait(200);
   await ev(() => {
     const st = window.__rdl.state;
     const K = st.happen.kraken;
@@ -347,7 +396,7 @@ async function run(name, width, height, touch) {
     st.player.z = K.z + 2;
     st.player.v = 0;
   });
-  await wait(3000);
+  await ev(() => window.__rdl.fast(8, (s) => s.happen.kraken.phase === 2));
   check(await ev(() => window.__rdl.state.happen.kraken.phase === 2), "Kraken thức (giai đoạn 1)");
   // chờ tới lúc có xúc tu đang trồi để chụp
   for (let i = 0; i < 30 && !(await ev(() => window.__rdl.state.happen.kraken.tentacles.some((t) => t.mode === "up") && window.__rdl.state.telegraphs.length > 0)); i++) await wait(150);
@@ -357,7 +406,8 @@ async function run(name, width, height, touch) {
     K.kills = 3;
     K.t = 30;
   });
-  await wait(3500);
+  await ev(() => window.__rdl.fast(8, (s) => s.happen.kraken.phase === 3));
+  await wait(400);
   check(await ev(() => window.__rdl.state.happen.kraken.phase === 3), "Kraken nổi đầu (giai đoạn 2)");
   await shot("kraken-2");
   await ev(() => {
@@ -365,7 +415,7 @@ async function run(name, width, height, touch) {
     const h = st.ships.find((s) => s.cls.id === "kraken");
     if (h) h.hp = 0;
   });
-  await wait(2500);
+  await ev(() => window.__rdl.fast(6, (s) => s.happen.kraken.phase === 4));
   check(await ev(() => window.__rdl.state.happen.kraken.phase === 4), "hạ Kraken");
 
   // tạm dừng có hợp đồng, kết chuyến
@@ -440,15 +490,6 @@ async function run(name, width, height, touch) {
   await outCloses("stageEndO", "#stageEndO .card", "bảng kết quả, về trạm");
   await wait(300);
   check(await ev(() => window.__rdl.mode === "hub"), "về trạm sau màn");
-  // nhật ký: ra khơi xong thì nhận thưởng, sang nhiệm vụ kế
-  const g0 = await ev(() => window.__rdl.profile.res.gold);
-  const claim = page.locator('#hubQuest .qCard[data-act="claimQuest"]');
-  check((await claim.count()) === 1, "nhiệm vụ Ra khơi xong: hiện nút Nhận thưởng");
-  await shot("hub-quest-done");
-  if (await claim.count()) await claim.click();
-  await wait(200);
-  check(await ev((g) => window.__rdl.profile.quest.step >= 1 && window.__rdl.profile.res.gold > g, g0), "nhận thưởng nhiệm vụ, sang nhiệm vụ kế");
-
   // ---- trang bị: lắp món vừa rơi, cường hóa ô ----
   await bld("vault");
   await wait(250);
@@ -572,6 +613,9 @@ async function run(name, width, height, touch) {
 
     await enter("5-10");
     check(await fast(40, "(s) => !!s.boss"), "Song Sinh Sấm Sét xuất hiện");
+    await page.waitForFunction(() => +document.getElementById("hud").style.getPropertyValue("--k") > 0.95, null, { timeout: 12000 }).catch(() => {});
+    check(await ev(() => { const c = document.getElementById("cine"), b = c.querySelector(".cT b"), r = b.getBoundingClientRect(); return !c.hidden && b.textContent.includes("Song Sinh") && r.left >= 0 && r.right <= innerWidth && r.bottom < innerHeight; }), "boss ra mắt: tên lớn hiện trọn trong màn hình");
+    await page.waitForFunction(() => !document.getElementById("hud").classList.contains("cine"), null, { timeout: 30000 }).catch(() => {});
     await wait(500);
     check(await ev(() => document.getElementById("boss").classList.contains("pair") && [...document.querySelectorAll("#boss .meter")].every((m) => m.offsetWidth > 60)), "thanh máu hai nửa cho boss đôi");
     await ev(() => { const st = window.__rdl.state; st.ships.find((s) => s.id === st.boss.id).hp = 0; window.__rdl.fast(0.2); });

@@ -100,10 +100,10 @@ const R_TIGHT = 62;
 
 export const STAGES: StageDef[] = [
   {
-    id: "1-1", chapter: 1, n: 1, name: "Cảng Cá Voi Sao", kind: "raid", seed: 101, time: 180,
+    id: "1-1", chapter: 1, n: 1, name: "Cảng Cá Voi Sao", kind: "raid", seed: 101, time: 240, // màn dạy lái: dư giờ cho người mới
     map: { radius: R, islands: 3, chests: 2, dist: [42, 56], rocks: 7 },
     goal: 6, merchants: 2, patrols: [], wanted: false,
-    star3: { kind: "time", value: 150 }, power: 110,
+    star3: { kind: "time", value: 170 }, power: 110,
     reward: { gold: 80, wood: 4 }, first: { gold: 150, wood: 10, iron: 4 },
     tip: "Chất rương ở trạm, chở về cảng. Trúng đạn là rơi món trên cùng.",
   },

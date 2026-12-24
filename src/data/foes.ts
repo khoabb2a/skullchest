@@ -17,6 +17,17 @@ export const foeScale = (power: number): FoeScale => {
   return { hp: at(FOE_SCALE.hp), dmg: at(FOE_SCALE.dmg), ult: at(FOE_SCALE.ult) };
 };
 
+/** Danh xưng boss, hiện dưới tên lúc ra mắt (ui/cine.ts). */
+export const BOSS_TITLE: Record<string, string> = {
+  navy_admiral: "Nanh vuốt của hạm đội",
+  mothership: "Tổ của ngàn tiêm kích",
+  ghost_ship: "Không ai lái, không ai sống",
+  kraken: "Thứ ngủ dưới đáy vực",
+  storm_fort: "Bốn trụ sấm, một thân thép",
+  storm_twins: "Gục một, còn một",
+  storm_king: "Chủ nhân ngai sấm sét",
+};
+
 export const FOE_AI = {
   /** U Linh: đặc bao lâu, hoá bóng bao lâu (không bị nhắm), nhanh hơn khi là bóng. */
   blink: { solid: 4.4, ghost: 1.7, speed: 1.4 },

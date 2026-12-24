@@ -19,6 +19,7 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
   Nhật ký thuyền trưởng (32 nhiệm vụ). Cấp thuyền trưởng mở dần tính năng.
 - Thử thách: Vô tận (bảng xếp hạng tuần), 2 phó bản ngày, Tháp Vực Thẳm 100 tầng, Săn boss 6 × 3 độ khó, Đấu trường 100 băng cướp máy.
 - Chơi chung hai người qua mạng (lockstep), phòng mã 4 chữ.
+- Tiếng Việt là bản gốc, có bản tiếng Anh (nút ở màn đầu và Cài đặt).
 - Phong cách (**Khoa chọn nét cao 24/12/2026**): độ phân giải thật + khử răng cưa, vật liệu PBR có vân và khe tối, ánh sáng môi trường từ tinh vân, bóng mềm,
   quầng sáng, bẻ cong hình (sóng nổ, hố đen). Mọi thứ vẫn sinh bằng code. Phe ta xanh ngọc, địch đỏ: quầng sáng dưới tàu, lửa động cơ và đạn đều theo màu phe.
 - Giao diện ngoài trận: màn đầu và trạm nhà là cảnh 3D thật (`stageHome` trong `main.ts`, `view.setShot`); tinh đồ 6 vùng và bản đồ chương là ảnh chụp cảnh 3D +
@@ -48,6 +49,8 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
 - Việc không lấy lại được (phân rã) phải chạm hai lần.
 - Màn chờ, màn đầu, trạm, bản đồ phải có chuyển động; máy bật "giảm chuyển động" thì đứng yên. Nút không được phóng to thu nhỏ liên tục
   (dùng quầng sáng, biểu tượng nhún), để dễ chạm và bộ kiểm bấm được.
+- Người mới được dẫn bằng hình, không bằng bảng hướng dẫn: `core/guide.ts` quyết định nhắc gì (hàm thuần), `ui/coach.ts` vẽ viên chữ và bàn tay, `GuideLayer` vẽ vệt sáng. Mỗi câu nhắc
+  tối đa năm chữ, làm được rồi không nhắc lại (cờ `coach` trong máy). Cơ chế mới cần dạy thì thêm một `Hint`.
 - Màn thấp hơn 360 px hoặc hẹp hơn 667 px: `--z` (`fitUi` trong `main.ts`) thu nhỏ đều cửa sổ và thanh nút, HUD trong trận giữ nguyên.
 
 ## 2. Ba điều không thương lượng
@@ -78,7 +81,7 @@ src/
   core/      game.ts (bước mô phỏng, AI, bến, kỹ năng), ship.ts (vật lý, va chạm), combat.ts (góc bắn, đạn, nổ lan, trạng thái),
              actions.ts (sát thương, khiên, bắn hạ, ra lại, rơi đồ), cards.ts, ultimate.ts, hazard.ts, drones.ts, evoskills.ts,
              foes.ts (AI địch chương 2–6, tia, dây sét, dây móc), bosses.ts, guard.ts (vành khiên Vua Bão), carrier.ts (mẫu hạm), rivals.ts (tinh nhuệ, đối thủ đấu trường, vòng bão),
-             happen.ts (sự kiện chuyến biển mở), stage.ts (đợt, mục tiêu, sao, thắng thua), profile.ts (hồ sơ bản 2 + `applyCommand`),
+             guide.ts (người mới: đang cần nhắc việc gì, đường đi tới đâu), happen.ts (sự kiện chuyến biển mở), stage.ts (đợt, mục tiêu, sao, thắng thua), profile.ts (hồ sơ bản 2 + `applyCommand`),
              meta.ts, result.ts, replay.ts (ghi đầu vào, chạy lại, dấu vân tay), gear.ts, power.ts (lực chiến), quests.ts, world.ts,
              state.ts (kiểu trạng thái), math.ts (toán tất định, RNG có seed)
   render/    view.ts (cảnh, camera, đồng bộ với lõi), pixel.ts (đường vẽ pixel), palette.ts, builder.ts (hình màu theo đỉnh → một mesh),
@@ -95,7 +98,8 @@ src/
              live/ (cảnh động: engine.ts lớp `Live` + sao, bụi, lửa, nổ, sét; title, home, maps, warp là màn chờ vào trận; sceneMeta.ts tự sinh),
              pics.ts, maps.ts (toạ độ trên tranh, tinh lộ, `keepIn`), shipArt.ts, itemArt.ts, icons.ts + iconsUi.ts (biểu tượng từ bitmap chữ),
              tips.ts, pwa.ts, art.ts và shipAnchors.ts (tự sinh); kiểu dáng: style.css (nền, HUD, cảnh, bản đồ), ui/hub.css (trang, cửa sổ)
-  platform/  storage.ts (localStorage; đổi sang Capacitor Preferences khi lên app), ads.ts (quảng cáo thưởng, gói bỏ quảng cáo),
+  i18n/      lang.ts (chọn ngôn ngữ, định dạng số), translate.ts (tra câu), dom.ts (dịch cả trang), en.ts (bản tiếng Anh)
+  platform/  bench.ts (đo máy), playlog.ts (nhật ký 40 trận trong máy), storage.ts (localStorage; đổi sang Capacitor Preferences khi lên app), ads.ts (quảng cáo thưởng, gói bỏ quảng cáo),
              leaderboard.ts (bảng xếp hạng vô tận trên Supabase)
   vendor/pixelfx/  bản chép MIT của patch-gg/pixelfx (core + water, explosions, projectiles)
 tools/       artlab/ (xưởng tranh: models, paint, scenes), art3d.mjs, art.mjs, art-index.mjs, check-assets.mjs,
@@ -132,6 +136,11 @@ tools/       artlab/ (xưởng tranh: models, paint, scenes), art3d.mjs, art.mjs
   Trong mô hình three.js, mạn phải là trục -x cục bộ. Tàu lơ lửng ở `HOVER = 0,5`.
 - Đường vẽ (`pixel.ts`): bóng đổ → màu + độ sâu → pháp tuyến (nước và bọt ẩn, alpha = 0) → ghép + viền → lớp phủ (hiệu ứng, góc bắn)
   ở cùng độ phân giải thấp → phóng lên màn hình đúng lưới nguyên `ps`.
+- Khoảnh khắc kịch tính (boss ra mắt, đòn kết, băng chữ thắng thua) nằm ở `ui/cine.ts`: chuyển động tính theo `--k`, `--w` đẩy từng khung, không dùng hoạt ảnh CSS (để xưởng phim quay lại được);
+  làm chậm giờ chỉ là nhân bộ đếm thời gian ở `frame()`, không đụng lõi, và không bao giờ làm khi chơi chung. Boss mới: thêm danh xưng ở `BOSS_TITLE` (`data/foes.ts`).
+- **Ngôn ngữ**: viết chữ mới bằng tiếng Việt ngay trong mã như cũ, rồi thêm câu dịch vào `src/i18n/en.ts` (khóa là đúng câu tiếng Việt, chỗ ghép là `{}`; cách ghi ở `translate.ts`).
+  `i18n/dom.ts` dịch chữ trên trang trước khi trình duyệt vẽ. Số hiện ra dùng `dec()`, `big()` ở `i18n/lang.ts`. Chỗ không được dịch (tên người chơi, mã phòng) đặt `data-raw`. Chỗ nào đo bề rộng
+  chữ vừa ghi thì gọi `lang.flush()` trước. Đừng so sánh `textContent` với câu tiếng Việt.
 - Mọi đổi toạ độ màn hình ↔ thế giới đi qua `view.project()` và `view.screenToWorld()`.
 - Mô hình tĩnh dựng bằng `Builder` (màu theo đỉnh + `aEmit`) và dùng chung `litMaterial()`: một mô hình = một draw call. `aEmit` 0..1 cho
   đèn, cửa sổ (sáng dần khi tối); > 1 là luôn tự phát sáng với cường độ `aEmit − 1`. Đổi màn thì `view.drop()` trả bộ nhớ hình cũ.
@@ -165,6 +174,7 @@ npm run build              # gồm check-assets (+ sinh sw.js cho bản cài và
 npm run ui-check           # khi đụng ui/, main.ts, core/profile.ts — chơi qua mọi chức năng ở 3 cỡ màn hình (ONLY=mobile, PART=sea|meta chạy riêng) (.tmp/ui/)
 npm run fit-check          # khi đụng ui/, style.css, hub.css hoặc chữ trong src/data — 5 cỡ màn hình, ~475 cửa sổ chi tiết: nút nằm trọn màn hình,
                            # không khung nào phải cuộn, bấm ra ngoài là đóng (ONLY=740 chạy một cỡ) (.tmp/fit/)
+npm run lang-check         # khi thêm, đổi chữ — mọi câu tiếng Việt trong mã có bản tiếng Anh (UILANG=en npm run fit-check đo cả bản tiếng Anh, liệt kê câu còn sót)
 npm run visual-check       # khi đụng render/ui — xem ảnh trong .tmp/screenshots/
 npm run input-check        # khi đụng input/, core/ship.ts, phần lái trong core/game.ts
 npm run gallery            # khi đụng mô hình (.tmp/gallery/)

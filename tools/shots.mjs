@@ -32,7 +32,7 @@ async function page(w, h, touch = false) {
   const errors = [];
   p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   p.on("pageerror", (e) => errors.push(String(e)));
-  await p.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
+  await p.goto(`http://localhost:${PORT}/?gfx=${GFX}&lang=${process.env.UILANG ?? "vi"}`);
   await booted(p);
   await p.waitForTimeout(2500);
   return { p, errors };

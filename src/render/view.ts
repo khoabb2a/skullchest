@@ -23,7 +23,7 @@ import { FoeFx } from "./foefx";
 import { StormFx } from "./stormfx";
 import { HazardFx } from "./hazardfx";
 import { StormRing } from "./stormring";
-import { ArcLayer, TeleLayer, type ArcDef } from "./flatlayers";
+import { ArcLayer, GuideLayer, TeleLayer, type ArcDef } from "./flatlayers";
 import { arenaCrew } from "../data/trials";
 import type { UltId } from "../data/ultimates";
 import { Wake } from "./wake";
@@ -189,6 +189,7 @@ export class GameView {
   private raftMesh: THREE.InstancedMesh;
   private lootMeshes = new Map<number, THREE.Mesh>();
   private readonly tele = new TeleLayer();
+  private readonly guideLayer = new GuideLayer();
   private pulses: Pulse[] = [];
   private whale = makeWhale();
   private whaleT = 0;
@@ -229,6 +230,12 @@ export class GameView {
   /** Đang chọn thẻ: camera dời lên để tàu hiện ở nửa dưới màn hình, không bị bảng thẻ che. */
   lowerPlayer = false;
   private shiftK = 0;
+  /** Vệt dẫn đường cho người mới (ui/coach.ts đặt); null là không dẫn. */
+  guide: { x: number; z: number }[] | null = null;
+  /** Đang dạy bắn: góc bắn hiện rõ dù địch còn xa. */
+  arcHint = false;
+  /** Máy quay kịch tính (ui/cine.ts): điểm nhìn phụ, mức ngả về đó 0..1, phóng gần 0..1. */
+  private cine: { x: number; z: number; k: number; zoom: number } | null = null;
 
   constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
@@ -284,7 +291,7 @@ export class GameView {
 
     this.overlay = this.fx.scene;
     this.arcs.add(this.arcLayer.mesh);
-    this.overlay.add(this.arcs, this.tele.mesh);
+    this.overlay.add(this.arcs, this.tele.mesh, this.guideLayer.mesh);
     // nét cao vẽ mọi thứ trong một lượt (khử răng cưa một lần), lớp phủ nằm luôn trong cảnh
     if (HD) this.scene.add(this.overlay);
 
@@ -348,7 +355,7 @@ export class GameView {
   private fitCamera(): void {
     const { bufW, bufH, lowW, lowH, ps } = this.px;
     const asp = this.cssW / this.cssH;
-    const worldW = this.shot ? this.shot.w : Math.max(VIEW_W * Math.min(asp, 1.9), MIN_W);
+    const worldW = this.shot ? this.shot.w : Math.max(VIEW_W * Math.min(asp, 1.9), MIN_W) * (this.cine ? 1 - this.cine.zoom * this.cine.k : 1);
     this.worldW = worldW;
     // k: đơn vị thế giới trên một pixel thiết bị; khung pixel thấp phủ lowW×ps (≥ bufW) bắt đầu từ góc dưới trái
     const k = worldW / bufW;
@@ -357,6 +364,13 @@ export class GameView {
     Object.assign(this.camera, { left, right: left + lowW * ps * k, bottom, top: bottom + lowH * ps * k });
     this.camera.updateProjectionMatrix();
     this.fx.setLines(lowH);
+  }
+
+  /** Máy quay kịch tính: ngả dần về một điểm và phóng gần; null là trả về bám tàu. */
+  setCine(c: { x: number; z: number; k: number; zoom: number } | null): void {
+    const z0 = this.cine ? this.cine.zoom * this.cine.k : 0, z1 = c ? c.zoom * c.k : 0;
+    this.cine = c;
+    if (z0 !== z1) this.fitCamera();
   }
 
   /** Đặt khung hình dựng sẵn. snap: nhảy tới ngay, không trôi dần. */
@@ -523,7 +537,8 @@ export class GameView {
       return new THREE.Vector3(this.titleFocus.x - (land ? this.worldW * 0.17 : 0), 0, this.titleFocus.z + (land ? 1.0 : 5));
     }
     const groundH = (this.camera.top - this.camera.bottom) / Math.max(0.3, -this.camF.y);
-    return new THREE.Vector3(px + fwdX(a) * v * 0.35, 0, pz + fwdZ(a) * v * 0.35 - this.shiftK * groundH * 0.2);
+    const at = new THREE.Vector3(px + fwdX(a) * v * 0.35, 0, pz + fwdZ(a) * v * 0.35 - this.shiftK * groundH * 0.2), C = this.cine;
+    return C ? at.lerp(new THREE.Vector3(C.x, 0, C.z), C.k) : at;
   }
 
   /** Góc bắn quanh tàu người chơi; dựng lại khi lắp vũ khí mới hoặc tầm bắn đổi (thẻ Ống nhòm). */
@@ -927,11 +942,13 @@ export class GameView {
     // GDD: góc bắn chỉ hiện mờ khi có địch ở gần, góc nào sắp bắn thì sáng lên
     const near = state.ships.some((s) => s !== p && s.sinking === 0 && s.faction !== "player" && Math.hypot(s.x - p.x, s.z - p.z) < 16);
     // nền góc bắn luôn xanh nhạt (vàng pha trong không gian tuyến tính thành mảng xám); chỉ viền đổi vàng
-    for (const wpn of p.weapons) this.arcLayer.set(wpn.hardpointId, wpn.hasTarget, near, Math.min(1, dt * 8));
+    const rim = this.arcHint ? 0.5 + 0.18 * Math.sin(t * 6) : near ? 0.3 : 0;
+    for (const wpn of p.weapons) this.arcLayer.set(wpn.hardpointId, wpn.hasTarget, rim, Math.min(1, dt * 8));
+    this.guideLayer.update(this.guide, pv?.model.group.position ?? p, t, realDt);
 
     // camera theo tàu, nhìn trước theo hướng chạy, khoá theo lưới pixel để không rung hình
     const look = this.lookAt(pv?.model.group.position.x ?? p.x, pv?.model.group.position.z ?? p.z, p.a, p.v);
-    this.camTarget.lerp(look, 1 - Math.exp(-3 * Math.max(dt, realDt * (this.lowerPlayer || this.shiftK > 0.01 ? 1 : 0))));
+    this.camTarget.lerp(look, 1 - Math.exp(-(this.cine ? 5 : 3) * Math.max(dt, realDt * (this.cine || this.lowerPlayer || this.shiftK > 0.01 ? 1 : 0))));
     const tgt = this.camTarget.clone();
     const ca = tgt.dot(this.camR), cb = tgt.dot(this.camU), q = this.wpp;
     tgt.addScaledVector(this.camR, Math.round(ca / q) * q - ca).addScaledVector(this.camU, Math.round(cb / q) * q - cb);
@@ -1199,6 +1216,11 @@ export class GameView {
   /** Số draw call của khung vừa vẽ (để kiểm tra ngân sách hiệu năng). */
   get drawCalls(): number {
     return this.renderer.info.render.calls;
+  }
+
+  /** Độ phân giải game đang giữ được so với mức đủ nét (0..1), sau khi pace.ts tự hạ cho mượt. */
+  get sharp(): number {
+    return this.px instanceof HDRenderer ? this.px.pace.scale : 1;
   }
 }
 

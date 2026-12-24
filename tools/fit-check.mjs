@@ -5,8 +5,8 @@ import { mkdirSync } from "node:fs";
 import { booted, isShown, launch, richProfile, scanFit, serve, tapOutside, thinFrames } from "./ui-kit.mjs";
 
 const PORT = 4198, SIZES = [[740, 360], [667, 375], [932, 430], [800, 284], [568, 320]].filter(([w]) => !process.env.ONLY || process.env.ONLY === String(w));
-/** Cách vẽ để kiểm: nét cao (bản chính, mặc định) hoặc GFX=pixel cho bản nhẹ dự phòng. */
-const GFX = process.env.GFX ?? "hd";
+/** Cách vẽ để kiểm: nét cao (bản chính, mặc định) hoặc GFX=pixel cho bản nhẹ dự phòng. UILANG=en: đo bản tiếng Anh, liệt kê câu còn sót tiếng Việt. */
+const GFX = process.env.GFX ?? "hd", left = new Set();
 mkdirSync(".tmp/fit", { recursive: true });
 let bads = 0, seen = 0;
 const stop = await serve(PORT);
@@ -17,7 +17,7 @@ try {
     const fail = (name, msg) => { bads++; console.log(`  LỖI ${w}×${h} ${name}: ${msg}`); };
     p.on("pageerror", (e) => fail("trang", String(e).slice(0, 200)));
     if (GFX === "hd") await thinFrames(p);
-    await p.goto(`http://localhost:${PORT}/?coop=local&gfx=${GFX}`);
+    await p.goto(`http://localhost:${PORT}/?coop=local&gfx=${GFX}&lang=${process.env.UILANG ?? "vi"}`);
     await booted(p);
     await p.evaluate(() => localStorage.clear());
     await p.reload();
@@ -27,6 +27,7 @@ try {
     const see = async (name) => {
       await wait(330);
       const bad = await scanFit(p);
+      for (const s of await ev(() => [...(window.__rdl.speech?.missing ?? [])])) left.add(s);
       seen++;
       if (bad.length) fail(name, bad.slice(0, 5).join(" | "));
       await p.screenshot({ path: `.tmp/fit/${w}-${name}.png` });
@@ -71,6 +72,7 @@ try {
     await bld("market"); await see("market"); await pop(".offPic >> nth=1", "offer-pop"); await out("hubO", "#hubO .card", "market");
     await bld("tavern"); await see("tavern"); await pop(".offC.off", "officer-pop"); await pop(".offC.on", "officer-own"); await out("hubO", "#hubO .card", "tavern");
     await p.click("#setB"); await see("settings"); await out("setP", "#setP .card", "settings");
+    await p.click("#setB"); await p.click("#benchB"); await p.waitForFunction(() => !document.getElementById("benchO").hidden, null, { timeout: 120000 }); await wait(500); await see("bench"); await out("benchO", "#benchO .card", "bench");
     await p.click("#coopSideB"); await p.click("#coopNewB"); await wait(400); await ev(() => { document.getElementById("coopRow2").hidden = false; }); await see("coop"); await out("coopO", "#coopO .card", "coop");
     await ev(() => document.getElementById("setInstB").click()); await see("install"); await out("installO", "#installO .card", "install");
     await ev(() => window.__rdl.world()); await see("world"); await pop("#worldInfoB", "world-pop"); await out("worldCard", "#worldCard", "world"); await see("world-bare");
@@ -85,9 +87,11 @@ try {
     await ev(() => { document.getElementById("reviveO").hidden = true; document.getElementById("adO").hidden = false; }); await see("ad");
     await ev(() => { document.getElementById("adO").hidden = true; window.__rdl.start(false); }); await wait(500); await ev(() => { window.__rdl.state.stats.gold = 900; window.__rdl.end(); }); await wait(500); await see("runEnd");
     if (w === 740) await deep(p, fail, ev, wait);
+    for (const s of await ev(() => [...(window.__rdl.speech?.missing ?? [])])) left.add(s);
     await p.close();
   }
   await b.close();
+  if (left.size) { bads += left.size; console.log(`  LỖI còn ${left.size} câu chưa dịch:\n    ${[...left].join("\n    ")}`); }
 } finally {
   stop();
 }
@@ -156,7 +160,7 @@ async function deep(p, fail, ev, wait) {
   await ev(() => window.__rdl.popup("skins:"));
   for (let i = 0; i < 8; i++) { await p.locator("#popC .skinT").nth(i).click(); await measure(`skins-${i}`); }
   await p.keyboard.press("Escape");
-  for (let i = 0; i < 28; i++) { await ev((i) => { const R = window.__rdl; R.profile.quest.step = i; R.profile.quest.prog = 0; R.hub(); R.popup("quest:"); }, i); await wait(340); await settle(); await measure(`quest:${i + 1}`); }
+  for (let i = 0; i < 32; i++) { await ev((i) => { const R = window.__rdl; R.profile.quest.step = i; R.profile.quest.prog = 0; R.hub(); R.popup("quest:"); }, i); await wait(340); await settle(); await measure(`quest:${i + 1}`); }
   for (const id of await ev(() => window.__rdl.keys.stages)) { await ev((k) => { const R = window.__rdl; R.unlock("9-9"); R.map(k); }, id); await settle(); await measure(`stage:${id}`); await ev(() => document.getElementById("stageInfoB").click()); await measure(`stage-info:${id}`); await p.keyboard.press("Escape"); }
   await wait(50);
   seen += n;

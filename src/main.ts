@@ -13,9 +13,11 @@ import { applyCommand, dungeonRunsLeft, featureOpen, currentStage, loadoutFromPr
 import { STAGES, nextStage, stageById } from "./data/stages";
 import { currentQuest, questDone, questProgress, questTarget } from "./core/quests";
 import { stageCounts } from "./core/result";
-import { emptyInput, type GameEvent, type GameState, type Loadout, type Ship } from "./core/state";
+import { emptyInput, type GameEvent, type GameState, type Loadout, type PlayerInput, type Ship } from "./core/state";
+import { combatPower } from "./core/power";
 import { Playback, quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/replay";
 import { BALANCE } from "./data/balance";
+import { BOSS_TITLE } from "./data/foes";
 import { ULT, ULT_INFO } from "./data/ultimates";
 import { HAZARD_INFO } from "./data/hazards";
 import { ACHIEVEMENTS, ENDLESS } from "./data/meta";
@@ -36,6 +38,11 @@ import { WEAPONS } from "./data/weapons";
 import { InputManager } from "./input/input";
 import { loadNumber, loadText, saveText } from "./platform/storage";
 import { GameView, type Snapshot } from "./render/view";
+import { Bench, benchState, benchStep, deviceName } from "./platform/bench";
+import { benchHtml, copyText } from "./ui/bench";
+import { notePlay, playRows, playText, stamp } from "./platform/playlog";
+import { Cine } from "./ui/cine";
+import { Coach } from "./ui/coach";
 import { Hud } from "./ui/hud";
 import { HubScreen } from "./ui/hub";
 import { bigStars, bindDrops, briefChips, currentChapter, endReport, goalText, MapScreen, showChoice, showStarter, showTrade, stageEndHtml, WorldScreen } from "./ui/screens";
@@ -51,6 +58,7 @@ import { shipArtName } from "./ui/shipArt";
 import { mountScene } from "./ui/maps";
 import { canInstall, enterFullscreen, fullscreenAvailable, initPwa, isStandalone, showInstall } from "./ui/pwa";
 import { REGIONS } from "./data/regions";
+import { big, LANG, switchLang } from "./i18n/lang";
 import { crashed, fallBack, HD, watchCrash } from "./render/gfx";
 import { placeHome } from "./ui/homeHd";
 import { mountIconDefs } from "./ui/iconsHd";
@@ -65,6 +73,9 @@ if (HD) {
 // cập mạn tàu buôn lưu động thì dừng để mua bán) → báo cáo cuối chuyến → Hang ổ.
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+// tiếng Anh: nạp bản dịch rồi dịch cả trang trước khi dựng gì (i18n/dom.ts); tiếng Việt là bản gốc, không phải làm gì
+const speech = LANG === "vi" ? null : await (await import("./i18n/dom")).speak(LANG);
 
 addEventListener("error", (e) => {
   const b = $("err");
@@ -165,6 +176,29 @@ function say(msg: string): void {
   msgTimer = window.setTimeout(() => ($("hubMsg").textContent = ""), 2200);
 }
 
+const coach = new Coach(profile);
+const cine = new Cine();
+/** Boss đã gặp trên máy này: lần sau màn ra mắt ngắn lại. */
+const metBoss = new Set((loadText("bosses") ?? "").split(",").filter(Boolean));
+let bossFell = { x: 0, z: 0 };
+const isBoss = (s: Ship): boolean => !!s.cls.boss || !!s.cls.carrier || s.cls.ai === "twin" || s.cls.id === "navy_admiral" || s.cls.id === "kraken";
+
+/** Chỗ boss đang đứng (boss đôi: giữa hai chiếc). */
+function bossSpot(): { x: number; z: number } | null {
+  const B = state.ships.filter((s) => s.sinking === 0 && isBoss(s)), K = state.happen.kraken;
+  if (B.length) return { x: B.reduce((a, s) => a + s.x, 0) / B.length, z: B.reduce((a, s) => a + s.z, 0) / B.length };
+  return K ? { x: K.x, z: K.z } : null;
+}
+
+function bossIntro(id: string): void {
+  const met = metBoss.has(id);
+  metBoss.add(id);
+  saveText("bosses", [...metBoss].join(","));
+  // đang chọn thẻ thì không giành màn hình: báo bằng chữ như thường
+  if (state.choice) return hud.toast(`${SHIPS[id]?.name ?? "Boss"} xuất hiện!`, 2.6, true);
+  cine.intro(SHIPS[id]?.name ?? "Boss", BOSS_TITLE[id] ?? "", bossSpot, met, !coop);
+  sfx.bossIn();
+}
 const hub = new HubScreen(
   () => profile,
   runCommand,
@@ -207,7 +241,7 @@ function updateQuestHud(dt: number): void {
   if (questT > 0) return;
   questT = 0.25;
   const q = state.stage ? currentQuest(profile) : null;
-  const atSea = !!q && (q.where === "sea" || q.kind === "play" || (q.kind === "win" && q.stage === state.stage?.def.id));
+  const atSea = !!q && !coach.leading && (q.where === "sea" || q.kind === "play" || (q.kind === "win" && q.stage === state.stage?.def.id));
   if (!q || !atSea) {
     hud.setQuest(null, false, null);
     return;
@@ -299,7 +333,7 @@ let force3d = false;
 function hideOverlays(): void {
   force3d = false;
   Pop.close();
-  for (const id of ["titleO", "starterO", "homeO", "hubO", "worldO", "mapO", "endO", "stageEndO", "pauseO", "tradeO", "installO", "setP", "coopO", "reviveO", "adO"]) $(id).hidden = true;
+  for (const id of ["titleO", "starterO", "homeO", "hubO", "worldO", "mapO", "endO", "stageEndO", "pauseO", "tradeO", "installO", "setP", "coopO", "reviveO", "adO", "benchO"]) $(id).hidden = true;
   $("titleO").classList.remove("back");
   $("starterBox").innerHTML = $("hubBody").innerHTML = "";
   showChoice(null, pickCard);
@@ -612,6 +646,8 @@ function openBattle(goal: string): void {
   const q = currentQuest(profile);
   questDoneId = q && questDone(profile, q) ? q.id : "";
   questT = 0;
+  coach.begin(state, profile.campaign.stars[state.stage!.def.id] === undefined);
+  fpsT = fpsN = 0;
 }
 
 /** Thân bảng kết quả: các món rơi bấm được để xem chỉ số. */
@@ -654,7 +690,7 @@ function showEndlessEnd(): void {
   $("stageEndO").classList.toggle("won", best);
   $("seStars").innerHTML = "";
   $("seWhy").textContent = "";
-  endBody(chips(chip("star", score.toLocaleString("vi-VN"), "điểm", "main"), chip("foe", wave, "đợt"), chip("trophy", short(profile.meta.endless.best), "kỷ lục")) + stageEndHtml(S.def, r.report ?? null), r.report ?? null);
+  endBody(chips(chip("star", big(score), "điểm", "main"), chip("foe", wave, "đợt"), chip("trophy", short(profile.meta.endless.best), "kỷ lục")) + stageEndHtml(S.def, r.report ?? null), r.report ?? null);
   trialBackButton("endless");
   $("seAgainB").onclick = () => sail("endless");
   $("stageEndO").hidden = false;
@@ -675,8 +711,80 @@ function trialBackButton(tab: TrialTab): void {
   };
 }
 
+/** Đo máy: dựng một trận đông, tàu tự lượn, đếm khung hình (platform/bench.ts). Đang đo thì tấm #benchRun phủ kín, chỉ bấm được nút dừng. */
+let bench: Bench | null = null;
+function runBench(): void {
+  hub.close();
+  recorder = null;
+  state = benchState();
+  view.titleFocus = null;
+  view.setShot(null);
+  view.setWorld(state, {});
+  snapshot();
+  input.clear();
+  hideOverlays();
+  hud.clearToasts();
+  hud.setUltimate(state.baseCls.ultimate ?? null);
+  hud.show(true);
+  coach.rest();
+  view.guide = null;
+  view.arcHint = false;
+  hud.guideMark = null;
+  hud.lift = 0;
+  mode = "play";
+  acc = 0;
+  bench = new Bench();
+  $("benchRun").hidden = false;
+}
+
+function benchFrame(dt: number, real: number): void {
+  acc += dt;
+  while (acc >= DT) {
+    acc -= DT;
+    snapshot();
+    benchStep(state);
+    handleEvents(state.events);
+    if (mode !== "play") return endBench(false);
+  }
+  view.render(state, prev, acc / DT, dt);
+  hud.update(state, dt, (x, y, z) => view.project(x, y, z));
+  $("benchN").textContent = String(bench!.left);
+  if (bench!.push(real)) endBench(true);
+}
+
+function endBench(done: boolean): void {
+  const B = bench!;
+  bench = null;
+  $("benchRun").hidden = true;
+  cine.stop();
+  hud.show(false);
+  sfx.engineOff();
+  toHub();
+  if (!done) return;
+  const r = B.result(), D = deviceName(view.renderer.getContext()), sharp = view.sharp, rows = playRows().length;
+  const text = [`RDL ${stamp()} ${D.os} · ${D.gpu} · ${innerWidth}x${innerHeight}@${devicePixelRatio}`, `TB ${r.fps.toFixed(1)} · 1% ${r.low.toFixed(0)} · dài nhất ${r.worst.toFixed(0)}ms · nét ${Math.round(sharp * 100)}% · ${HD ? "hd" : "nhẹ"} · mở ${(bootMs / 1000).toFixed(1)}s`, playText()].filter(Boolean).join("\n");
+  $("benchC").innerHTML = benchHtml(r, sharp, D.gpu, text, rows);
+  $("benchX").onclick = () => ($("benchO").hidden = true);
+  $("benchAgainB").onclick = () => runBench();
+  $("benchCopyB").onclick = async () => say((await copyText($("benchT"))) ? "Đã chép, dán vào tin nhắn là được" : "Máy không cho chép: chụp màn hình giúp nhé");
+  $("benchO").hidden = false;
+}
+
+/** Ghi trận vừa xong vào nhật ký chơi thử (chỉ trong máy). */
+function logPlay(): void {
+  const S = state.stage!, s = profile.ships[profile.ship];
+  notePlay({
+    d: stamp(), stage: S.def.id, ship: `${profile.ship}${s?.level ?? 1}${s?.branch ?? ""}`, power: combatPower(state.loadout), want: S.def.power, won: S.result === "won",
+    sec: Math.round(S.doneAt || state.t), sunk: state.stats.timesSunk, hp: Math.round(100 * S.hpAtEnd), lv: state.level, ult: state.ult.used, fps: fpsN ? Math.round(fpsN / fpsT) : 0,
+  });
+}
+/** Đếm khung hình của trận đang chơi. */
+let fpsT = 0;
+let fpsN = 0;
+
 /** Kết thúc màn: cộng thưởng qua lệnh finishStage, hiện sao và phần thưởng. */
 function showStageEnd(): void {
+  logPlay();
   mode = "end";
   hideOverlays();
   hud.show(false);
@@ -790,7 +898,8 @@ function toTitle(): void {
 }
 
 function toHub(): void {
-  if (needStarter(toHub)) return;
+  // lần đầu: chọn tàu xong vào thẳng trận 1-1 (có dẫn tay), xem trạm sau
+  if (needStarter(() => sail("1-1"))) return;
   mode = "hub";
   runCommand({ t: "dailyCheck", date: localDate() });
   titleWorld();
@@ -826,7 +935,7 @@ function showEnd(): void {
     S.treasures ? chip("map", S.treasures, "kho báu bí mật") : "", chip("crate", S.biggestHaul, "chuyến hàng lớn nhất"), chip("skull", S.timesSunk, "số lần nổ tàu"), chip("star", S.wantedPeak, "truy nã cao nhất"), chip("xp", state.level, "cấp trong chuyến"),
   );
   $("endR").innerHTML = endReport(report);
-  $("endG").innerHTML = `${ic("coin")} ${g.toLocaleString("vi-VN")}`;
+  $("endG").innerHTML = `${ic("coin")} ${big(g)}`;
   $("endN").textContent = (report?.best ? "Kỷ lục mới! · " : before ? `Kỷ lục ${short(Math.max(before, profile.best))} vàng · ` : "") + rank[1];
   hud.show(false);
   $("endO").hidden = false;
@@ -834,6 +943,7 @@ function showEnd(): void {
 }
 
 function togglePause(): void {
+  if (bench) return endBench(false);
   if (coop?.ls) {
     hud.toast("Đang chơi chung: không tạm dừng được", 1.4);
     return;
@@ -1124,6 +1234,7 @@ function handleEvents(events: GameEvent[]): void {
         view.spawnFx("bigExplosion", e.x, 0.4, e.z);
         view.addShake(0.25);
         const s = state.ships.find((o) => o.id === e.shipId);
+        if (s && isBoss(s)) bossFell = { x: e.x, z: e.z };
         if (s && s === state.ally) {
           if (isGuest()) {
             hud.clearToasts();
@@ -1263,6 +1374,7 @@ function handleEvents(events: GameEvent[]): void {
         break;
       }
       case "krakenDead":
+        bossFell = { x: e.x, z: e.z };
         view.spawnFx("bigExplosion", e.x, 0.8, e.z);
         view.pulse(e.x, e.z, 7, 0xffd166, 1.2);
         view.addShake(0.6);
@@ -1276,9 +1388,10 @@ function handleEvents(events: GameEvent[]): void {
       case "wave":
         sfx.horn(0.9);
         if (state.stage?.def.kind === "boss") {
-          const id = state.stage.def.waves?.[e.n - 1]?.[0] ?? "";
-          hud.toast(e.n === 1 ? `${SHIPS[id]?.name ?? "Boss"} xuất hiện!` : "Viện binh tới!", 2.6, true);
-        } else if (state.stage?.def.kind === "duel" || state.stage?.def.kind === "goldrush") break;
+          if (e.n === 1) bossIntro((state.stage.def.waves?.[0]?.[0] ?? "").split("*")[0]!);
+          else hud.toast("Viện binh tới!", 2.6, true);
+        } else if (state.stage?.def.kind === "endless" && state.ships.some((s) => isBoss(s) && s.sinking === 0)) bossIntro(state.ships.find((s) => isBoss(s) && s.sinking === 0)!.cls.id);
+        else if (state.stage?.def.kind === "duel" || state.stage?.def.kind === "goldrush") break;
         else hud.toast(e.n === e.total ? `Đợt cuối ${e.n}/${e.total}!` : e.total ? `Đợt ${e.n}/${e.total} tới!` : `Đợt ${e.n} tới!`, 2.4, true);
         break;
       case "towerDown":
@@ -1290,8 +1403,21 @@ function handleEvents(events: GameEvent[]): void {
         break;
       case "stageEnd":
         hud.clearToasts();
-        hud.toast(e.won ? "THẮNG!" : e.reason === "Hết giờ" ? "Hết giờ!" : "Thua màn", 2.2, true);
+        cine.banner(e.won ? "THẮNG!" : e.reason === "Hết giờ" ? "HẾT GIỜ" : "THUA MÀN", e.won);
         if (e.won) sfx.level();
+        // cú kết liễu boss: quay chậm, phóng gần, nổ dây chuyền tại chỗ nó gục
+        if (e.won && state.stage?.def.kind === "boss" && !coop) {
+          const at = bossFell;
+          let next = 0.05;
+          cine.kill(at, (t) => {
+            if (t < next || t > 1.3) return;
+            next = t + 0.16;
+            const a = Math.random() * 6.3, r = Math.random() * 2.6;
+            view.spawnFx("bigExplosion", at.x + Math.cos(a) * r, 0.5 + Math.random(), at.z + Math.sin(a) * r);
+            view.addShake(0.3);
+            sfx.boom(0.9);
+          });
+        }
         break;
       case "end":
         if (coop?.ls) showCoopEnd();
@@ -1353,6 +1479,13 @@ $("musB").onclick = $("setMusB").onclick = () => {
   paintAudio();
 };
 paintAudio();
+// đổi ngôn ngữ: nút ở màn đầu và trong Cài đặt, ghi tên ngôn ngữ kia bằng chính tiếng đó
+$("langB").innerHTML = `${ic("globe")}<b>${LANG === "vi" ? "EN" : "VI"}</b>`;
+$("langB").setAttribute("aria-label", LANG === "vi" ? "English" : "Tiếng Việt");
+$("langB2").querySelector("small")!.textContent = LANG === "vi" ? "English" : "Tiếng Việt";
+$("langB").onclick = $("langB2").onclick = switchLang;
+$("benchB").onclick = () => runBench();
+$("benchStopB").onclick = () => bench && endBench(false);
 $("logB").onclick = () => {
   $("setP").hidden = true;
   hub.questOn();
@@ -1416,6 +1549,7 @@ dismissable([
   { id: "reviveO", close: stay },
   { id: "installO", card: ".card", close: () => $("instLaterB").click() },
   { id: "popO", card: ".card", close: () => Pop.close() },
+  { id: "benchO", card: ".card", close: () => ($("benchO").hidden = true) },
   { id: "setP", card: ".card", close: () => ($("setP").hidden = true) },
   { id: "coopO", card: ".card", close: () => ($("coopO").hidden = true) },
   { id: "hubO", card: ".card", close: () => hub.close() },
@@ -1470,6 +1604,8 @@ addEventListener("resize", () => {
 let acc = 0;
 let frameNo = 0;
 let last = performance.now();
+/** Mở game mất bao lâu (ms), cho phần đo máy. */
+let bootMs = 0;
 const DT = BALANCE.fixedDt;
 /** Đang quay phim (tools/film.mjs): vòng lặp thật dừng, khung hình do xưởng phim gọi. */
 let filming = false;
@@ -1483,6 +1619,25 @@ function moodNow(): Mood | null {
   return `r${S ? (regionOfChapter(S.def.chapter)?.id ?? 1) : 1}` as Mood;
 }
 
+/** Đang ở trong trận; rời trận thì cất luôn màn kịch tính còn dở. */
+function playing(): boolean {
+  if (mode === "play") return true;
+  if (mode !== "pause" && mode !== "trade") {
+    cine.stop();
+    view.setCine(null);
+  }
+  return false;
+}
+
+/** Một bước mô phỏng của trận đang chơi một mình. */
+function advance(raw: PlayerInput): void {
+  snapshot();
+  const inp = quantize(raw);
+  recorder?.input(inp);
+  step(state, inp, DT);
+  handleEvents(state.events);
+}
+
 function engineHum(): void {
   const me = myShip();
   sfx.engine(me.sinking > 0 || !me.alive ? 0 : me.v / Math.max(1, me.cls.maxSpeed));
@@ -1493,8 +1648,9 @@ function frame(now: number): void {
   // hẹn khung sau ngay từ đầu: một lỗi vẽ lẻ không làm đứng cả game
   requestAnimationFrame(frame);
   // mốc giờ của khung hình có thể lùi (vừa nghẽn lâu, vừa quay lại thẻ): không để thời gian âm làm hiệu ứng phình ngược
-  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
+  const real = (now - last) / 1000, dt = Math.max(0, Math.min(0.1, real));
   last = now;
+  if (bench && mode === "play") return benchFrame(dt, real);
   // màn chờ nhảy không gian: trận đã dựng nhưng chưa chạy; chỉ vẽ cảnh 3D khi màn chờ bắt đầu mờ đi
   if (warp.active) {
     warp.tick(now);
@@ -1506,21 +1662,21 @@ function frame(now: number): void {
   }
   playMusic(moodNow());
   if (mode !== "play") sfx.engineOff();
+  // nhịp trận: chậm lại lúc chọn thẻ, lúc boss ra mắt, lúc kết liễu boss
+  const C = playing() ? cine.step(dt) : null, pace = (state.choice ? CARD_RULES.slowMo : 1) * (C?.scale ?? 1);
+  if (C) view.setCine(C.cam);
   if (mode === "play" && coop?.ls) coopFrame(dt);
   else if (mode === "play") {
     // đang chọn thẻ: thời gian chậm lại nhưng vẫn lái được
-    acc += dt * (state.choice ? CARD_RULES.slowMo : 1);
+    acc += dt * pace;
     while (acc >= DT) {
       acc -= DT;
-      snapshot();
-      const inp = quantize(input.read());
-      recorder?.input(inp);
-      step(state, inp, DT);
-      handleEvents(state.events);
+      advance(input.read());
       if (mode !== "play") break;
     }
   }
   if (mode === "play") {
+    if (real < 0.25) (fpsT += real), fpsN++;
     engineHum();
     if (state.choice !== shownChoice) {
       shownChoice = state.choice;
@@ -1528,6 +1684,8 @@ function frame(now: number): void {
       input.cardKeys = !!state.choice;
     }
   }
+  if (mode === "hub" || (mode === "end" && !$("stageEndO").hidden)) coach.hub(profile, dt, mode, hub.sheet ?? "");
+  else if (mode !== "play") coach.rest();
   // màn đầu, trạm nhà, tinh đồ, bản đồ chương là cảnh động 2D phủ kín: không vẽ cảnh 3D phía sau (đỡ tốn pin)
   const live3d = HD && !force3d && (mode === "title" || mode === "starter" || mode === "hub");
   if (live3d) {
@@ -1541,12 +1699,22 @@ function frame(now: number): void {
   else {
     const alpha = mode === "play" ? acc / DT : 1;
     view.lowerPlayer = mode === "play" && !!state.choice;
-    view.render(state, prev, alpha, mode === "pause" || mode === "trade" ? 0 : dt * (mode === "play" && state.choice ? CARD_RULES.slowMo : 1), mode === "pause" || mode === "trade" ? 0 : dt);
+    view.render(state, prev, alpha, mode === "pause" || mode === "trade" ? 0 : dt * (mode === "play" ? pace : 1), mode === "pause" || mode === "trade" ? 0 : dt);
   }
   if (mode === "play" || mode === "trade") {
     updateQuestHud(dt);
     hud.update(state, dt, (x, y, z) => view.project(x, y, z), myShip());
   }
+  if (mode === "play" && !coop) coachFrame(dt);
+}
+
+/** Dẫn tay người mới trong trận một mình: viên chữ, bàn tay, vệt sáng, nhãn cần sáng. */
+function coachFrame(dt: number): void {
+  const g = coach.play(state, dt, (x, y, z) => view.project(x, y, z));
+  view.guide = g.path;
+  view.arcHint = g.arcs;
+  hud.guideMark = g.mark;
+  hud.lift = coach.talking ? 54 : 0;
 }
 if (!HD) {
   mountScene($("titleScene"));
@@ -1581,11 +1749,14 @@ void Promise.race([HD ? Promise.all([document.fonts.ready, new Promise((r) => re
   .then(() => {
     $("bootO").classList.add("off");
     setTimeout(() => $("bootO").remove(), 400);
+    bootMs = performance.now();
   });
 
 // Dùng cho tools/visual-check.mjs và tools/ui-check.mjs
 Object.assign(window, {
   __rdl: {
+    /** Bộ dịch đang chạy (null = tiếng Việt); `speech.missing` là các câu chưa có bản dịch đã gặp. */
+    speech,
     get state() {
       return state;
     },
@@ -1627,14 +1798,12 @@ Object.assign(window, {
     },
     /** Kiểm thử: chạy nhanh trận thêm một số giây (không vẽ), dừng sớm khi điều kiện đúng. */
     fast: (sec: number, until?: (s: GameState) => boolean) => {
-      for (let i = 0; i < sec * 30 && mode === "play" && !until?.(state); i++) {
-        snapshot();
-        const inp = quantize(emptyInput());
-        recorder?.input(inp);
-        step(state, inp, DT);
-        handleEvents(state.events);
-      }
+      for (let i = 0; i < sec * 30 && mode === "play" && !until?.(state); i++) advance(emptyInput());
       return state.t;
+    },
+    /** Kiểm thử: chạy một bước trận với đầu vào cho trước (thiếu phần nào thì phần đó để trống). */
+    drive: (inp: Partial<PlayerInput>) => {
+      if (mode === "play") advance({ ...emptyInput(), ...inp });
     },
     /** Kiểm thử: thả một tàu (theo id dòng tàu) cạnh tàu ta; mẫu hạm kèm khoang phóng. */
     spawnNear: (id: string, dx = 8, dz = 6) => {
@@ -1658,16 +1827,26 @@ Object.assign(window, {
       state = play.state;
       recorder = null;
       openBattle(goalText(stageById(log.stage!)!));
+      let due = 1;
       return (draw = true): boolean => {
-        snapshot();
-        if (!play.next()) return false;
-        handleEvents(state.events);
+        // quay chậm (boss ra mắt, kết liễu): vài khung phim mới tới một bước trận
+        const C = draw ? cine.step(DT) : { scale: 1, cam: null };
+        view.setCine(C.cam);
+        due += C.scale;
+        if (due >= 1) {
+          due -= 1;
+          snapshot();
+          if (!play.next()) return false;
+          handleEvents(state.events);
+          if (!draw) cine.stop();
+        }
         if (mode !== "play") return false;
         if (draw) {
           playMusic(moodNow());
           engineHum();
-          view.render(state, prev, 1, DT);
+          view.render(state, prev, C.scale < 1 ? due : 1, DT * C.scale, DT);
           hud.update(state, DT, (x, y, z) => view.project(x, y, z), myShip());
+          coachFrame(DT);
         }
         return true;
       };
