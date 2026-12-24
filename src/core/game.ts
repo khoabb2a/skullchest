@@ -15,9 +15,9 @@ import { hitter, stepStrikes, stepUltimate } from "./ultimate";
 import { setupHazard, stageHazard, stepHazard, stormOn } from "./hazard";
 import { setupDrones, stepDrones } from "./drones";
 import { stepCarriers } from "./carrier";
-import { stepBoss } from "./bosses";
+import { catchFall, stepBoss } from "./bosses";
 import { stepEvoSkills, truceHeading, useEvoSkill } from "./evoskills";
-import { bindFire, stepBeams, stepFoe } from "./foes";
+import { bindFire, stepArcs, stepBeams, stepFoe, stepTethers } from "./foes";
 import { foeScale } from "../data/foes";
 import { ARENA } from "../data/trials";
 import { stepAffix, stepRing, stepRival } from "./rivals";
@@ -89,6 +89,8 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     strikes: [],
     beams: [],
     boss: null,
+    tethers: [],
+    arcs: [],
     ring: stage?.kind === "duel" ? { r: ARENA.ring.from, tick: 0, warned: false } : null,
     foe: stage ? foeScale(stage.foePower ?? stage.power) : { hp: 1, dmg: 1 },
     hazard: { id: null, next: 0, storm: 0, warned: false, zones: [] },
@@ -176,11 +178,13 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   stepMines(state, dt, onHit);
   stepStrikes(state, dt, onHit);
   stepBeams(state, dt, onHit);
+  stepArcs(state, dt, onHit);
+  stepTethers(state, dt);
   for (const s of state.ships) {
     stepShield(state, s, dt);
     stepStatuses(s, dt);
     if (s.affix) stepAffix(s, dt);
-    if (s.alive && s.sinking === 0 && s.hp <= 0) sinkShip(state, s);
+    if (s.alive && s.sinking === 0 && s.hp <= 0 && !catchFall(state, s)) sinkShip(state, s);
   }
   stepSinking(state, dt);
   stepLoot(state, dt);

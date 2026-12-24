@@ -4,6 +4,7 @@ import { fwdX, fwdZ, rightX, rightZ } from "../core/math";
 import type { GameState, Ship } from "../core/state";
 import { BALANCE } from "../data/balance";
 import { SHIPS } from "../data/ships";
+import { KING } from "../data/foes";
 import { WEAPONS } from "../data/weapons";
 import type { LootKind } from "../data/types";
 import { Builder } from "./builder";
@@ -19,6 +20,7 @@ import { engineColor, engineMounts, fighterGeometry, hullLength, makeLoot, makeS
 import { TurretLayer } from "./turrets";
 import { UltFx } from "./ultfx";
 import { FoeFx } from "./foefx";
+import { StormFx } from "./stormfx";
 import { HazardFx } from "./hazardfx";
 import { StormRing } from "./stormring";
 import { ArcLayer, TeleLayer, type ArcDef } from "./flatlayers";
@@ -169,6 +171,8 @@ export class GameView {
   private hazardFx: HazardFx;
   private readonly stormRing: StormRing;
   private foeFx: FoeFx;
+  /** Hiệu ứng địch chương 5–6: dây sét, xích móc, mìn, vành khiên. main.ts gọi thẳng các sự kiện. */
+  readonly storm: StormFx;
   private deepCol: number = PAL.deep;
   /** Drone hộ tống: một InstancedMesh, vị trí vẽ đuổi theo vị trí lõi cho mượt. */
   private droneMesh: THREE.InstancedMesh;
@@ -303,6 +307,7 @@ export class GameView {
     this.hazardFx = new HazardFx(this.world, this.overlay, this.sparks, this);
     this.stormRing = new StormRing(this.overlay, this.sparks);
     this.foeFx = new FoeFx(this.world, this.overlay, this.sparks, this);
+    this.storm = new StormFx(this.world, this.overlay, this.sparks, this);
     const db = new Builder();
     db.cyl(0.26, 0.2, 0.1, 8, 0x5c6a8e);
     db.cyl(0.12, 0.16, 0.12, 8, PAL.plasma, { y: 0.1 }, 2.0);
@@ -449,6 +454,8 @@ export class GameView {
     };
     walk(state.stage?.def);
     if (state.stage) for (const id of ["navy_patrol", "merchant"]) ids.add(id);
+    if (ids.has("storm_twins")) ids.add("storm_twin_b");
+    if (ids.has("storm_king")) for (const id of KING.call.ids) ids.add(id);
     for (const id of ids) {
       const c = SHIPS[id]!;
       if (c.model !== "kraken" && c.model !== "tentacle" && c.model !== "tower" && c.model !== "fighter") makeShip(c);
@@ -714,8 +721,15 @@ export class GameView {
       g.rotation.y = a;
       g.rotation.z = Math.sin(t * 1.7 + v.phase) * 0.045 + sink * 0.45;
       g.rotation.x = Math.sin(t * 2.1 + v.phase) * 0.025 - sink * 0.2;
+      // Song Sinh đang gục: nghiêng hẳn, trôi lềnh bềnh sát mặt phẳng, động cơ tắt
+      const down = state.boss?.kind === "twins" && state.boss.down === s.id;
+      if (down) {
+        g.position.y -= 0.16;
+        g.rotation.z += 0.42;
+        g.rotation.x += 0.14;
+      }
       // vừa hồi sinh (miễn thương): nhấp nháy
-      g.visible = !((s === pl || s === state.ally) && sink > 2.5) && !(s.invuln > 0 && Math.floor(t * 12) % 2 === 0);
+      g.visible = !((s === pl || s === state.ally) && sink > 2.5) && !(s.invuln > 0 && !down && Math.floor(t * 12) % 2 === 0);
       if (s === pl) {
         const key = state.cargo.join(",");
         if (key !== v.cargoKey) {
@@ -732,7 +746,9 @@ export class GameView {
       }
       // lửa động cơ: hạt sáng phun ra sau từ từng miệng phun (màu theo phe), dài và dày hơn khi chạy nhanh
       v.wakeAcc += dt;
-      if (this.hd && sink === 0 && v.engines.length && g.visible) {
+      if (down) {
+        // không lửa động cơ
+      } else if (this.hd && sink === 0 && v.engines.length && g.visible) {
         const thr = Math.min(1, s.v / 5), ca = Math.cos(a), sa = Math.sin(a), gp = g.position;
         v.engines.forEach((m, i) => {
           const wx = gp.x + m.x * ca + m.z * sa, wz = gp.z - m.x * sa + m.z * ca, wy = gp.y + m.y;
@@ -789,6 +805,7 @@ export class GameView {
     this.hazardFx.update(state, t, dt);
     this.stormRing.update(state, t, dt);
     this.foeFx.update(state, (id) => this.ships.get(id)?.model.group ?? null, t, dt);
+    this.storm.update(state, (id) => this.ships.get(id)?.model.group ?? null, t, dt);
     let dn = 0;
     for (const d of state.drones) {
       let v = this.dronePos.get(d.id);

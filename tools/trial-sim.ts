@@ -32,7 +32,7 @@ if (want("dg")) {
 }
 if (want("tw")) {
   console.log("\nTháp Vực Thẳm (đúng lực chiến gợi ý, một mạng):");
-  for (const f of [1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 13, 14, 15, 20, 21, 22, 24, 25, 33, 36, 39, 40, 50, 51, 60, 75, 85, 100]) row(`tw-${f}`, towerPower(f), 1);
+  for (const f of [1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 13, 14, 15, 20, 21, 22, 24, 25, 33, 36, 39, 40, 50, 51, 60, 65, 70, 75, 85, 100]) row(`tw-${f}`, towerPower(f), 1);
 }
 if (want("bh")) {
   console.log("\nSăn boss (hồi sinh một lần):");

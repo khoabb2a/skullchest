@@ -140,11 +140,11 @@ class ChapterLive extends Live {
   protected draw(dt: number): void {
     const g = this.g, t = this.t;
     g.clearRect(0, 0, MW, MH);
-    mist(g, t, MW, MH, ["#2a5ad0", "#2a9a4a", "#7a3ad0", "#6a2ad8"][this.chapter - 1] ?? "#3a3ad0");
+    mist(g, t, MW, MH, ["#2a5ad0", "#2a9a4a", "#7a3ad0", "#6a2ad8", "#a86a1a", "#b02a9a"][this.chapter - 1] ?? "#3a3ad0");
     this.stars?.draw(g, t);
     dust(g, t, MW, MH);
     this.comet.draw(g, t, dt);
-    if (this.chapter === 4) this.storm(g, t, dt);
+    if (this.chapter >= 4) this.storm(g, t, dt);
     if (this.chapter === 2) for (const [i, [x, y]] of ([[24, 24], [36, 52], [64, 60], [86, 44], [56, 86], [14, 74]] as const).entries()) this.spark(g, t, i, (x / 100) * MW, (y / 100) * MH);
     if (this.chapter === 3) {
       const e = 0.35 + 0.3 * Math.sin(t * 1.1);
@@ -163,7 +163,7 @@ class ChapterLive extends Live {
     this.traffic(g, t);
     // boss cuối chương rực lên theo nhịp
     const bn = this.P[this.P.length - 1]!;
-    glow(g, bn[0], bn[1], 46, ["#d02a3a", "#5aff8a", "#9a4aff", "#b070ff"][this.chapter - 1] ?? "#d02a3a", 0.2 + 0.2 * Math.max(0, Math.sin(t * 1.6)));
+    glow(g, bn[0], bn[1], 46, ["#d02a3a", "#5aff8a", "#9a4aff", "#b070ff", "#ffc23a", "#ffe45a"][this.chapter - 1] ?? "#d02a3a", 0.2 + 0.2 * Math.max(0, Math.sin(t * 1.6)));
     if (this.here) this.myShip(g, t, dt);
   }
 

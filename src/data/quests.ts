@@ -72,4 +72,9 @@ export const QUESTS: QuestDef[] = [
   { id: "q_win310", kind: "win", n: 1, stage: "3-10", text: "Hạ Quái Xúc Tu (3-10)", short: "Hạ Quái Xúc Tu", where: "map", reward: { rubies: 30 } },
   { id: "q_duel", kind: "duels", n: 1, text: "Thắng một trận Đấu trường (mở ở cấp 20)", short: "Thắng đấu trường", where: "arena", reward: { rubies: 20 } },
   { id: "q_win410", kind: "win", n: 1, stage: "4-10", text: "Hạ Pháo Đài Sấm (4-10)", short: "Hạ Pháo Đài Sấm", where: "map", reward: { rubies: 50 }, gear: 3 },
+  // chương 5–6
+  { id: "q_win52", kind: "win", n: 1, stage: "5-2", text: "Cắt đứt Lưới Sét (5-2)", short: "Thắng 5-2", where: "map", reward: { gold: 1500 } },
+  { id: "q_win510", kind: "win", n: 1, stage: "5-10", text: "Hạ Song Sinh Sấm Sét (5-10)", short: "Hạ Song Sinh", where: "map", reward: { rubies: 50, pearls: 4 } },
+  { id: "q_win65", kind: "win", n: 1, stage: "6-5", text: "Phá Đồn Cận Vệ (6-5)", short: "Thắng 6-5", where: "map", reward: { gold: 3000 }, gear: 3 },
+  { id: "q_win610", kind: "win", n: 1, stage: "6-10", text: "Lật đổ Vua Bão (6-10)", short: "Hạ Vua Bão", where: "map", reward: { rubies: 80 }, gear: 4 },
 ];

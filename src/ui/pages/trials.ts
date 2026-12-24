@@ -127,10 +127,10 @@ const floorPop: PopRender = (p, _ui, id) => {
 
 function huntHtml(p: Profile): string {
   const pw = combatPower(loadoutFromProfile(p));
-  return `<div class="huntP"><div class="tline">${chip("gift", `${Math.max(0, HUNT_REWARDS - p.meta.trials.hunts)}/${HUNT_REWARDS}`, "lần thắng có thưởng còn lại hôm nay")}${chip("pow", short(pw), "lực chiến của bạn")}</div><div class="tiles t4">${HUNTS.map((H) => {
+  return `<div class="huntP"><div class="tline">${chip("gift", `${Math.max(0, HUNT_REWARDS - p.meta.trials.hunts)}/${HUNT_REWARDS}`, "lần thắng có thưởng còn lại hôm nay")}${chip("pow", short(pw), "lực chiến của bạn")}</div><div class="tiles t3">${HUNTS.map((H) => {
     const open = (p.campaign.stars[H.after] ?? 0) > 0, S = GEAR_SETS.find((x) => x.id === H.set)!;
-    const tiers = HUNT_TIERS.map((T, i) => `<button class="tier ${pw >= T.power ? "okB" : pw >= T.power * 0.8 ? "midB" : ""}" data-act="playTrial" data-id="bh-${H.boss}-${i}" aria-label="${T.name}, lực chiến ${T.power}">${ic("skull").repeat(i + 1)}<b>${short(T.power)}</b></button>`).join("");
-    return `<div class="cardT hunt${open ? "" : " off"}"><button class="tpic" data-act="pop" data-id="hunt:${H.boss}" aria-label="${esc(H.name)}">${art(`boss-${H.boss}`)}<i class="setD" style="--sc:${S.color}">${ic("gear")}</i></button>${open ? tiers : `<span class="lk">${ic("lock")}<b>${H.after}</b></span>`}</div>`;
+    const tiers = HUNT_TIERS.map((T, i) => `<button class="tier ${pw >= T.power ? "okB" : pw >= T.power * 0.8 ? "midB" : ""}" data-act="playTrial" data-id="bh-${H.boss}-${i}" aria-label="${T.name}, lực chiến ${T.power}"><span>${ic("skull").repeat(i + 1)}</span><b>${short(T.power)}</b></button>`).join("");
+    return `<div class="cardT hunt${open ? "" : " off"}"><button class="tpic" data-act="pop" data-id="hunt:${H.boss}" aria-label="${esc(H.name)}">${art(`boss-${H.boss}`)}<i class="setD" style="--sc:${S.color}">${ic("gear")}</i></button>${open ? `<div class="tiers">${tiers}</div>` : `<span class="lk">${ic("lock")}<b>${H.after}</b></span>`}</div>`;
   }).join("")}</div></div>`;
 }
 

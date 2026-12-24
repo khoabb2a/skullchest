@@ -11,6 +11,8 @@ import bossKraken from "../art/boss-kraken.png";
 import bossMothership from "../art/boss-mothership.png";
 import bossNavy_admiral from "../art/boss-navy_admiral.png";
 import bossStorm_fort from "../art/boss-storm_fort.png";
+import bossStorm_king from "../art/boss-storm_king.png";
+import bossStorm_twins from "../art/boss-storm_twins.png";
 import crewCarpenter from "../art/crew-carpenter.png";
 import crewCook from "../art/crew-cook.png";
 import crewGunner from "../art/crew-gunner.png";
@@ -63,6 +65,8 @@ import region11 from "../art/region-1-1.png";
 import region12 from "../art/region-1-2.png";
 import region13 from "../art/region-1-3.png";
 import region21 from "../art/region-2-1.png";
+import region22 from "../art/region-2-2.png";
+import region23 from "../art/region-2-3.png";
 import rock1 from "../art/rock-1.png";
 import rock2 from "../art/rock-2.png";
 import rock3 from "../art/rock-3.png";
@@ -204,6 +208,8 @@ export const ART = {
   "boss-mothership": { src: bossMothership, w: 142, h: 73 },
   "boss-navy_admiral": { src: bossNavy_admiral, w: 143, h: 80 },
   "boss-storm_fort": { src: bossStorm_fort, w: 150, h: 99 },
+  "boss-storm_king": { src: bossStorm_king, w: 130, h: 98 },
+  "boss-storm_twins": { src: bossStorm_twins, w: 120, h: 93 },
   "crew-carpenter": { src: crewCarpenter, w: 109, h: 105 },
   "crew-cook": { src: crewCook, w: 107, h: 105 },
   "crew-gunner": { src: crewGunner, w: 109, h: 105 },
@@ -256,6 +262,8 @@ export const ART = {
   "region-1-2": { src: region12, w: 591, h: 295 },
   "region-1-3": { src: region13, w: 591, h: 295 },
   "region-2-1": { src: region21, w: 591, h: 295 },
+  "region-2-2": { src: region22, w: 591, h: 295 },
+  "region-2-3": { src: region23, w: 591, h: 295 },
   "rock-1": { src: rock1, w: 45, h: 38 },
   "rock-2": { src: rock2, w: 27, h: 23 },
   "rock-3": { src: rock3, w: 18, h: 16 },

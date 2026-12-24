@@ -13,6 +13,7 @@ import { spawnFoe, spawnRival } from "./rivals";
 import { startBoss } from "./bosses";
 import { spawnCarrier } from "./carrier";
 import { setupHazard } from "./hazard";
+import { foeScale } from "../data/foes";
 import { ENDLESS } from "../data/meta";
 import { ADS } from "../data/ads";
 import { ULT } from "../data/ultimates";
@@ -81,11 +82,22 @@ export function setupStage(state: GameState): void {
 }
 
 /** Danh sách tàu của đợt vô tận thứ k (0 = đợt đầu). */
+/** Tàu địch của đợt vô tận thứ k (đếm từ 0): tuần tra, xen dần các loại có lối đánh riêng; mỗi 3 đợt một Tàu chỉ huy, 5 đợt một Đô đốc, 10 đợt một boss. */
 export function endlessWave(k: number): string[] {
-  const list: string[] = Array(Math.min(8, 2 + Math.floor(k / 2))).fill("navy_patrol");
-  if (k % 3 === 2) list.push("navy_captain");
-  if (k % 5 === 4) list.push("navy_admiral");
-  if (k % 10 === 9) list.push("mothership");
+  const E = ENDLESS, n = Math.min(7, 2 + Math.floor(k / 3)), list: string[] = [];
+  const open = k < E.poolFrom ? 0 : Math.min(E.pool.length, 1 + Math.floor((k - E.poolFrom) / 2));
+  for (let i = 0; i < n; i++) {
+    if (!open || (i % 2 === 0 && k < 14)) list.push("navy_patrol");
+    else {
+      const id = E.pool[(k * 3 + i * 5) % open]!;
+      list.push(id);
+      // Tàu Xích Điện đi cặp
+      if (id === "chainer") list.push(id);
+    }
+  }
+  if (k % 10 === 9) list.push(E.bosses[Math.floor(k / 10) % E.bosses.length]!);
+  else if (k % 5 === 4) list.push("navy_admiral");
+  else if (k % 3 === 2) list.push("navy_captain");
   return list;
 }
 
@@ -105,14 +117,16 @@ function stepEndless(state: GameState): void {
   S.progress = S.wave + 1;
   S.nextWaveAt = state.t + E.gap;
   if (S.wave > 0 && S.wave % E.hazardEvery === 0) setupHazard(state, E.hazards[(S.wave / E.hazardEvery - 1) % E.hazards.length]!);
-  const p = state.player, list = endlessWave(S.wave), hp = 1 + E.hpPerWave * S.wave;
+  // boss trước còn sống thì đợt này không ra thêm boss (mỗi trận chỉ chạy một kịch bản boss)
+  const p = state.player, list = endlessWave(S.wave).filter((id) => !state.boss || !SHIPS[id]?.boss);
+  state.foe = foeScale(E.power(S.wave));
   const [cx, cz] = freeSeaPoint(state.rng, state.islands, state.radius * 0.5, state.radius - 10, p.x, p.z, state.radius * 0.55);
   S.waveIds = list.map((id, k) => {
-    const base = SHIPS[id]!;
-    const a = (k / list.length) * TAU;
-    const s = spawnShip(state, { ...base, maxHp: Math.round(base.maxHp * hp) }, [cx + dcos(a) * 3.5 * Math.min(1, k), cz + dsin(a) * 3.5 * Math.min(1, k)]);
+    const a = (k / list.length) * TAU, r = k > 4 ? 6.5 : 3.5;
+    const s = spawnShip(state, SHIPS[id]!, [cx + dcos(a) * r * Math.min(1, k), cz + dsin(a) * r * Math.min(1, k)]);
     s.a = datan2(p.x - s.x, p.z - s.z);
     if (s.cls.carrier) spawnCarrier(state, s);
+    if (s.cls.boss) startBoss(state, s);
     return s.id;
   });
   state.events.push({ type: "wave", n: S.wave + 1, total: 0 });
@@ -393,18 +407,24 @@ function stepPatrols(state: GameState, dt: number): void {
   }
   if (!D.patrols.length) return;
   const stars = D.wanted ? Math.floor(state.wanted) : 0;
-  let want = 0;
-  for (const e of D.patrols) if (state.t >= e.at) want = e.count;
-  if (want === 0) return;
-  want = Math.min(W.maxPatrols, want + stars);
+  const gap = S.navyMinGap * Math.max(0.4, 1 - W.gapPerStar * stars);
+  if (state.t - state.lastNavySpawn <= gap) return;
   // tàu của đợt / hộ tống không tính vào tuần tra
   const busy = new Set([...(state.stage!.waveIds ?? [])]);
-  const kind = D.patrol ?? "navy_patrol";
-  const navy = state.ships.filter((s) => s.cls.id === kind && s.sinking === 0 && !busy.has(s.id) && s.ai.guard === undefined).length;
-  const gap = S.navyMinGap * Math.max(0.4, 1 - W.gapPerStar * stars);
-  if (navy < want && state.t - state.lastNavySpawn > gap) {
+  // mỗi lớp tàu tuần tra đếm riêng; truy nã chỉ thêm tàu của lớp chính
+  const main = D.patrol ?? "navy_patrol";
+  for (const kind of new Set(D.patrols.map((e) => e.id ?? main))) {
+    let want = 0;
+    for (const e of D.patrols) if ((e.id ?? main) === kind && state.t >= e.at) want = e.count;
+    if (want === 0) continue;
+    want = Math.min(W.maxPatrols, want + (kind === main ? stars : 0));
+    const navy = state.ships.filter((s) => s.cls.id === kind && s.sinking === 0 && !busy.has(s.id) && s.ai.guard === undefined).length;
+    if (navy >= want) continue;
     state.lastNavySpawn = state.t;
-    spawnFoe(state, kind);
+    const s = spawnFoe(state, kind);
+    // Tàu Xích Điện luôn ra đủ cặp
+    if (s.cls.ai === "chain" && navy + 1 < want) spawnFoe(state, kind, [s.x + 3.5, s.z]);
     state.events.push({ type: "navy" });
+    return;
   }
 }

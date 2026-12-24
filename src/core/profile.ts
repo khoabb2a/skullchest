@@ -835,7 +835,7 @@ const emptyReport = (): RunReport => ({ gold: 0, wood: 0, iron: 0, pearls: 0, sh
 
 /** Bậc tiến độ 1..4 (chương của màn đang tới): giá và hàng chợ, lực chiến phó bản theo bậc này. */
 export function progressTier(p: Profile): number {
-  return Math.max(1, Math.min(4, stageById(currentStage(p))?.chapter ?? 1));
+  return Math.max(1, Math.min(CHAPTERS.length, stageById(currentStage(p))?.chapter ?? 1));
 }
 
 /** Lực chiến của phó bản: theo màn xa nhất đang đánh, không dưới lực chiến màn đầu chương 2. */

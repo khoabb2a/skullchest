@@ -1,6 +1,6 @@
 import type { HardpointDef, ShipClassDef } from "./types";
 
-// Địch của chương 2–4 và các chế độ thử thách. Mỗi loại một lối đánh (ShipClassDef.ai, lõi ở core/foes.ts, boss ở
+// Địch của chương 2–6 và các chế độ thử thách. Mỗi loại một lối đánh (ShipClassDef.ai, lõi ở core/foes.ts, boss ở
 // core/bosses.ts). Máu và sát thương ở đây là mức chương 1; màn sau nhân theo lực chiến của màn (FOE_SCALE).
 
 /** Địch mạnh theo lực chiến gợi ý của màn: từ `base` trở xuống giữ nguyên, trên đó nhân (lực chiến / base)^mũ. */
@@ -21,6 +21,14 @@ export const FOE_AI = {
   mender: { range: 8, heal: 0.03, healBig: 0.005, keep: 4.5 },
   /** Tàu Khiên: bán kính che, phần sát thương lọt qua lên tàu được che. */
   warden: { radius: 6.5, mult: 0.45 },
+  /** Tàu Rải Mìn: chạy cắt trước mũi tàu ta (ahead) và thả mìn; bị hạ thì mìn của nó đổi sang phe ta (sát thương backfire). */
+  layer: { ahead: 8.5, reach: 24, every: 1.9, max: 6, life: 13, damage: 44, armorPen: 10, aoe: 2.3, trigger: 1.15, backfire: 120 },
+  /** Tàu Xích Điện: đi cặp, gần nhau dưới range thì có dây sét nối (báo trước warn giây); bay song song cách nhau 2 × spread, quét qua tàu ta rồi vòng lại. */
+  chain: { range: 11.5, spread: 4.9, over: 9, warn: 0.7, dps: 34, armorPen: 6, width: 0.5, shock: 0.2 },
+  /** Tàu Móc Kéo: ngắm rồi phóng móc; trúng thì kéo tàu ta về phía nó và làm chậm, đứt khi hết giờ, ra quá xa hoặc tàu ta tăng tốc. */
+  hook: { keep: 8, range: 11.5, aim: 1.0, lock: 0.34, length: 13, width: 0.7, rest: 5.4, damage: 18, hold: 3.4, pull: 2.4, near: 3.6, snap: 15.5, slow: 0.62 },
+  /** Pháo Hạm Lôi: đứng xa nã từng loạt sét đón đường chạy; áp sát hơn min thì không bắn được. */
+  siege: { keep: 16.5, min: 7.5, range: 25, rest: 4.6, shots: 3, gap: 0.42, delay: 1.2, radius: 2.0, damage: 48, armorPen: 10, lead: [1.0, 1.5, 2.0], scatter: 0.9 },
 };
 
 /** Boss Tàu Ma: đánh một lúc rồi tan vào bóng tối, hiện lại quanh tàu ta cùng các bóng giả. */
@@ -50,11 +58,42 @@ export const STORM_FORT = {
   bolts: { count: [5, 7] as [number, number], delay: 0.95, every: 0.32, radius: 1.8, damage: 36, armorPen: 8 },
 };
 
+/**
+ * Boss Song Sinh Sấm Sét (chương 5): hai tàu nối nhau bằng dây sét theo nhịp (đi lại, báo trước, bật dây quét). Hạ một chiếc thì nó gục
+ * `down` giây rồi sống lại với `revive` máu, phải hạ nốt chiếc kia trong lúc đó.
+ */
+export const TWINS = {
+  keep: 7.6, start: 10, orbit: 0.36, roam: [5.2, 3.6] as [number, number], warn: 1.25, on: [2.6, 3.2] as [number, number], half: 6.8, sweep: 0.42, drift: 4.2,
+  dps: 62, armorPen: 8, width: 0.7, shock: 0.25, down: 14, revive: 0.4,
+  orbs: { count: 14, hole: 3, speed: 5, damage: 15, armorPen: 4 }, rage: 3.4,
+};
+
+/**
+ * Boss Vua Bão (chương 6): vành khiên xoay quanh thân, chỉ đạn bay qua khe hở mới trúng trọn sát thương. Dưới 2/3 máu có hai khe nhưng xoay nhanh
+ * hơn, dưới 1/3 máu vành vỡ hẳn và đòn dồn dập.
+ */
+export const KING = {
+  phases: [0.66, 0.33] as [number, number],
+  ring: { gaps: [1, 2], half: [0.66, 0.5], spin: [0.4, 0.58], mult: 0.12, flip: 9, radius: 4.1 },
+  pause: [2.4, 1.9, 1.3] as [number, number, number],
+  lances: { lines: [1, 3, 3], fan: 0.46, n: 8, step: 2.5, from: 4.2, delay: 0.95, run: 0.13, radius: 1.45, damage: 38, armorPen: 10 },
+  orbs: { rings: [2, 2, 3], gap: 1.05, count: 20, hole: 4, speed: 5.2, damage: 12, armorPen: 4 },
+  pull: { time: 2.7, force: 2.5, range: 17, near: 3.2, nova: 0.55, radius: 6.3, damage: 85, armorPen: 12 },
+  call: { ids: ["hooker", "minelayer"], max: 2 },
+};
+
 const bow = (z: number): HardpointDef => ({ id: "bow", position: "bow", offset: [0, z], bearingDeg: 0, arcDeg: 70 });
 const deck = (z: number): HardpointDef => ({ id: "deck", position: "deck", offset: [0, z], bearingDeg: 0, arcDeg: 360 });
 const side = (s: "port" | "starboard", z: number, i: number, x = 0.8): HardpointDef => ({
   id: `${s}${i}`, position: s, offset: [s === "port" ? -x : x, z], bearingDeg: s === "port" ? -90 : 90, arcDeg: 90,
 });
+
+/** Song Sinh: thân nửa vầng trăng chỉ nằm một bên trục (s = −1 mạn trái, 1 mạn phải), nên ổ pháo hai mạn cùng đặt trên nửa thân đó. */
+const twinMounts = (s: 1 | -1): HardpointDef[] => {
+  const at = (h: HardpointDef, x: number, z: number): HardpointDef => ({ ...h, offset: [x * s, z] });
+  const out = s > 0 ? "starboard" : "port", inn = s > 0 ? "port" : "starboard";
+  return [at(side(out, 0, 0), 0.98, 1.05), at(side(inn, 0, 0), 0.42, 1.2), at(side(out, 0, 1), 0.98, -1.05), at(side(inn, 0, 1), 0.42, -1.2), at(bow(0), 0.24, 2.4)];
+};
 
 export const FOES: Record<string, ShipClassDef> = {
   /** Đoàn tàu vàng của phó bản Đột kích: không hạ được, chỉ tính sát thương. */
@@ -100,6 +139,55 @@ export const FOES: Record<string, ShipClassDef> = {
     hardpoints: [side("port", 0.4, 0, 0.9), side("starboard", 0.4, 0, 0.9), side("port", -0.5, 1, 0.9), side("starboard", -0.5, 1, 0.9), bow(1.9)],
     loadout: { port0: "arc_gun", starboard0: "arc_gun", port1: "bronze_cannon", starboard1: "bronze_cannon", bow: "arc_gun" },
     drops: ["chest", "ironbox"], xp: 12,
+  },
+  // ---- chương 5 · Mắt Bão ----
+  minelayer: {
+    id: "minelayer", name: "Tàu Rải Mìn", faction: "navy", model: "minelayer", ai: "layer",
+    maxHp: 250, armor: 12, maxSpeed: 6.6, turnDegPerSec: 105, acceleration: 4, cargoCapacity: 0, radius: 1.0,
+    hardpoints: [deck(0.3)], loadout: { deck: "fort_gun" },
+    drops: ["crate", "ironbox"], xp: 9,
+  },
+  chainer: {
+    id: "chainer", name: "Tàu Xích Điện", faction: "navy", model: "chainer", ai: "chain",
+    maxHp: 290, armor: 12, maxSpeed: 6.0, turnDegPerSec: 105, acceleration: 4, cargoCapacity: 0, radius: 0.95,
+    hardpoints: [deck(-1.02)], loadout: { deck: "fighter_laser" },
+    drops: ["ironbox", "crate"], xp: 10,
+  },
+  // ---- chương 6 · Ngai Sấm Sét ----
+  hooker: {
+    id: "hooker", name: "Tàu Móc Kéo", faction: "navy", model: "hooker", ai: "hook",
+    maxHp: 430, armor: 20, maxSpeed: 5.0, turnDegPerSec: 85, acceleration: 3, cargoCapacity: 0, radius: 1.15,
+    hardpoints: [deck(-0.2)], loadout: { deck: "fort_gun" },
+    drops: ["ironbox", "ironbox", "crate"], xp: 13,
+  },
+  siege: {
+    id: "siege", name: "Pháo Hạm Lôi", faction: "navy", model: "siege", ai: "siege",
+    maxHp: 340, armor: 16, maxSpeed: 2.9, turnDegPerSec: 55, acceleration: 2, cargoCapacity: 0, radius: 1.2,
+    hardpoints: [], loadout: {},
+    drops: ["chest", "ironbox"], xp: 13,
+  },
+  /** Boss chương 5: hai tàu, tàu thứ hai ra cùng lúc (core/bosses.ts). */
+  storm_twins: {
+    id: "storm_twins", name: "Song Sinh Sấm Sét", faction: "navy", model: "twinA", boss: "twins", ai: "twin",
+    maxHp: 1050, armor: 22, maxSpeed: 5.4, turnDegPerSec: 80, acceleration: 3, cargoCapacity: 0, radius: 1.4,
+    hardpoints: twinMounts(-1),
+    loadout: { port0: "twin_cannon", starboard0: "twin_cannon", port1: "twin_gun", starboard1: "twin_gun", bow: "twin_gun" },
+    drops: ["chest", "chest", "ironbox", "ironbox", "pearl"], xp: 30,
+  },
+  storm_twin_b: {
+    id: "storm_twin_b", name: "Song Sinh Sấm Sét", faction: "navy", model: "twinB", ai: "twin",
+    maxHp: 1050, armor: 22, maxSpeed: 5.4, turnDegPerSec: 80, acceleration: 3, cargoCapacity: 0, radius: 1.4,
+    hardpoints: twinMounts(1),
+    loadout: { port0: "twin_gun", starboard0: "twin_gun", port1: "twin_cannon", starboard1: "twin_cannon", bow: "twin_gun" },
+    drops: ["chest", "chest", "ironbox", "ironbox"], xp: 30,
+  },
+  /** Boss chương 6. */
+  storm_king: {
+    id: "storm_king", name: "Vua Bão", faction: "navy", model: "stormking", boss: "king", ai: "king",
+    maxHp: 1450, armor: 26, maxSpeed: 2.7, turnDegPerSec: 46, acceleration: 1.6, cargoCapacity: 0, radius: 2.3,
+    hardpoints: [deck(0.6), side("port", 0.4, 0, 1.6), side("starboard", 0.4, 0, 1.6), side("port", -0.9, 1, 1.6), side("starboard", -0.9, 1, 1.6)],
+    loadout: { deck: "twin_gun", port0: "twin_cannon", starboard0: "twin_cannon", port1: "twin_gun", starboard1: "twin_gun" },
+    drops: ["chest", "chest", "chest", "chest", "chest", "ironbox", "ironbox", "pearl"], xp: 60,
   },
   /** Boss chương 2. */
   ghost_ship: {

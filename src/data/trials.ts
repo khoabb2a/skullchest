@@ -67,6 +67,12 @@ function dungeonStage(kind: DungeonId, power: number): StageDef {
 export const TOWER_FLOORS = 100;
 export const towerPower = (f: number): number => Math.round(215 + f * 15 + f ** 1.55 * 0.9);
 export const TOWER_BOSSES = ["navy_admiral", "ghost_ship", "mothership", "kraken", "storm_fort"] as const;
+/** Từ tầng 55, vòng boss có thêm hai boss chương 5–6. */
+const TOWER_BOSSES_HIGH = [...TOWER_BOSSES, "storm_twins", "storm_king"] as const;
+export const towerBoss = (f: number): string => {
+  const L = f >= 55 ? TOWER_BOSSES_HIGH : TOWER_BOSSES;
+  return L[(f / 5 - 1) % L.length]!;
+};
 
 /** Tính chất tinh nhuệ của một tầng (tầng 1–3 không có). */
 export function towerAffixes(f: number): AffixId[] {
@@ -90,10 +96,10 @@ export function towerStage(f: number): StageDef {
   const foePower = Math.round(240 * (power / 240) ** 0.8);
   const common = { id: `tw-${f}`, power, foePower, seed: 8000 + f, hazard, tone, lives: 0, n: f, map: { radius: 56, islands: 1, chests: 1, dist: [34, 40] as [number, number], rocks: 10 + (f % 5) } };
   if (f % 5 === 0) {
-    const boss = TOWER_BOSSES[(f / 5 - 1) % TOWER_BOSSES.length]!;
+    const boss = towerBoss(f);
     return base({ ...common, foePower: Math.round(foePower * (boss === "ghost_ship" ? 0.74 : boss === "navy_admiral" ? 0.9 : 0.95)), name: `Tầng ${f} · Hộ pháp`, kind: "boss", time: 200, waveDelay: 5, waves: [[boss]], hazard: null, tip: "Tầng boss: chỉ có một mạng. Tuyệt kỹ và kỹ năng riêng để dành cho nửa máu sau." });
   }
-  const pool = ["navy_patrol", "ghost_skiff", "bomber", "sniper", "arc_frigate", "mender", "navy_captain", "warden"];
+  const pool = ["navy_patrol", "ghost_skiff", "bomber", "sniper", "arc_frigate", "mender", "navy_captain", "warden", "minelayer", "hooker", "siege"];
   const hi = Math.min(pool.length, 2 + Math.floor(f / 4)), pick = (k: number): string => pool[(f * 3 + k * 5) % hi]!;
   const m = f % 5;
   if (m === 2) return base({ ...common, name: `Tầng ${f} · Truy đuổi`, kind: "chase", time: 110, escorts: 2, escort: pick(0), tip: "Hạ thuyền vàng trước khi hết giờ." });
@@ -118,6 +124,8 @@ export const HUNTS: HuntDef[] = [
   { boss: "ghost_ship", name: "Tàu Ma Vô Chủ", after: "2-10", set: "ghost" },
   { boss: "kraken", name: "Quái Xúc Tu Vực Thẳm", after: "3-10", set: "abyss" },
   { boss: "storm_fort", name: "Pháo Đài Sấm", after: "4-10", set: "storm" },
+  { boss: "storm_twins", name: "Song Sinh Sấm Sét", after: "5-10", set: "twins" },
+  { boss: "storm_king", name: "Vua Bão", after: "6-10", set: "king" },
 ];
 export const HUNT_TIERS = [
   { name: "Thường", power: 420, odds: [0, 0.25, 0.65, 0.1, 0], pearls: 1, gold: 400 },

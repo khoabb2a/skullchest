@@ -2,7 +2,7 @@
 // Quán rượu, Chợ; tinh đồ → bản đồ chương), cửa sổ chi tiết, bấm ra ngoài là đóng, không trang nào phải cuộn, mua tàu, xây công trình, thẻ lên cấp,
 // tàu buôn lưu động, cá voi, kho báu, Đô đốc Sắt, Kraken hai giai đoạn, kiểu đạn mới, báo cáo cuối chuyến; hằng ngày,
 // nhiệm vụ tuần, thành tựu, trang phục, tiến hóa tàu, chợ trạm, thử thách (vô tận, phó bản, tháp, săn boss, đấu trường), chơi chung.
-// Chụp ảnh vào .tmp/ui/ và báo lỗi console. Chạy: npm run ui-check (ONLY=desktop|mobile|iphone13mini, PART=sea|meta để chạy một phần)
+// Chụp ảnh vào .tmp/ui/ và báo lỗi console. Chạy: npm run ui-check (ONLY=desktop|mobile|iphone13mini, PART=sea|meta|late để chạy một phần)
 import { mkdirSync } from "node:fs";
 import { booted, isShown, launch, scanFit, serve, tapOutside, thinFrames } from "./ui-kit.mjs";
 
@@ -59,6 +59,7 @@ async function run(name, width, height, touch) {
 
   if (!PART || PART === "sea") await sea();
   if (!PART || PART === "meta") await meta();
+  if (!PART || PART === "late") await late();
 
   async function sea() {
   // ---- Hang ổ ----
@@ -509,6 +510,103 @@ async function run(name, width, height, touch) {
 
   }
 
+  // ---- chương 5–6: bản đồ, dây sét, mìn đổi phe, móc kéo, boss đôi, vành khiên của Vua Bão ----
+  async function late() {
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await booted(page);
+    await page.waitForTimeout(1500);
+    await ev(() => {
+      const R = window.__rdl;
+      R.choose("brig");
+      R.unlock("6-10");
+      R.profile.captain.level = 24;
+      R.map("5-2");
+    });
+    await wait(700);
+    check((await page.locator("#mapPath .node").count()) === 10 && (await page.locator("#mapChaps button:not(.lock)").count()) === 3, "vùng 2: bản đồ chương 5, đủ ba chương");
+    await ev(() => (document.getElementById("stageP").hidden = true));
+    await fits("bản đồ chương 5");
+    await shot("map-ch5");
+    await page.click('#mapChaps button[data-ch="6"]');
+    await wait(400);
+    await fits("bản đồ chương 6");
+    await shot("map-ch6");
+
+    /** Vào màn, tàu ta trâu, dời mọi tàu khác ra xa. */
+    const enter = async (id) => {
+      await ev((id) => {
+        const R = window.__rdl;
+        R.stage(id);
+        const st = R.state, p = st.player;
+        p.cls = { ...p.cls, maxHp: 1e7 };
+        p.hp = 1e7;
+        for (const s of st.ships) if (s !== p) s.x += 200;
+      }, id);
+      await inBattle();
+    };
+    const fast = (sec, cond) => ev(([sec, cond]) => { const R = window.__rdl, f = eval(cond); R.fast(sec, f); return !!f(R.state); }, [sec, cond]);
+
+    await enter("5-2");
+    await ev(() => { window.__rdl.spawnNear("chainer", -6, -4); window.__rdl.spawnNear("chainer", 6, 3); });
+    check(await fast(20, "(s) => s.arcs.some((A) => A.warn <= 0)"), "cặp Xích Điện nối dây sét");
+    await shot("play-chain");
+    await ev(() => { const st = window.__rdl.state; st.ships.find((s) => s.id === st.arcs[0].a).hp = 0; window.__rdl.fast(0.2); });
+    check(await ev(() => window.__rdl.state.arcs.length === 0), "hạ một chiếc: dây sét đứt");
+
+    await enter("5-1");
+    await ev(() => window.__rdl.spawnNear("minelayer", 7, 5));
+    const laid = await fast(20, "(s) => s.mines.filter((m) => m.faction === 'navy' && m.age > 1).length >= 2");
+    await shot("play-mines");
+    check(laid && (await ev(() => { const st = window.__rdl.state; for (const s of st.ships) if (s.cls.id === "minelayer") s.hp = 0; window.__rdl.fast(0.1); return st.mines.length > 0 && st.mines.every((m) => m.faction === "player"); })), "hạ Tàu Rải Mìn: mìn đổi sang phe ta");
+
+    await enter("6-1");
+    await ev(() => window.__rdl.spawnNear("hooker", 7, 4));
+    check(await fast(25, "(s) => s.tethers.length > 0"), "Tàu Móc Kéo móc trúng tàu ta");
+    await shot("play-hook");
+    // giữ xích tới lúc bấm nút (máy kiểm chậm)
+    await ev(() => { for (const T of window.__rdl.state.tethers) T.t = 60; });
+    await page.click('#skills button[data-skill="windSurge"]').catch(() => {});
+    await wait(500);
+    check(await fast(0.5, "(s) => s.tethers.length === 0"), "bấm Tăng tốc: giật đứt xích");
+
+    await enter("5-10");
+    check(await fast(40, "(s) => !!s.boss"), "Song Sinh Sấm Sét xuất hiện");
+    await wait(500);
+    check(await ev(() => document.getElementById("boss").classList.contains("pair") && [...document.querySelectorAll("#boss .meter")].every((m) => m.offsetWidth > 60)), "thanh máu hai nửa cho boss đôi");
+    await ev(() => { const st = window.__rdl.state; st.ships.find((s) => s.id === st.boss.id).hp = 0; window.__rdl.fast(0.2); });
+    await wait(500);
+    check(await ev(() => window.__rdl.state.boss?.down === window.__rdl.state.boss?.id && !!document.querySelector("#boss .meter.back") && [...document.querySelectorAll("#tags .tag")].some((t) => /^\d+$/.test(t.innerText.trim()))), "một chiếc gục: thanh máu và nhãn đếm giây sống lại");
+    await shot("play-twins");
+    check(await fast(16, "(s) => s.boss.down === -1"), "hết giờ: chiếc gục sống lại");
+    await ev(() => { const st = window.__rdl.state; for (const s of st.ships) if (s.cls.ai === "twin") s.hp = 0; window.__rdl.fast(1); });
+    check((await ev(() => window.__rdl.state.stage.result)) === "won", "hạ cả đôi: thắng 5-10");
+
+    await enter("6-10");
+    check(await fast(40, "(s) => !!s.boss"), "Vua Bão xuất hiện");
+    await wait(500);
+    check(await ev(() => document.getElementById("boss").classList.contains("king") && document.querySelectorAll("#boss .meter:not([hidden])").length === 1), "thanh máu Vua Bão có vạch giai đoạn");
+    await shot("play-king");
+    const phases = await ev(() => {
+      const R = window.__rdl, st = R.state, K = st.ships.find((s) => s.id === st.boss.id), out = [st.boss.phase];
+      for (const f of [0.6, 0.3]) {
+        K.hp = K.cls.maxHp * f;
+        R.fast(0.1);
+        out.push(st.boss.phase);
+      }
+      return out.join();
+    });
+    check(phases === "0,1,2", `Vua Bão đổi ba giai đoạn (${phases})`);
+    await shot("play-king3");
+    await ev(() => { const st = window.__rdl.state; st.ships.find((s) => s.id === st.boss.id).hp = 0; window.__rdl.fast(1); });
+    check((await ev(() => window.__rdl.state.stage.result)) === "won", "hạ Vua Bão: thắng 6-10");
+    await ev(() => window.__rdl.fast(6));
+    await page.waitForFunction(() => !document.getElementById("stageEndO").hidden, null, { timeout: 20000 });
+    check(!(await page.locator("#seNextB").isVisible()) || !(await page.locator("#seNextB").innerText()).includes("6-11"), "màn cuối: bảng kết quả không dẫn tới màn không có");
+    await fits("bảng kết quả 6-10");
+    await shot("end-6-10");
+  }
+
   // ---- hằng ngày, tuần, chợ, thử thách, tiến hóa, trang phục, chơi chung (hồ sơ dựng sẵn ở chương 4) ----
   async function meta() {
     await page.evaluate(() => localStorage.clear());
@@ -693,7 +791,7 @@ async function run(name, width, height, touch) {
     await ev(() => window.__rdl.hub());
     await wait(300);
     await tab("bosshunt");
-    check((await act("playTrial").count()) === 9 && (await page.locator("#hubBody .hunt.off").count()) === 1, "ba boss đã hạ mở ba độ khó, boss chương 4 còn khóa");
+    check((await act("playTrial").count()) === 9 && (await page.locator("#hubBody .hunt.off").count()) === 3, "ba boss đã hạ mở ba độ khó, boss chương 4–6 còn khóa");
     await fits("Săn boss");
     await shot("trial-hunt");
     const items = await P(() => window.__rdl.profile.gear.items.length);

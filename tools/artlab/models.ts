@@ -361,6 +361,15 @@ export function foeShip(id: string): THREE.Group {
   return g;
 }
 
+/** Song Sinh Sấm Sét bay cặp: hai nửa vầng trăng quay lưng ra ngoài, khép thành một vòng. */
+export function twinsGroup(): THREE.Group {
+  const g = new THREE.Group(), a = foeShip("storm_twins"), b = foeShip("storm_twin_b");
+  a.position.set(1.25, 0, 0);
+  b.position.set(-1.25, 0, 0);
+  g.add(a, b);
+  return g;
+}
+
 export { engineMounts, SKULL, M };
 
 // ---------------- trang bị ----------------

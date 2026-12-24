@@ -19,11 +19,8 @@ export const REGIONS: RegionDef[] = [
   { id: 6, name: "Hố Đen Đầu Lâu", desc: "Hang ổ cuối cùng bên miệng hố đen. Chưa ai trở về kể lại. Hiểm họa: giếng hấp dẫn.", chapters: [16, 17, 18] },
 ];
 
-/** Tên các chương chưa làm (hiện "sắp mở"). */
-export const CHAPTER_NAMES: Record<number, string> = {
-  5: "Mắt Bão",
-  6: "Ngai Sấm Sét",
-};
+/** Tên các chương chưa làm (hiện "sắp mở"): thêm vào đây khi đã có tranh bản đồ mà chưa có màn. */
+export const CHAPTER_NAMES: Record<number, string> = {};
 
 export function regionOfChapter(chapter: number): RegionDef | undefined {
   return REGIONS.find((r) => r.chapters.includes(chapter));

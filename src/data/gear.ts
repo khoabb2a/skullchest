@@ -19,15 +19,20 @@ export interface SlotDef {
   subs: (keyof Mods)[];
   /** Cấp thuyền trưởng mở ô. */
   unlock: number;
+  /**
+   * Ô phụ trợ (tốc độ, hồi kỹ năng, chí mạng): lớn mãi theo cấp thì tàu nhanh tới mức không lái nổi, chí mạng và hồi chiêu chạm trần. Quá cấp
+   * `knee`, chỉ số chính chỉ thêm `after` mỗi cấp, phần còn lại thành chỉ số `extra` (mỗi cấp cộng `per` × hệ số phẩm chất).
+   */
+  soft?: { knee: number; after: number; extra: "maxHp" | "damage"; per: number };
 }
 
 export const GEAR_SLOTS: SlotDef[] = [
   { id: "ordnance", name: "Hỏa lực", icon: "powder", main: "damage", base: 0.05, subs: ["crit", "aoe", "range", "reload"], unlock: 1 },
   { id: "hull", name: "Giáp vỏ tàu", icon: "planks", main: "maxHp", base: 0.06, subs: ["armor", "regen", "damage"], unlock: 1 },
   { id: "loader", name: "Cơ cấu nạp đạn", icon: "reload", main: "reload", base: 0.05, subs: ["crit", "damage", "statusDur"], unlock: 3 },
-  { id: "sails", name: "Buồm năng lượng", icon: "sail", main: "speed", base: 0.035, subs: ["cargoSlow", "pickup", "maxHp"], unlock: 3 },
-  { id: "figurehead", name: "Mũi húc", icon: "hull", main: "skillCd", base: 0.04, subs: ["regen", "pickup", "bankGold"], unlock: 5 },
-  { id: "compass", name: "Bản đồ sao", icon: "spyglass", main: "crit", base: 0.025, subs: ["statusDur", "aoe", "range"], unlock: 5 },
+  { id: "sails", name: "Buồm năng lượng", icon: "sail", main: "speed", base: 0.035, subs: ["cargoSlow", "pickup", "maxHp"], unlock: 3, soft: { knee: 15, after: 0.01, extra: "maxHp", per: 0.002 } },
+  { id: "figurehead", name: "Mũi húc", icon: "hull", main: "skillCd", base: 0.04, subs: ["regen", "pickup", "bankGold"], unlock: 5, soft: { knee: 15, after: 0.01, extra: "damage", per: 0.0017 } },
+  { id: "compass", name: "Bản đồ sao", icon: "spyglass", main: "crit", base: 0.025, subs: ["statusDur", "aoe", "range"], unlock: 5, soft: { knee: 25, after: 0.015, extra: "damage", per: 0.0017 } },
 ];
 
 /** Giá trị một dòng phụ ở phẩm chất Trắng (phẩm chất cao hơn nhân thêm). armor là số cộng thẳng. */
@@ -91,13 +96,19 @@ export const GEAR_SETS: GearSetDef[] = [
   { id: "ghost", name: "U Linh", color: "#5fffb0", bonus: [{ n: 2, desc: "+8% chí mạng", mods: { crit: 0.08 } }, { n: 4, desc: "+8% tốc độ, kỹ năng hồi nhanh 10%", mods: { speed: 0.08, skillCd: 0.1 } }, { n: 6, desc: "+45% sát thương tuyệt kỹ", mods: { ultPower: 0.45 } }] },
   { id: "abyss", name: "Vực Thẳm", color: "#b48aff", bonus: [{ n: 2, desc: "+18% nổ lan", mods: { aoe: 0.18 } }, { n: 4, desc: "hồi 0,7% máu mỗi giây khi yên", mods: { regen: 0.007 } }, { n: 6, desc: "+20% sát thương", mods: { damage: 0.2 } }] },
   { id: "storm", name: "Bão Sấm", color: "#ffe45a", bonus: [{ n: 2, desc: "+10% tốc độ bắn", mods: { reload: 0.1 } }, { n: 4, desc: "mọi phát bắn có 8% gây Tê liệt", element: { type: "shock", chance: 0.08 } }, { n: 6, desc: "tuyệt kỹ nạp nhanh 45%", mods: { ultCharge: 0.45 } }] },
+  { id: "twins", name: "Song Lôi", color: "#7fe8ff", bonus: [{ n: 2, desc: "+9% sát thương", mods: { damage: 0.09 } }, { n: 4, desc: "+12% tầm bắn", mods: { range: 0.12 } }, { n: 6, desc: "+22% tốc độ bắn", mods: { reload: 0.22 } }] },
+  { id: "king", name: "Vương Miện Bão", color: "#ffb24a", bonus: [{ n: 2, desc: "+30% khiên", mods: { shield: 0.3 } }, { n: 4, desc: "+10% máu, +12 giáp", mods: { maxHp: 0.1, armor: 12 } }, { n: 6, desc: "tuyệt kỹ kéo dài 40%", mods: { ultTime: 0.4 } }] },
 ];
 
-/** Cường hóa ô: mỗi cấp +8% chỉ số chính của món đang lắp; cấp tối đa = 5 × cấp thuyền trưởng. */
+/** Cường hóa ô: mỗi cấp +8% chỉ số chính của món đang lắp; cấp tối đa = 5 × cấp thuyền trưởng. Từ cấp `late`, giá bớt vàng, thêm thép và carbon. */
 export const ENHANCE = {
   perLevel: 0.08,
   perCaptain: 5,
-  cost: (lv: number): Cost => ({ gold: 30 + 25 * lv, iron: 1 + Math.floor(lv / 2) }),
+  late: 30,
+  cost: (lv: number): Cost => {
+    const k = Math.max(0, lv - ENHANCE.late), n = lv - k;
+    return { gold: 30 + 25 * n + 17 * k, iron: 1 + Math.floor(n / 2 + k * 1.1), ...(k ? { wood: Math.ceil(k * 0.5) } : {}) };
+  },
 };
 
 /** Ghép 3 món cùng ô, cùng phẩm chất → 1 món phẩm chất cao hơn; mở từ cấp thuyền trưởng này. */
@@ -117,10 +128,12 @@ export const GEAR_DROPS = {
     [0.4, 0.36, 0.18, 0.06, 0],
     [0.22, 0.36, 0.28, 0.125, 0.015],
     [0.1, 0.29, 0.36, 0.205, 0.045],
+    [0.05, 0.22, 0.38, 0.27, 0.08],
+    [0, 0.16, 0.38, 0.33, 0.13],
   ],
   /** Lần thắng đầu chắc chắn ít nhất phẩm chất này, theo chương (màn thường, màn boss). */
-  firstMin: [1, 1, 2, 2],
-  bossFirstMin: [2, 3, 3, 4],
+  firstMin: [1, 1, 2, 2, 2, 3],
+  bossFirstMin: [2, 3, 3, 4, 4, 4],
 };
 /** Bảng rơi đồ của một chương. */
 export const dropTable = (chapter: number): { odds: number[]; first: number; boss: number } => {

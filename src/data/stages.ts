@@ -55,7 +55,7 @@ export interface StageDef {
   /** Số tàu buôn giữ trên biển. */
   merchants: number;
   /** Tuần tra hải quân theo thời gian màn (số tàu mong muốn từ giây at). */
-  patrols: { at: number; count: number }[];
+  patrols: { at: number; count: number; /** Lớp tàu khác với `patrol` của màn (đếm riêng). */ id?: string }[];
   /** Truy nã leo thang (thêm tuần tra khi cướp nhiều). */
   wanted: boolean;
   /** Diệt hạm, Boss: các đợt địch (id lớp tàu); đợt sau ra khi đợt trước chìm hết. */
@@ -434,6 +434,174 @@ export const STAGES: StageDef[] = [
     reward: { gold: 1100, iron: 60 }, first: { gold: 2400, wood: 80, iron: 140, pearls: 5, rubies: 40 },
     tip: "Phá bốn trụ khiên thì thân hở ra 15 giây. Tia quét xoay một chiều: chạy cùng chiều với nó. Vòng cầu có khe hở để lách.",
   },
+  // ---------------- Chương 5 · Mắt Bão ----------------
+  {
+    id: "5-1", chapter: 5, n: 1, name: "Bãi Mìn Trôi", kind: "raid", seed: 501, time: 250,
+    map: { radius: R, islands: 3, chests: 5, dist: [43, 57], rocks: 14 },
+    goal: 14, merchants: 4, patrols: [{ at: 25, count: 1 }, { at: 100, count: 2 }], patrol: "minelayer", wanted: false,
+    star3: { kind: "time", value: 185 }, power: 1110,
+    reward: { gold: 1040, wood: 46 }, first: { gold: 2210, wood: 70, iron: 64, pearls: 3 },
+    tip: "Tàu Rải Mìn cắt ngang mũi rồi thả mìn. Hạ nó thì mìn đổi sang xanh và nổ khi địch chạm vào.",
+  },
+  {
+    id: "5-2", chapter: 5, n: 2, name: "Lưới Sét", kind: "fleet", seed: 502, time: 260,
+    map: { radius: R, islands: 2, chests: 2, dist: [33, 44], rocks: 12 },
+    goal: 3, merchants: 2, patrols: [], wanted: false,
+    waves: [["chainer", "chainer"], ["navy_patrol", "chainer", "chainer"], ["arc_frigate", "chainer", "chainer"]],
+    star3: { kind: "hp", value: 45 }, power: 1165,
+    reward: { gold: 1090, iron: 58 }, first: { gold: 2310, wood: 50, iron: 100, pearls: 3 },
+    tip: "Tàu Xích Điện đi cặp, dây sét nối giữa hai chiếc quét qua bạn rồi vòng lại. Bay ra ngoài hai đầu dây; hạ một chiếc là dây đứt.",
+  },
+  {
+    id: "5-3", chapter: 5, n: 3, name: "Đoàn Vàng Thả Mìn", kind: "chase", seed: 503, time: 205,
+    map: { radius: R_TIGHT, islands: 2, chests: 2, dist: [27, 37], rocks: 15 },
+    goal: 1, merchants: 1, patrols: [], wanted: false, escorts: 3, escort: "minelayer",
+    star3: { kind: "time", value: 130 }, power: 1220,
+    reward: { gold: 1360 }, first: { gold: 2570, iron: 78, pearls: 3 },
+    tip: "Đừng đuổi thẳng sau đuôi: đường đó đầy mìn. Đi chéo bên sườn rồi áp vào.",
+  },
+  {
+    id: "5-4", chapter: 5, n: 4, name: "Phố Đèn Trong Mắt Bão", kind: "raid", seed: 504, time: 270,
+    map: { radius: R, islands: 4, chests: 5, dist: [46, 60], rocks: 14 },
+    goal: 16, merchants: 4, patrols: [{ at: 35, count: 2 }], patrol: "chainer", wanted: true, traderAt: 60,
+    star3: { kind: "haul", value: 8 }, power: 1280,
+    reward: { gold: 1170, wood: 54 }, first: { gold: 2520, wood: 90, iron: 74, pearls: 3 },
+    tip: "Chở nặng thì khó thoát dây sét. Cất hàng khi thấy một cặp Tàu Xích Điện đang vòng lại.",
+  },
+  {
+    id: "5-5", chapter: 5, n: 5, name: "Đồn Vành Mắt Bão", kind: "fort", seed: 505, time: 275,
+    map: { radius: R, islands: 2, chests: 3, dist: [36, 46], rocks: 12, towers: 6 },
+    goal: 6, merchants: 2, patrols: [{ at: 25, count: 1 }, { at: 110, count: 2 }], patrol: "minelayer", wanted: false,
+    star3: { kind: "hp", value: 45 }, power: 1340,
+    reward: { gold: 1240, iron: 66 }, first: { gold: 2680, wood: 76, iron: 122, pearls: 4 },
+    tip: "Vừa né đạn cối vừa né mìn: chừa một lối sạch quanh đồn và chạy theo lối đó.",
+  },
+  {
+    id: "5-6", chapter: 5, n: 6, name: "Vòng Vây Mắt Bão", kind: "fleet", seed: 506, time: 285,
+    map: { radius: R, islands: 2, chests: 2, dist: [33, 44], rocks: 14 },
+    goal: 4, merchants: 2, patrols: [], wanted: false, traderAt: 20,
+    waves: [["minelayer", "bomber"], ["chainer", "chainer", "mender"], ["sniper", "minelayer", "warden"], ["navy_captain", "chainer", "chainer"]],
+    star3: { kind: "time", value: 215 }, power: 1400,
+    reward: { gold: 1300, iron: 72 }, first: { gold: 2810, wood: 58, iron: 132, pearls: 4 },
+    tip: "Tàu Sửa Chữa nối dây hồi máu cho cặp Xích Điện: hạ nó trước, rồi mới hạ cặp dây.",
+  },
+  {
+    id: "5-7", chapter: 5, n: 7, name: "Kho Pin Sét", kind: "raid", seed: 507, time: 285,
+    map: { radius: R, islands: 4, chests: 5, dist: [46, 60], rocks: 16 },
+    goal: 18, merchants: 4, patrols: [{ at: 30, count: 1 }, { at: 120, count: 2 }, { at: 80, count: 2, id: "chainer" }], patrol: "minelayer", wanted: false, whaleAt: 85,
+    star3: { kind: "haul", value: 9 }, power: 1465,
+    reward: { gold: 1360, wood: 62 }, first: { gold: 2940, wood: 106, iron: 86, pearls: 4 },
+    tip: "Mười tám món. Dụ cặp Xích Điện bay qua bãi mìn đã đổi phe.",
+  },
+  {
+    id: "5-8", chapter: 5, n: 8, name: "Thuyền Vàng Giăng Dây", kind: "chase", seed: 508, time: 215,
+    map: { radius: R_TIGHT, islands: 3, chests: 2, dist: [27, 39], rocks: 17 },
+    goal: 1, merchants: 2, patrols: [{ at: 55, count: 1 }], patrol: "warden", wanted: false, escorts: 4, escort: "chainer",
+    star3: { kind: "time", value: 140 }, power: 1530,
+    reward: { gold: 1660 }, first: { gold: 3170, iron: 108, pearls: 4 },
+    tip: "Hai cặp Xích Điện canh thuyền vàng. Hạ mỗi cặp một chiếc là mất hết dây.",
+  },
+  {
+    id: "5-9", chapter: 5, n: 9, name: "Vành Đai Thu Sét", kind: "fort", seed: 509, time: 290,
+    map: { radius: R, islands: 2, chests: 3, dist: [36, 47], rocks: 14, towers: 7 },
+    goal: 7, merchants: 2, patrols: [{ at: 30, count: 1 }, { at: 100, count: 2, id: "chainer" }], patrol: "arc_frigate", wanted: false,
+    star3: { kind: "time", value: 230 }, power: 1600,
+    reward: { gold: 1480, iron: 84 }, first: { gold: 3300, wood: 92, iron: 154, pearls: 4 },
+    tip: "Bảy tháp. Từ giây 100 có cặp Xích Điện tới: phá cho xong nửa vành trước lúc đó.",
+  },
+  {
+    id: "5-10", chapter: 5, n: 10, name: "Song Sinh Sấm Sét", kind: "boss", seed: 510, time: 300, hazard: null,
+    map: { radius: R_TIGHT, islands: 1, chests: 2, dist: [42, 48], rocks: 8 },
+    goal: 1, merchants: 2, patrols: [], wanted: false, waveDelay: 15,
+    waves: [["storm_twins"], ["arc_frigate", "minelayer"]],
+    star3: { kind: "hp", value: 45 }, power: 1670,
+    reward: { gold: 2140, iron: 94 }, first: { gold: 4810, wood: 122, iron: 214, pearls: 6, rubies: 45 },
+    tip: "Hạ một chiếc thì nó gục 14 giây rồi sống lại: bắn cho hai chiếc cạn máu gần bằng nhau, rồi hạ nốt cả đôi.",
+  },
+  // ---------------- Chương 6 · Ngai Sấm Sét ----------------
+  {
+    id: "6-1", chapter: 6, n: 1, name: "Cửa Ngõ Ngai Sét", kind: "raid", seed: 601, time: 260,
+    map: { radius: R, islands: 3, chests: 5, dist: [43, 57], rocks: 14 },
+    goal: 16, merchants: 4, patrols: [{ at: 25, count: 1 }, { at: 110, count: 2 }], patrol: "hooker", wanted: false,
+    star3: { kind: "time", value: 200 }, power: 1750,
+    reward: { gold: 1510, wood: 68 }, first: { gold: 3380, wood: 106, iron: 98, pearls: 4 },
+    tip: "Tàu Móc Kéo ngắm một giây rồi phóng móc. Bị móc thì bấm tăng tốc hoặc kỹ năng lướt để giật đứt dây.",
+  },
+  {
+    id: "6-2", chapter: 6, n: 2, name: "Trận Địa Pháo Lôi", kind: "fleet", seed: 602, time: 270,
+    map: { radius: R, islands: 2, chests: 2, dist: [33, 44], rocks: 13 },
+    goal: 3, merchants: 2, patrols: [], wanted: false,
+    waves: [["navy_patrol", "siege"], ["warden", "siege", "siege"], ["navy_captain", "siege", "bomber"]],
+    star3: { kind: "hp", value: 45 }, power: 1830,
+    reward: { gold: 1570, iron: 88 }, first: { gold: 3540, wood: 78, iron: 152, pearls: 4 },
+    tip: "Pháo Hạm Lôi nã sét đón đường bạn chạy: đổi hướng ngay khi thấy ba vòng đỏ. Áp sát thì nó không bắn được.",
+  },
+  {
+    id: "6-3", chapter: 6, n: 3, name: "Thuyền Vàng Có Móc", kind: "chase", seed: 603, time: 230,
+    map: { radius: R_TIGHT, islands: 2, chests: 2, dist: [27, 37], rocks: 15 },
+    goal: 1, merchants: 1, patrols: [], wanted: false, escorts: 3, escort: "hooker",
+    star3: { kind: "time", value: 140 }, power: 1915,
+    reward: { gold: 1920 }, first: { gold: 3870, iron: 118, pearls: 4 },
+    tip: "Ba chiếc thay nhau móc giữ bạn lại. Để dành tăng tốc cho lúc bị móc, đừng phí khi đang đuổi.",
+  },
+  {
+    id: "6-4", chapter: 6, n: 4, name: "Lò Rèn Sấm", kind: "raid", seed: 604, time: 285,
+    map: { radius: R, islands: 4, chests: 5, dist: [46, 60], rocks: 15 },
+    goal: 18, merchants: 4, patrols: [{ at: 30, count: 1 }, { at: 120, count: 2 }], patrol: "siege", wanted: true, traderAt: 60,
+    star3: { kind: "haul", value: 9 }, power: 2000,
+    reward: { gold: 1680, wood: 80 }, first: { gold: 3820, wood: 134, iron: 112, pearls: 4 },
+    tip: "Đứng yên ở trạm lấy hàng là mồi ngon cho pháo sét. Hạ Pháo Hạm Lôi rồi hãy vét rương.",
+  },
+  {
+    id: "6-5", chapter: 6, n: 5, name: "Đồn Cận Vệ", kind: "fort", seed: 605, time: 285,
+    map: { radius: R, islands: 2, chests: 3, dist: [36, 46], rocks: 12, towers: 7 },
+    goal: 7, merchants: 2, patrols: [{ at: 30, count: 1 }, { at: 130, count: 2 }], patrol: "hooker", wanted: false,
+    star3: { kind: "hp", value: 45 }, power: 2090,
+    reward: { gold: 1760, iron: 98 }, first: { gold: 4030, wood: 114, iron: 184, pearls: 5 },
+    tip: "Móc sẽ lôi bạn vào tầm đạn cối. Hạ Tàu Móc Kéo ở xa đồn, rồi mới quay lại phá tháp.",
+  },
+  {
+    id: "6-6", chapter: 6, n: 6, name: "Đại Hạm Đội Bão", kind: "fleet", seed: 606, time: 300,
+    map: { radius: R, islands: 2, chests: 2, dist: [33, 44], rocks: 14 },
+    goal: 4, merchants: 2, patrols: [], wanted: false, traderAt: 20,
+    waves: [["hooker", "minelayer"], ["siege", "chainer", "chainer"], ["arc_frigate", "hooker", "mender"], ["navy_captain", "siege", "warden"]],
+    star3: { kind: "time", value: 235 }, power: 2180,
+    reward: { gold: 1850, iron: 106 }, first: { gold: 4210, wood: 88, iron: 198, pearls: 5 },
+    tip: "Mỗi đợt một kiểu phối hợp. Đợt nào cũng có một chiếc phải hạ trước: móc, pháo, sửa chữa, khiên.",
+  },
+  {
+    id: "6-7", chapter: 6, n: 7, name: "Kho Báu Hoàng Gia", kind: "raid", seed: 607, time: 300,
+    map: { radius: R, islands: 4, chests: 6, dist: [46, 60], rocks: 16 },
+    goal: 20, merchants: 4, patrols: [{ at: 30, count: 1 }, { at: 100, count: 1, id: "siege" }, { at: 160, count: 2 }], patrol: "hooker", wanted: false, whaleAt: 85,
+    star3: { kind: "haul", value: 10 }, power: 2275,
+    reward: { gold: 1950, wood: 94 }, first: { gold: 4420, wood: 158, iron: 130, pearls: 5 },
+    tip: "Hai mươi món, mỗi trạm sáu rương: chọn trạm gần cảng trước, trạm xa để dành khi đã sạch địch.",
+  },
+  {
+    id: "6-8", chapter: 6, n: 8, name: "Thuyền Vàng Của Vua", kind: "chase", seed: 608, time: 220,
+    map: { radius: R_TIGHT, islands: 3, chests: 2, dist: [27, 39], rocks: 17 },
+    goal: 1, merchants: 2, patrols: [{ at: 50, count: 1 }], patrol: "siege", wanted: false, escorts: 2, escort: "arc_frigate",
+    star3: { kind: "time", value: 150 }, power: 2370,
+    reward: { gold: 2340 }, first: { gold: 4730, iron: 162, pearls: 5 },
+    tip: "Hai Chiến Hạm Sấm, thêm Pháo Hạm Lôi sau 50 giây. Bám sát thuyền vàng: pháo lôi không dám bắn gần.",
+  },
+  {
+    id: "6-9", chapter: 6, n: 9, name: "Bậc Thềm Ngai Bão", kind: "fort", seed: 609, time: 300,
+    map: { radius: R, islands: 2, chests: 3, dist: [36, 47], rocks: 14, towers: 8 },
+    goal: 8, merchants: 2, patrols: [{ at: 30, count: 1 }, { at: 90, count: 1, id: "siege" }], patrol: "hooker", wanted: false,
+    star3: { kind: "time", value: 250 }, power: 2470,
+    reward: { gold: 2110, iron: 124 }, first: { gold: 4970, wood: 138, iron: 230, pearls: 5 },
+    tip: "Tám tháp canh thềm ngai. Trận dài nhất vùng này, giữ máu cho nửa sau.",
+  },
+  {
+    id: "6-10", chapter: 6, n: 10, name: "Vua Bão", kind: "boss", seed: 610, time: 320, hazard: null,
+    map: { radius: R_TIGHT, islands: 1, chests: 2, dist: [42, 48], rocks: 8 },
+    goal: 1, merchants: 2, patrols: [], wanted: false, waveDelay: 15,
+    waves: [["storm_king"], ["arc_frigate", "bomber", "bomber"]],
+    star3: { kind: "hp", value: 40 }, power: 2580,
+    reward: { gold: 2990, iron: 138 }, first: { gold: 7280, wood: 184, iron: 320, pearls: 8, rubies: 60 },
+    tip: "Vành khiên xoay quanh Vua Bão: chạy theo khe hở mà bắn. Bị hút thì quay mũi ra ngoài và chạy hết ga trước khi nó nổ.",
+  },
 ];
 
 export interface ChapterDef {
@@ -478,6 +646,24 @@ export const CHAPTERS: ChapterDef[] = [
       { stars: 10, reward: { gold: 1500, wood: 80, iron: 80 }, gear: 3 },
       { stars: 20, reward: { gold: 2400, iron: 120, pearls: 4, rubies: 25 }, gear: 4 },
       { stars: 30, reward: { gold: 4000, wood: 140, iron: 140, pearls: 5, rubies: 60 }, gear: 4 },
+    ],
+  },
+  {
+    id: 5,
+    name: "Mắt Bão",
+    chests: [
+      { stars: 10, reward: { gold: 2400, wood: 120, iron: 120 }, gear: 3 },
+      { stars: 20, reward: { gold: 3800, iron: 180, pearls: 5, rubies: 30 }, gear: 4 },
+      { stars: 30, reward: { gold: 6000, wood: 200, iron: 200, pearls: 6, rubies: 70 }, gear: 4 },
+    ],
+  },
+  {
+    id: 6,
+    name: "Ngai Sấm Sét",
+    chests: [
+      { stars: 10, reward: { gold: 3600, wood: 180, iron: 180 }, gear: 4 },
+      { stars: 20, reward: { gold: 5400, iron: 260, pearls: 6, rubies: 35 }, gear: 4 },
+      { stars: 30, reward: { gold: 9000, wood: 280, iron: 280, pearls: 8, rubies: 80 }, gear: 4 },
     ],
   },
 ];

@@ -22,7 +22,7 @@ try {
     await sharp(Buffer.from(url.split(",")[1], "base64")).webp({ quality: name.startsWith("ship-") ? 68 : 78, alphaQuality: 80, effort: 6 }).toFile(`src/art/hd/${name}.webp`);
   }
   // bản đồ chương và tinh đồ: dựng một thế giới 3D đúng chỗ các nút màn rồi chụp bằng chính đường vẽ của trận
-  const maps = ["region-1-1", "region-1-2", "region-1-3", "region-2-1", "world"].filter((n) => !only || only.some((o) => n.startsWith(o)));
+  const maps = ["region-1-1", "region-1-2", "region-1-3", "region-2-1", "region-2-2", "region-2-3", "world"].filter((n) => !only || only.some((o) => n.startsWith(o)));
   if (maps.length) {
     const g = await browser.newPage({ viewport: { width: 1600, height: 799 } });
     g.on("pageerror", (e) => console.error("lỗi trang:", String(e).slice(0, 600)));

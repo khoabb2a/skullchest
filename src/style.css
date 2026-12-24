@@ -154,8 +154,12 @@ button.icon { width: 44px; padding: 0; font-size: 22px; }
 #pocket .ic { width: 18px; height: 18px; }
 #boss { position: absolute; left: 50%; top: var(--t); transform: translateX(-50%); width: min(380px, 44vw); text-align: center; font-size: 20px; color: #ffc2d4; text-shadow: 0 2px 0 var(--shadow); }
 #boss .bay svg { width: 14px; height: 14px; display: inline-block; vertical-align: -1px; }
-.meter.boss { height: 12px; background: #2a1024; }
+.bossR { display: flex; gap: 8px; }
+.meter.boss { flex: 1; min-width: 0; height: 12px; background: #2a1024; }
 .meter.boss b { background: #d9534f; }
+#boss.pair #bossB { background: #ffb43a; } #boss.pair #bossB2 { background: #a884ff; }
+#boss.pair .meter.back b { background: #fff3b0; opacity: 0.75; }
+#boss.king .meter.boss { position: relative; } #boss.king .meter.boss::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 33%, #fff 33% calc(33% + 2px), transparent calc(33% + 2px) 66%, #fff 66% calc(66% + 2px), transparent calc(66% + 2px)); opacity: 0.8; }
 #boss.rush { color: var(--gold); }
 #boss.rush .meter.boss b { background: #ffc93a; }
 #boss:not([hidden]) ~ #toast { top: calc(var(--t) + 60px); }

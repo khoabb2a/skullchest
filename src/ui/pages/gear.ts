@@ -1,5 +1,5 @@
 import { enhanceBlock, enhanceMax, slotOpen, type Profile } from "../../core/profile";
-import { mainValue, mergeGroups, setCounts, slotDef, subValue, type GearItem } from "../../core/gear";
+import { extraValue, mainValue, mergeGroups, setCounts, slotDef, subValue, type GearItem } from "../../core/gear";
 import { BAG_SIZE, ENHANCE, GEAR_PASSIVES, GEAR_SETS, GEAR_SLOTS, MERGE_LEVEL, RARITIES, SALVAGE, type GearSlot } from "../../data/gear";
 import { artImg, gearArt } from "../itemArt";
 import { chip, chips, costHtml, esc, ic, modChip, modChips, setBonus, STATUS_ICON } from "../kit";
@@ -21,7 +21,8 @@ function itemBody(it: GearItem, slotLv: number, worn = 0): string {
     ? `<div class="passL" title="${esc(P.desc)}"><b class="gold">${esc(P.name)}</b>${P.element ? chip(STATUS_ICON[P.element.type][0], `${Math.round(P.element.chance * 100)}%`, STATUS_ICON[P.element.type][1], "gold") : modChips(P.mods ?? {}, "gold")}</div>`
     : "";
   const set = B ? setBonus(B, worn) : "";
-  return `${chips(modChip(mainValue(it, slotLv), S.main, "main"), ...it.subs.map((s) => modChip(subValue(it, s), s)))}${passive}${set}`;
+  const X = extraValue(it, slotLv);
+  return `${chips(modChip(mainValue(it, slotLv), S.main, "main"), X ? modChip(X.v, X.stat, "main") : "", ...it.subs.map((s) => modChip(subValue(it, s), s)))}${passive}${set}`;
 }
 
 function tile(it: GearItem, worn: boolean, act = "pop", id = `item:${it.uid}`): string {

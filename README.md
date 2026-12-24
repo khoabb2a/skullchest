@@ -1,7 +1,7 @@
 # Rương Đầu Lâu
 
 Game cướp biển không gian 3D trên trình duyệt: tự lái phi thuyền, vũ khí tự bắn, hàng cướp được chất trên lưng tàu. Cảnh, hiệu ứng, âm thanh và nhạc đều sinh bằng code (three.js,
-Web Audio). 4 chương 40 màn, thử thách, chơi chung hai người; tiến trình lưu trong máy. Quy tắc và kiến trúc: `CLAUDE.md`; trạng thái từng phần: `docs/GDD.md`.
+Web Audio). 6 chương 60 màn, thử thách, chơi chung hai người; tiến trình lưu trong máy. Quy tắc và kiến trúc: `CLAUDE.md`; trạng thái từng phần: `docs/GDD.md`.
 
 ## Chạy thử
 

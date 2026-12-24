@@ -16,8 +16,8 @@ interface Hook {
 }
 const R = (window as unknown as { __rdl: Hook }).__rdl;
 
-const THEMES: Record<number, number[]> = { 1: [0, 5, 2, 0, 5], 2: [3, 4, 2, 3, 4], 3: [1, 0, 1, 4, 1], 4: [3, 5, 4, 3, 2] };
-const BOSS: Record<number, [string, number, number]> = { 1: ["mothership", -0.9, 1.25], 2: ["ghost_ship", -1.1, 1.5], 3: ["kraken", 0.5, 1.6], 4: ["storm_fort", 0.3, 1.0] };
+const THEMES: Record<number, number[]> = { 1: [0, 5, 2, 0, 5], 2: [3, 4, 2, 3, 4], 3: [1, 0, 1, 4, 1], 4: [3, 5, 4, 3, 2], 5: [5, 0, 3, 2, 5], 6: [4, 1, 5, 4, 3] };
+const BOSS: Record<number, [string, number, number]> = { 1: ["mothership", -0.9, 1.25], 2: ["ghost_ship", -1.1, 1.5], 3: ["kraken", 0.5, 1.6], 4: ["storm_fort", 0.3, 1.0], 5: ["storm_twins", 0.35, 1.3], 6: ["storm_king", -0.75, 1.35] };
 
 function island(id: number, kind: Island["kind"], x: number, z: number, r: number, theme: number): Island {
   const dock = 0.9 + id * 1.7;
@@ -34,7 +34,7 @@ function build(name: string): void {
   }
   const chapter = Number(Object.entries(CHAPTER_MAPS).find(([, m]) => m.art === name)?.[0] ?? 0), v = R.view;
   R.cmd({ t: "chooseStarter", ship: "sloop" });
-  R.unlock("4-10");
+  R.unlock("6-10");
   R.stage(chapter ? `${chapter}-1` : "1-1");
   // dừng trận: chỉ còn cảnh đứng yên
   document.getElementById("pauseB")!.click();
@@ -53,7 +53,9 @@ function build(name: string): void {
       const [x, z] = at(n);
       if (i === 9) {
         const [id, a, k] = BOSS[chapter]!;
-        objs.push([id === "kraken" ? new THREE.Group() : K.foeShip(id), x, z, a, k]);
+        // Song Sinh: hai nửa vầng trăng quay lưng ra ngoài
+        if (id === "storm_twins") objs.push([K.foeShip(id), x + 1.5, z - 0.4, a, k], [K.foeShip("storm_twin_b"), x - 1.9, z + 0.6, a, k]);
+        else objs.push([id === "kraken" ? new THREE.Group() : K.foeShip(id), x, z, a, k]);
       } else if (i % 2 === 0) list.push(island(i + 1, "treasure", x, z + 1.2, 6.2 + (i % 4) * 0.5, THEMES[chapter]![i / 2]!));
       else list.push(island(i + 1, "rock", x, z + 1.5, 2.6, -1));
     });

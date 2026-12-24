@@ -199,6 +199,19 @@ export const sfx = {
     tone(330, 55, 1.2, 0.06, "triangle");
     noise(1.2, 220, 0.12, "lowpass");
   },
+  /** Móc phóng ra: xích chạy lách cách rồi kẹp chặt. */
+  chain(): void {
+    for (let i = 0; i < 5; i++) setTimeout(() => tone(1500 + (i % 2) * 420, 900, 0.045, 0.05, "square"), i * 34);
+    setTimeout(() => {
+      noise(0.12, 1800, 0.2, "bandpass");
+      tone(240, 90, 0.18, 0.1, "square");
+    }, 170);
+  },
+  /** Xích đứt. */
+  unchain(): void {
+    noise(0.16, 3600, 0.12, "highpass");
+    tone(1100, 420, 0.16, 0.06, "square");
+  },
   level(): void {
     [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, f, 0.12, 0.06, "square"), i * 70));
   },

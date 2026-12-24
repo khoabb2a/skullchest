@@ -21,6 +21,8 @@ export const SPACE_TONES: Record<number, [number, number, number, number]> = {
   2: [0x0a1626, 0x0f2030, 0x2a4a3a, 0x1f5a62],
   3: [0x170f2c, 0x221338, 0x6a2a4a, 0x7a4a2e],
   4: [0x100c30, 0x191344, 0x45288a, 0x2c4ab8],
+  5: [0x0a1026, 0x141c3a, 0x5a4420, 0x2c4c8a],
+  6: [0x160a2a, 0x241040, 0x6a2468, 0x4a34a8],
 };
 
 export function makeWater(islands: Island[], tone = 0): WaterMesh {

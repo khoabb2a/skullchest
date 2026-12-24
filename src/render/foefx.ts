@@ -7,7 +7,7 @@ import { litMaterial } from "./materials";
 import type { Sparks } from "./sparks";
 import { S } from "./hd/sprites";
 
-// Hiệu ứng của địch chương 2–4 và boss: tia ngắm và tia bắn của Bắn Tỉa, tia quét xoay của Pháo Đài Sấm, vòm khiên của
+// Hiệu ứng của địch chương 2–4 và boss (chương 5–6 ở stormfx.ts): tia ngắm và tia bắn của Bắn Tỉa, tia quét xoay của Pháo Đài Sấm, vòm khiên của
 // Tàu Khiên, tia hồi máu của Sửa Chữa, hào quang tinh nhuệ. Đọc từ trạng thái lõi.
 
 const HOVER = 0.5;
@@ -73,26 +73,27 @@ export class FoeFx {
     });
     this.beams.forEach((B, i) => {
       const b = state.beams[i];
-      B.body.visible = !!b && b.warn <= 0;
+      B.body.visible = !!b && b.warn <= 0 && b.kind !== "hook";
       B.line.visible = !!b && b.warn > 0;
       if (!b) return;
       const o = posOf(b.ownerId), x = o?.position.x ?? b.x, z = o?.position.z ?? b.z, r = b.kind === "rail" ? 1.7 : 1.4;
       const sx = x + Math.sin(b.a) * r, sz = z + Math.cos(b.a) * r;
       if (b.warn > 0) {
-        const k = 1 - b.warn / b.warnTotal, lock = b.kind === "rail" && b.warn < FOE_AI.sniper.lock;
+        const k = 1 - b.warn / b.warnTotal, thin = b.kind !== "sweep", lock = (b.kind === "rail" && b.warn < FOE_AI.sniper.lock) || (b.kind === "hook" && b.warn < FOE_AI.hook.lock);
         B.line.position.set(sx, 0.07, sz);
         B.line.rotation.y = b.a;
-        B.line.scale.set(b.kind === "rail" ? (lock ? 0.24 : 0.1) : b.w * (0.35 + 0.65 * k), 1, b.len);
-        B.line.material.color.setHex(b.faction === "player" ? 0x5ff0ff : b.kind === "rail" ? (lock ? 0xffd0a0 : 0xff4a3a) : 0xb48aff);
+        B.line.scale.set(thin ? (lock ? 0.24 : 0.1) : b.w * (0.35 + 0.65 * k), 1, b.len);
+        B.line.material.color.setHex(b.faction === "player" ? 0x5ff0ff : thin ? (lock ? 0xffd0a0 : b.kind === "hook" ? 0xffa040 : 0xff4a3a) : 0xb48aff);
         B.line.material.opacity = lock ? 0.6 + 0.4 * Math.sin(t * 60) : (0.2 + 0.35 * k) * (0.75 + 0.25 * Math.sin(t * 24));
         if (hd) {
           B.line.visible = false;
           const w = B.line.scale.x, c = B.line.material.color.getHex(), ex = sx + Math.sin(b.a) * b.len, ez = sz + Math.cos(b.a) * b.len;
           hd.line(sx, HOVER + 0.25, sz, ex, HOVER + 0.25, ez, Math.max(0.12, w * 0.8), c, B.line.material.opacity * (lock ? 0.9 : 0.55));
-          if (b.kind !== "rail") hd.batch.add(0, S.glow, (sx + ex) / 2, 0.05, (sz + ez) / 2, w * 0.7, b.len * 0.6, c, 0.4 * k, 1, 0, 2, b.a + Math.PI);
+          if (!thin) hd.batch.add(0, S.glow, (sx + ex) / 2, 0.05, (sz + ez) / 2, w * 0.7, b.len * 0.6, c, 0.4 * k, 1, 0, 2, b.a + Math.PI);
         }
         return;
       }
+      if (b.kind === "hook") return;
       const gk = b.faction === "player" ? "lance" : b.kind;
       if (B.kind !== gk) {
         B.kind = gk;

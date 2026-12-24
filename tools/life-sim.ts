@@ -7,7 +7,7 @@ import { currentQuest } from "../src/core/quests";
 import { stageResult } from "../src/core/result";
 import { ACHIEVEMENTS } from "../src/data/meta";
 import { QUESTS } from "../src/data/quests";
-import { STAGES, stageById } from "../src/data/stages";
+import { CHAPTERS, STAGES, stageById } from "../src/data/stages";
 import { ARENA, arenaCrew, HUNT_REWARDS, HUNT_TIERS, HUNTS, TOWER_FLOORS } from "../src/data/trials";
 import { playStage } from "./bot";
 import { spend } from "./spend";
@@ -53,7 +53,7 @@ for (let day = 0; day < DAYS; day++) {
     spend(prof);
   }
   // rương chương
-  for (let c = 1; c <= 4; c++) for (let i = 0; i < 3; i++) run({ t: "claimChest", chapter: c, index: i }, "rương");
+  for (const { id: c } of CHAPTERS) for (let i = 0; i < 3; i++) run({ t: "claimChest", chapter: c, index: i }, "rương");
   if (featureOpen(prof.p, "market")) prof.p.meta.market.stock.forEach((o, i) => o.id === "gift" && run({ t: "marketBuy", i }, "chợ"));
   if (featureOpen(prof.p, "dungeon")) for (const d of ["gold", "forge"] as const) while (dungeonRunsLeft(prof.p, d) > 0 && side++ < 40) fight(`dg-${d}:${dungeonPower(prof.p)}`, "phó bản");
   spend(prof);

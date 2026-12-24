@@ -88,8 +88,8 @@ export interface Strike {
   damage: number;
   armorPen: number;
   faction: Faction;
-  /** meteor: thiên thạch rơi; bolt: sét đánh; blast: nổ tại chỗ (Tàu Cảm Tử bị bắn hạ). */
-  kind: "meteor" | "bolt" | "blast";
+  /** meteor: thiên thạch rơi; bolt: sét đánh; blast: nổ tại chỗ (Tàu Cảm Tử bị bắn hạ); nova: Vua Bão nổ lớn. */
+  kind: "meteor" | "bolt" | "blast" | "nova";
   /** Thiên thạch của hiểm họa vùng: trúng mọi tàu. */
   hazard?: boolean;
 }
@@ -99,7 +99,7 @@ export interface Beam {
   id: number;
   ownerId: number;
   faction: Faction;
-  kind: "rail" | "sweep";
+  kind: "rail" | "sweep" | "hook";
   x: number;
   z: number;
   a: number;
@@ -117,10 +117,35 @@ export interface Beam {
   fired: boolean;
 }
 
-/** Kịch bản boss (Tàu Ma, Pháo Đài Sấm). */
+/** Dây sét nối hai tàu địch (Tàu Xích Điện, Song Sinh). warn > 0: mới là vạch báo trước; về 0 thì có điện. */
+export interface Arc {
+  id: number;
+  a: number;
+  b: number;
+  warn: number;
+  /** Hai đầu xa hơn cự ly này thì đứt. */
+  range: number;
+  w: number;
+  dps: number;
+  armorPen: number;
+  /** Xác suất gây Tê liệt mỗi nhịp. */
+  shock: number;
+  tick: number;
+}
+
+/** Dây móc của Tàu Móc Kéo đang giữ một tàu phe ta. */
+export interface Tether {
+  id: number;
+  from: number;
+  to: number;
+  /** Giây còn lại. */
+  t: number;
+}
+
+/** Kịch bản boss (Tàu Ma, Pháo Đài Sấm, Song Sinh Sấm Sét, Vua Bão). */
 export interface BossState {
   id: number;
-  kind: "ghost" | "storm";
+  kind: "ghost" | "storm" | "twins" | "king";
   mode: string;
   /** Đếm ngược của chế độ hiện tại. */
   t: number;
@@ -132,8 +157,13 @@ export interface BossState {
   dir: number;
   spots: [number, number][];
   decoys: number[];
-  /** Đếm ngược dựng lại trụ khiên. */
+  /** Đếm ngược dựng lại trụ khiên; Song Sinh: giây nữa chiếc gục sống lại; Vua Bão: giây nữa vành khiên đổi chiều. */
   rebuild: number;
+  /** Song Sinh: id chiếc đang gục (−1 không có, −2 cả hai cùng nổ). */
+  down: number;
+  /** Vua Bão: hướng khe hở của vành khiên (rad), giai đoạn 0..2. */
+  gap: number;
+  phase: number;
 }
 
 export interface Status {
@@ -364,7 +394,8 @@ export type GameEvent =
   | { type: "reviveOffer" }
   | { type: "launch"; x: number; z: number }
   | { type: "hazard"; hazard: HazardId; what: "warn" | "start" | "end" }
-  | { type: "shield"; shipId: number; x: number; z: number; what: "hit" | "break" | "up" }
+  /** ring: đòn bị vành khiên của Vua Bão chặn tại (x, z). */
+  | { type: "shield"; shipId: number; x: number; z: number; what: "hit" | "break" | "up" | "ring" }
   | { type: "strike"; x: number; z: number; r: number; kind: Strike["kind"] }
   | { type: "rock" }
   | { type: "whaleWarn"; x: number; z: number }
@@ -392,6 +423,17 @@ export type GameEvent =
   | { type: "bossAppear"; x: number; z: number }
   | { type: "bossPhase"; boss: string; phase: number }
   | { type: "pylons"; up: boolean }
+  /** Tàu Móc Kéo phóng móc (len: tới chỗ trúng), dây đứt. */
+  | { type: "hook"; x: number; z: number; a: number; len: number; hit: boolean }
+  /** Pháo Hạm Lôi khai hỏa; mìn của Tàu Rải Mìn đổi phe; dây sét vừa có điện. */
+  | { type: "siege"; x: number; z: number; a: number }
+  | { type: "mineFlip"; x: number; z: number; n: number }
+  | { type: "arc"; x: number; z: number }
+  | { type: "unhook"; x: number; z: number }
+  /** Song Sinh: một chiếc gục, sống lại. */
+  | { type: "twin"; x: number; z: number; what: "down" | "up" }
+  /** Vua Bão: thêm khe hở, vành vỡ, bắt đầu hút. */
+  | { type: "king"; x: number; z: number; what: "gaps" | "break" | "pull" }
   | { type: "reflect"; x: number; z: number }
   | { type: "rivalHeal"; x: number; z: number }
   | { type: "rivalUlt"; ult: UltId; x: number; z: number }
@@ -521,6 +563,9 @@ export interface GameState {
   strikes: Strike[];
   beams: Beam[];
   boss: BossState | null;
+  /** Dây móc đang giữ tàu phe ta; dây sét nối hai tàu địch. */
+  tethers: Tether[];
+  arcs: Arc[];
   /** Vòng bão đấu trường (null ngoài đấu trường). */
   ring: { r: number; tick: number; warned: boolean } | null;
   /** Địch mạnh theo màn: nhân máu, nhân sát thương. */

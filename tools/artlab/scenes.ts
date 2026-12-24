@@ -468,6 +468,42 @@ function regions(): Record<string, Out> {
         return { objs: [g], glow: 0xb070ff };
       },
     }),
+    // chương 5: mắt bão — mây hổ phách xoáy quanh khoảng lặng ở giữa
+    ...region("region-2-2", 5, {
+      seed: 31, base: [0x080c1c, 0x0e1630, 0x162244, 0x1e2e58], rock: [0xa89a88, 0x6e6458, 0x3c3a44], crystal: [0xffd86a, 0xb8822a], themes: [5, 0, 3, 2, 5], lane: 0xffe6a0,
+      clouds: [
+        { ramp: [0x3a2814, 0x5e4018, 0x8a6020, 0xbc8a34, 0xf0c468], scale: 120, seed: 91, thr: 0.42, gain: 2.3, warp: 2.4, mask: (u, v) => smooth(0.16, 0.44, Math.hypot(u - 0.48, (v - 0.5) * 0.72)) },
+        { ramp: [0x16284e, 0x213c70, 0x34589c], scale: 84, seed: 97, thr: 0.54, gain: 2.6, warp: 1.6 },
+      ],
+      back: (L) => {
+        planet(L, X(91), Y(16), 22, { a: [0x1a2c54, 0x2c4a82, 0x4a72b0, 0x9ac0ec], seed: 52, scale: 2, bands: true, halo: 0x4a7ad0 });
+      },
+      boss: (at) => {
+        const g = K.twinsGroup(), [x, z] = at(48, 51);
+        g.position.set(x, 0, z);
+        g.rotation.y = 0.5;
+        g.scale.multiplyScalar(0.92);
+        return { objs: [g], glow: 0xffc23a };
+      },
+    }),
+    // chương 6: ngai sấm sét — mây đỏ tím rực quanh ngai
+    ...region("region-2-3", 6, {
+      seed: 37, base: [0x12061c, 0x1e0a2e, 0x2c1044, 0x3c185a], rock: [0xa07ab0, 0x6a4a80, 0x382448], crystal: [0xffe06a, 0xc04a9a], themes: [4, 1, 5, 4, 3], lane: 0xffd0f0,
+      clouds: [
+        { ramp: [0x4a1650, 0x742070, 0xa23490, 0xd05aac, 0xf8a0c8], scale: 122, seed: 103, thr: 0.42, gain: 2.3, warp: 2.3, mask: (u, v) => 0.35 + 0.65 * smooth(0.75, 0.1, Math.hypot(u - 0.86, (v - 0.42) * 0.6)) },
+        { ramp: [0x241a6a, 0x362a92, 0x5244c0], scale: 86, seed: 109, thr: 0.54, gain: 2.7, warp: 1.6 },
+      ],
+      back: (L) => {
+        planet(L, X(8), Y(13), 24, { a: [0x3a1c3c, 0x6e3a3e, 0xb87a34, 0xf4d070], seed: 58, scale: 2.1, bands: true, halo: 0xc07a2a });
+      },
+      boss: (at) => {
+        const g = K.foeShip("storm_king"), [x, z] = at(87, 47);
+        g.position.set(x, 0, z);
+        g.rotation.y = -0.75;
+        g.scale.multiplyScalar(0.98);
+        return { objs: [g], glow: 0xffe45a };
+      },
+    }),
   };
 }
 
@@ -609,6 +645,8 @@ function trials(): Record<string, Out> {
   shot("boss-ghost_ship", K.foeShip("ghost_ship"), { yaw: -1.0, width: 8.0, y: 1.0 });
   shot("boss-storm_fort", K.foeShip("storm_fort"), { yaw: 0.5, width: 12.4, y: 0.5 });
   shot("boss-navy_admiral", K.foeShip("navy_admiral"), { yaw: 1.05, width: 6.4 });
+  shot("boss-storm_twins", K.twinsGroup(), { yaw: 0.55, width: 9.2, y: 0.5 });
+  shot("boss-storm_king", K.foeShip("storm_king"), { yaw: -0.8, width: 8.6, y: 0.7 });
   shot("boss-kraken", K.krakenGroup(makeKrakenHead(), [makeTentacle(1), makeTentacle(2), makeTentacle(3), makeTentacle(4)]), { yaw: 0.25, width: 13.5, y: 1.6 });
   shot("t-convoy", K.foeShip("gold_convoy"), { yaw: -0.98, width: 9.6, y: 0.3 });
   shot("t-tower", K.abyssTower(), { yaw: 0.35, width: 9.4, y: 6.2, pitch: 14, w: 110, h: 176 });

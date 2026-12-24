@@ -3,7 +3,8 @@ import { skillMax } from "../core/game";
 import type { Ship, GameState, SkillId } from "../core/state";
 import { sfx } from "../audio/sfx";
 import { SKILL_INFO } from "../data/ships";
-import { TIPS } from "./tips";
+import { TWINS } from "../data/foes";
+import { FOE_TIPS, TIPS } from "./tips";
 import { liveStars, runLength } from "../core/stage";
 import { ICONS, type IconName } from "./icons";
 import { KIND_ICON } from "./pages/trials";
@@ -133,13 +134,14 @@ export class Hud {
   private sunkSec = -1;
   private tipI = Math.floor(Math.random() * TIPS.length);
 
-  /** Tàu chìm: hiện bảng đếm ngược hồi sinh (số giây do lõi quyết định), số món mất và một mẹo. */
-  sunk(seconds: number, lost: number): void {
+  /** Tàu chìm: hiện bảng đếm ngược hồi sinh (số giây do lõi quyết định), số món mất và một mẹo (ưu tiên mẹo về địch đang ở gần). */
+  sunk(seconds: number, lost: number, near: string[] = []): void {
     $("sunkO").hidden = false;
     $("sunkN").textContent = String(Math.ceil(seconds));
     $("sunkL").textContent = lost ? `Mất ${lost} món hàng` : "";
     this.tipI = (this.tipI + 1) % TIPS.length;
-    $("sunkTip").textContent = TIPS[this.tipI]!;
+    const own = near.flatMap((k) => FOE_TIPS[k] ?? []);
+    $("sunkTip").textContent = own.length ? own[this.tipI % own.length]! : TIPS[this.tipI]!;
     this.sunkSec = Math.ceil(seconds);
   }
 
@@ -265,14 +267,25 @@ export class Hud {
     // đoàn tàu vàng không nổ: thanh đầy dần theo số vàng đã bắn ra so với mức tối đa
     const rush = kind === "goldrush" ? DUNGEON_REWARD.gold(state.stage!.def.power, state.stage!.score).gold! / DUNGEON_REWARD.gold(state.stage!.def.power, 1e9).gold! : -1;
     const fill = boss ? (rush >= 0 && boss.id === tgt ? rush : boss.hp / boss.cls.maxHp) : 0;
-    const bk = boss ? `${boss.id}|${Math.ceil(fill * 200)}|${bays}` : "";
+    // Song Sinh: hai thanh nửa, chiếc đang gục thì thanh của nó chạy theo giây tới lúc sống lại
+    const B = state.boss, twin = boss && B?.kind === "twins" ? state.ships.find((s) => s.id === B.decoys[0]) : undefined;
+    const half = (s: Ship): number => (B!.down === s.id ? 1 - B!.rebuild / TWINS.down : s.hp / s.cls.maxHp);
+    const fill2 = twin ? half(twin) : 0, fill1 = twin ? half(boss!) : fill, wait = twin && B!.down >= 0 ? Math.ceil(B!.rebuild) : 0;
+    const bk = boss ? `${boss.id}|${Math.ceil(fill1 * 200)}|${Math.ceil(fill2 * 200)}|${wait}|${bays}` : "";
     if (bk !== this.bossKey) {
       this.bossKey = bk;
       $("boss").hidden = !boss;
       if (boss) {
-        $("bossN").innerHTML = `${boss.cls.name}${bays ? ` <span class="bay">${ICONS.shield}</span>`.repeat(bays) : ""}`;
-        $("bossB").style.width = `${Math.max(0, fill * 100)}%`;
-        $("boss").classList.toggle("rush", rush >= 0);
+        $("bossN").innerHTML = `${boss.cls.name}${bays ? ` <span class="bay">${ICONS.shield}</span>`.repeat(bays) : ""}${wait ? ` <span class="bay">${ICONS.replay}</span> ${wait}` : ""}`;
+        const E = $("boss"), b2 = $("bossB2"), m1 = $("bossB").parentElement!, m2 = b2.parentElement!;
+        $("bossB").style.width = `${Math.max(0, fill1 * 100)}%`;
+        b2.style.width = `${Math.max(0, fill2 * 100)}%`;
+        m2.hidden = !twin;
+        m1.classList.toggle("back", !!twin && B!.down === boss.id);
+        m2.classList.toggle("back", !!twin && B!.down === twin.id);
+        E.classList.toggle("pair", !!twin);
+        E.classList.toggle("king", B?.kind === "king" && boss.id === B.id);
+        E.classList.toggle("rush", rush >= 0);
       }
     }
     if (this.ultId) {
@@ -382,7 +395,8 @@ export class Hud {
         continue;
       }
       const id = `s${s.id}`;
-      if (s.cls.boss || s.cls.carrier || s.cls.id === "navy_admiral") marks.push({ id, ...at, icon: "skull", cls: "nav" });
+      if (state.boss?.kind === "twins" && state.boss.down === s.id) marks.push({ id, ...at, icon: "replay", text: String(Math.ceil(state.boss.rebuild)), cls: "gold" });
+      else if (s.cls.boss || s.cls.ai === "twin" || s.cls.carrier || s.cls.id === "navy_admiral") marks.push({ id, ...at, icon: "skull", cls: "nav" });
       else if (s.cls.id === "navy_captain") marks.push({ id, ...at, icon: "crown", cls: "nav" });
       else if (s.faction === "rival") marks.push({ id, ...at, icon: "swords", text: s.cls.name, cls: "nav" });
       else if (s.cls.id === "gold_convoy" || s.cls.id === "gold_ship") marks.push({ id, ...at, icon: "coin", cls: "gold" });

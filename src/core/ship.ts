@@ -1,4 +1,5 @@
 import { BALANCE } from "../data/balance";
+import { FOE_AI } from "../data/foes";
 import type { ShipClassDef } from "../data/types";
 import { angDiff, clamp, datan2, dcos, DEG, dsin, fwdX, fwdZ, heading, hypot, type Rng } from "./math";
 import type { GameState, Island, Ship } from "./state";
@@ -61,7 +62,9 @@ export function maxSpeed(state: GameState, s: Ship): number {
   const firing = (s === state.player && state.ult.time > 0) || (s === state.ally && state.allyUlt.time > 0);
   const beam = firing && s.cls.ultimate === "beam" ? ULT.beam.slow : 1;
   if (s === state.ally && state.allySurge > 0) return v * BALANCE.skills.windSurge.speedMult * beam;
-  return v * (1 - tornSails(s)) * beam;
+  // bị Tàu Móc Kéo giữ: ì lại (tăng tốc thì dây đứt nên các nhánh trên không tính)
+  const held = state.tethers.length > 0 && state.tethers.some((T) => T.to === s.id) ? 1 - FOE_AI.hook.slow : 1;
+  return v * (1 - tornSails(s)) * beam * held;
 }
 
 function turnRate(state: GameState, s: Ship): number {

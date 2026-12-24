@@ -9,7 +9,7 @@ export interface OfferDef {
   id: string;
   weight: number;
   name: string;
-  /** Hàng nhận và giá theo bậc chương k (1..4). gear: phẩm chất món trang bị ngẫu nhiên. */
+  /** Hàng nhận và giá theo bậc chương k (1..6). gear: phẩm chất món trang bị ngẫu nhiên. */
   give: (k: number) => Cost & { gear?: number };
   price: (k: number) => Cost;
 }

@@ -11,6 +11,7 @@ import { BALANCE } from "../src/data/balance";
 import { SHIPS } from "../src/data/ships";
 import { stageById } from "../src/data/stages";
 import { Lockstep, type CoopMsg, type Role, type Transport } from "../src/net/coop";
+import { loadoutAt } from "./bot";
 
 const DT = BALANCE.fixedDt;
 let bad = 0;
@@ -27,10 +28,22 @@ for (const k of ["sin", "cos", "tan", "atan", "atan2", "asin", "acos", "hypot", 
     return noisy ? v * 1.001 + 1e-4 : v;
   };
 }
-for (const [stageId, seed] of [["1-3", 11], ["1-10", 23]] as const) {
-  const def = stageById(stageId)!;
-  const host = defaultLoadout(), guest = defaultLoadout();
-  guest.ship = SHIPS.brig!;
+/** Màn, seed, và sự kiện của lối đánh mới phải thấy trong trận (dây sét, móc, pháo lôi, boss đổi giai đoạn). */
+const RUNS: [string, number, string[]][] = [
+  ["1-3", 11, []],
+  ["1-10", 23, []],
+  ["5-2", 31, ["arc"]],
+  ["5-7", 37, ["mineFlip"]],
+  ["5-10", 41, ["arc", "twin"]],
+  ["6-6", 43, ["hook", "siege"]],
+  ["6-10", 47, ["king"]],
+];
+for (const [stageId, seed, wantEvents] of RUNS) {
+  const def = stageById(stageId)!, late = def.chapter > 4;
+  // chương sau: hai tàu mạnh gấp ba gợi ý để trụ được tới lúc các đòn mới xuất hiện
+  const host = late ? loadoutAt("sloop", 8, def.power * 3) : defaultLoadout(), guest = late ? loadoutAt("brig", 8, def.power * 3) : defaultLoadout();
+  const seen = new Set<string>();
+  guest.ship = late ? guest.ship : SHIPS.brig!;
   guest.shipId = "brig";
   const net = makeRng(seed * 7);
   let frame = 0;
@@ -53,11 +66,19 @@ for (const [stageId, seed] of [["1-3", 11], ["1-10", 23]] as const) {
   const botInput = (st: GameState, rng: ReturnType<typeof makeRng>): PlayerInput => {
     const i = emptyInput();
     i.move = { x: rng.range(-1, 1), z: rng.range(-1, 1) };
+    if (late) {
+      // tìm tới địch gần nhất, thỉnh thoảng đổi hướng
+      const p = st.player, foe = st.ships.filter((o) => o.faction === "navy" && o.sinking === 0 && o.invuln <= 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      if (foe && rng.next() < 0.8) {
+        const dx = foe.x - p.x, dz = foe.z - p.z, d = Math.hypot(dx, dz) || 1, k = d > 7 ? 1 : 0.25;
+        i.move = { x: (dx / d) * k + (dz / d) * 0.6, z: (dz / d) * k - (dx / d) * 0.6 };
+      }
+    }
     if (rng.next() < 0.02) i.skills = ["windSurge"];
     if (rng.next() < 0.01) i.focusId = st.ships[Math.floor(rng.next() * st.ships.length)]?.id ?? null;
     return quantize(i);
   };
-  for (frame = 0; frame < 2600; frame++) {
+  for (frame = 0; frame < (late ? 5200 : 2600); frame++) {
     for (const P of peers) {
       noisy = P.role === "guest";
       // nhận tin đã tới
@@ -77,6 +98,7 @@ for (const [stageId, seed] of [["1-3", 11], ["1-10", 23]] as const) {
         }
         noisy = P.role === "guest";
         step(P.st, hi, DT, gi);
+        for (const e of P.st.events) seen.add(e.type);
         if (P.ls.tick % 300 === 0) P.hashAt.set(P.ls.tick, stateHash(P.st));
         P.ls.stepped(() => stateHash(P.st));
         if (P.st.over) break;
@@ -87,8 +109,9 @@ for (const [stageId, seed] of [["1-3", 11], ["1-10", 23]] as const) {
   const [A, B] = peers;
   const common = [...A!.hashAt.keys()].filter((k) => B!.hashAt.has(k));
   const same = common.every((k) => A!.hashAt.get(k) === B!.hashAt.get(k));
-  if (!same || A!.ls.desync || B!.ls.desync || common.length < 3) bad++;
-  console.log(`${stageId}: chủ ${A!.ls.tick} bước, khách ${B!.ls.tick} bước · so ${common.length} mốc · ${same ? "khớp" : "LỆCH"} · đồng đội máu ${Math.round(A!.st.ally!.hp)} · tuyệt kỹ ${A!.st.ult.used}+${A!.st.allyUlt.used} · hàng cất ${A!.st.stage!.delivered}`);
+  const miss = wantEvents.filter((e) => !seen.has(e));
+  if (!same || A!.ls.desync || B!.ls.desync || common.length < 3 || miss.length) bad++;
+  console.log(`${stageId}: chủ ${A!.ls.tick} bước, khách ${B!.ls.tick} bước · so ${common.length} mốc · ${same ? "khớp" : "LỆCH"} · đồng đội máu ${Math.round(A!.st.ally!.hp)} · tuyệt kỹ ${A!.st.ult.used}+${A!.st.allyUlt.used} · hàng cất ${A!.st.stage!.delivered}${wantEvents.length ? ` · ${miss.length ? `THIẾU ${miss.join(", ")}` : `đã gặp ${wantEvents.join(", ")}`}` : ""}`);
 }
 console.log(bad ? "\ncoop-check: LỆCH" : "\ncoop-check: OK — hai máy chạy khớp từng bước");
 if (bad) process.exit(1);

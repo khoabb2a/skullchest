@@ -16,9 +16,10 @@ export type Rarity = "common" | "rare" | "epic";
 /** Hình dạng mô hình để phần vẽ dựng đúng con tàu / quái. */
 export type ModelKind = "sloop" | "brig" | "frigate" | "junk" | "merchant" | "navy" | "captain" | "admiral" | "goldship" | "trader" | "tower" | "kraken" | "tentacle" | "mothership" | "bay" | "fighter"
   | "sloopA" | "sloopB" | "brigA" | "brigB" | "frigateA" | "frigateB" | "junkA" | "junkB"
-  | "ghostskiff" | "bomber" | "sniper" | "mender" | "warden" | "arc" | "ghostship" | "stormfort" | "pylon" | "goldtrain";
+  | "ghostskiff" | "bomber" | "sniper" | "mender" | "warden" | "arc" | "ghostship" | "stormfort" | "pylon" | "goldtrain"
+  | "minelayer" | "chainer" | "hooker" | "siege" | "twinA" | "twinB" | "stormking";
 /** Lối đánh của địch (mặc định: giữ ngang mạn mà bắn). */
-export type FoeAi = "blink" | "charge" | "sniper" | "mender" | "warden";
+export type FoeAi = "blink" | "charge" | "sniper" | "mender" | "warden" | "layer" | "chain" | "hook" | "siege" | "twin" | "king";
 /** Nội tại riêng của từng dòng tàu (GDD v2, mục "Tàu"). */
 export type ShipPassive = "lightLoad" | "crowdFire" | "longRange" | "steadyHold";
 /**
@@ -121,7 +122,7 @@ export interface ShipClassDef {
   shield?: number;
   /** Lối đánh riêng của địch (core/foes.ts); boss có kịch bản riêng (core/bosses.ts). */
   ai?: FoeAi;
-  boss?: "ghost" | "storm";
+  boss?: "ghost" | "storm" | "twins" | "king";
   /** Mẫu hạm: các khoang phóng gắn quanh thân, thả tiêm kích và tàu tuần tra; còn khoang thì thân có khiên. */
   carrier?: CarrierDef;
   /** Tàu người chơi: tuyệt kỹ (nút lớn, nạp bằng giao tranh). */

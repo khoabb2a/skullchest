@@ -1,5 +1,5 @@
 // Mô phỏng các chương không giao diện: bot chơi từng màn với từng dòng tàu, đo thắng/thua, thời gian, sao, máu còn, số lần
-// lên cấp; rồi chơi nối cả bốn chương với hồ sơ (bot tiêu tiền qua lệnh) để xem nhịp kinh tế. Chạy: npm run stage-sim
+// lên cấp; rồi chơi nối cả sáu chương với hồ sơ (bot tiêu tiền qua lệnh) để xem nhịp kinh tế. Chạy: npm run stage-sim
 // (ONLY=1-10 hoặc ONLY=c2,c3 chạy riêng; QUICK=1 bỏ phần hồ sơ)
 import { STAGES } from "../src/data/stages";
 import { applyCommand, loadoutFromProfile, newProfile } from "../src/core/profile";
@@ -17,7 +17,7 @@ const SHIPS4 = ["sloop", "brig", "frigate", "junk"];
 let bad = 0;
 const only = process.env.ONLY?.split(",");
 for (const def of STAGES.filter((s) => !only || only.includes(s.id) || only.includes(`c${s.chapter}`))) {
-  const level = def.chapter > 3 ? 7 : def.chapter > 2 ? 5 : def.chapter > 1 ? 4 : def.n <= 2 ? 1 : def.n <= 5 ? 2 : def.n <= 8 ? 3 : 4;
+  const level = def.chapter > 4 ? 8 : def.chapter > 3 ? 7 : def.chapter > 2 ? 5 : def.chapter > 1 ? 4 : def.n <= 2 ? 1 : def.n <= 5 ? 2 : def.n <= 8 ? 3 : 4;
   const parts: string[] = [];
   for (const ship of SHIPS4) {
     const logs = [1, 2, 3, 4].map((k) => playStage(def, 7000 + def.chapter * 1000 - 1000 + def.n * 31 + k, def.chapter > 1 ? loadoutAt(ship, level, def.power, k % 2 ? "a" : "b") : loadoutFor(ship, level)));
@@ -30,7 +30,7 @@ for (const def of STAGES.filter((s) => !only || only.includes(s.id) || only.incl
 }
 
 if (process.env.QUICK) process.exit(0);
-console.log("\nCả bốn chương với hồ sơ (bot tiêu tiền qua lệnh; thiếu lực chiến thì cày lại màn cũ):");
+console.log("\nCả sáu chương với hồ sơ (bot tiêu tiền qua lệnh; thiếu lực chiến thì cày lại màn cũ):");
 const prof = { p: applyCommand(newProfile(), { t: "chooseStarter", ship: process.env.SHIP ?? "sloop" }).profile };
 let plays = 0;
 /** Chơi lại màn cũ khi lực chiến còn thiếu nhiều: mỗi lần một màn đã thắng gần nhất loại chở hàng. */
@@ -64,7 +64,7 @@ for (const def of STAGES) {
 }
 console.log("\nNhật ký đầu vào: ghi lại trận của bot, chạy lại từ seed + đầu vào, so dấu vân tay:");
 let replayBad = 0;
-for (const id of ["1-1", "1-3", "1-5", "1-8", "1-10"]) {
+for (const id of ["1-1", "1-3", "1-5", "1-8", "1-10", "5-2", "5-7", "5-10", "6-3", "6-6", "6-10"]) {
   const def = STAGES.find((s) => s.id === id)!;
   const L = loadoutFor("brig", 3);
   const rec = new Recorder(4242, id, L);

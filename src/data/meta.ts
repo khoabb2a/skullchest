@@ -84,6 +84,8 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: "a_win50", name: "Huyền thoại", desc: "Thắng 50 màn", stat: "wins", n: 50, reward: { rubies: 30 }, title: "Huyền Thoại Tinh Lộ" },
   { id: "a_star10", name: "Mười sao", desc: "Lấy 10 sao", stat: "stars", n: 10, reward: { gold: 200 } },
   { id: "a_star30", name: "Sao sáng", desc: "Lấy 30 sao", stat: "stars", n: 30, reward: { rubies: 20 }, title: "Sao Sáng" },
+  { id: "a_star90", name: "Chín mươi sao", desc: "Lấy 90 sao", stat: "stars", n: 90, reward: { pearls: 5 } },
+  { id: "a_star150", name: "Bầu trời riêng", desc: "Lấy 150 sao", stat: "stars", n: 150, reward: { rubies: 80 }, title: "Kẻ Thắp Sao" },
   { id: "a_merch10", name: "Tập sự", desc: "Cướp 10 tàu buôn", stat: "merchants", n: 10, reward: { gold: 150 }, title: "Cướp Biển Tập Sự" },
   { id: "a_merch100", name: "Cướp biển không gian", desc: "Cướp 100 tàu buôn", stat: "merchants", n: 100, reward: { gold: 500 }, title: "Cướp Biển Không Gian" },
   { id: "a_merch500", name: "Nỗi kinh hoàng", desc: "Cướp 500 tàu buôn", stat: "merchants", n: 500, reward: { rubies: 40 }, title: "Nỗi Kinh Hoàng Tàu Buôn" },
@@ -109,10 +111,12 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: "a_end20", name: "Sống sót", desc: "Chế độ vô tận: tới đợt 20", stat: "wave", n: 20, reward: { rubies: 30 }, title: "Kẻ Sống Sót Vô Tận" },
   { id: "a_end5k", name: "Năm nghìn điểm", desc: "Chế độ vô tận: 5.000 điểm", stat: "endless", n: 5000, reward: { gold: 400 } },
   { id: "a_boss15", name: "Săn boss chuyên nghiệp", desc: "Thắng 15 màn boss", stat: "bosses", n: 15, reward: { rubies: 40 }, title: "Khắc Tinh Boss" },
+  { id: "a_boss40", name: "Kẻ lật ngai", desc: "Thắng 40 màn boss", stat: "bosses", n: 40, reward: { rubies: 60 }, title: "Kẻ Lật Ngai" },
   { id: "a_tower10", name: "Leo tháp", desc: "Qua tầng 10 Tháp Vực Thẳm", stat: "tower", n: 10, reward: { pearls: 2 } },
   { id: "a_tower30", name: "Kẻ leo tháp", desc: "Qua tầng 30 Tháp Vực Thẳm", stat: "tower", n: 30, reward: { rubies: 30 }, title: "Kẻ Leo Tháp" },
   { id: "a_tower60", name: "Chạm đỉnh mây", desc: "Qua tầng 60 Tháp Vực Thẳm", stat: "tower", n: 60, reward: { rubies: 60 }, title: "Chúa Tháp Vực Thẳm" },
   { id: "a_hunt10", name: "Thợ săn", desc: "Săn boss thành công 10 lần", stat: "hunts", n: 10, reward: { pearls: 3 }, title: "Thợ Săn Hố Đen" },
+  { id: "a_hunt40", name: "Bậc thầy săn boss", desc: "Săn boss thành công 40 lần", stat: "hunts", n: 40, reward: { rubies: 40 }, title: "Bậc Thầy Săn Boss" },
   { id: "a_duel1", name: "Trận đầu", desc: "Thắng 1 trận đấu trường", stat: "duels", n: 1, reward: { gold: 300 } },
   { id: "a_duel25", name: "Võ sĩ", desc: "Thắng 25 trận đấu trường", stat: "duels", n: 25, reward: { rubies: 30 }, title: "Võ Sĩ Tinh Hà" },
   { id: "a_rank50", name: "Nửa bảng trên", desc: "Đạt hạng 50 đấu trường", stat: "rank", n: 51, reward: { pearls: 3 } },
@@ -157,8 +161,13 @@ export const ENDLESS = {
   gap: 32,
   hazardEvery: 3,
   hazards: ["meteors", "storm", "nebula", "gravity"] as HazardId[],
-  /** Máu địch tăng mỗi đợt. */
-  hpPerWave: 0.07,
+  /** Lực chiến của địch ở đợt k (đếm từ 0), nhân máu và sát thương như màn chương (foeScale): đợt 10 cỡ chương 2, đợt 25 cỡ cuối chương 4, đợt 40 cỡ chương 6. */
+  power: (k: number): number => 240 + 1.3 * k * k,
+  /** Địch có lối đánh riêng xen vào từ đợt `poolFrom`, mở dần theo thứ tự này. */
+  poolFrom: 3,
+  pool: ["bomber", "ghost_skiff", "minelayer", "sniper", "mender", "arc_frigate", "chainer", "hooker", "warden", "siege"],
+  /** Boss mỗi 10 đợt (đợt 10, 20, 30, 40...), quay vòng. */
+  bosses: ["mothership", "ghost_ship", "storm_twins", "storm_king"],
   score: { wave: 100, navy: 30, merchant: 10, fighter: 5, delivered: 20, boss: 300 },
   /** Vàng thưởng: điểm / goldPer. */
   goldPer: 25,

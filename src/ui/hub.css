@@ -178,7 +178,7 @@ canvas.heroArt { position: absolute; inset: 0; width: 100%; height: 100%; image-
 .achP { display: flex; flex-direction: column; gap: 7px; height: 100%; }
 .achBar { display: flex; align-items: center; gap: 10px; height: 38px; flex: none; }
 .achBar .pri { margin-left: auto; min-height: 36px; padding: 1px 12px; font-size: 21px; }
-.aG { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.aG { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .aT { position: relative; min-height: 0; padding: 0; background: #171c42; border-color: var(--edge); box-shadow: 0 2px 0 var(--shadow); }
 .aT .ring { --rs: min(48px, 18cqh, 8.4cqw); --rg: var(--sky); }
 .aT:not(.got):not(.can) .ring > .ic { filter: grayscale(0.85) brightness(0.7); }
@@ -220,12 +220,15 @@ canvas.heroArt { position: absolute; inset: 0; width: 100%; height: 100%; image-
 .flT.boss { background: #4a2040; border-color: #a33a6a; }
 .huntP, .arenaP, .market { display: flex; flex-direction: column; gap: 8px; height: 100%; }
 .huntP .tiles, .arenaP .tiles { flex: 1; min-height: 0; height: auto; grid-auto-rows: 100%; }
-.hunt { gap: 6px; }
-.hubBody .tier { align-self: stretch; min-height: 38px; padding: 0 8px; justify-content: flex-start; gap: 0; background: #3b2140; color: #ff9a8a; border-color: #7a3a5a; font-size: 20px; }
-.tier .ic { width: min(17px, 2.9cqw); height: 17px; margin: 0 1px 0 0 !important; } .tier b { margin-left: auto; font-weight: 400; }
+/* sáu boss: hai hàng ba thẻ, ba độ khó nằm ngang dưới ảnh */
+.huntP .tiles { grid-auto-rows: minmax(0, 1fr); gap: 7px; }
+.cardT.hunt { gap: 5px; padding: 0 5px 5px; } .hunt .tpic { margin: 0 -5px !important; }
+.tiers { align-self: stretch; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; flex: none; }
+.hubBody .tier { min-width: 0; min-height: 44px; padding: 2px 0; flex-direction: column; justify-content: center; gap: 1px; background: #3b2140; color: #ff9a8a; border-color: #7a3a5a; font-size: 19px; line-height: 1; }
+.tier span { display: flex; justify-content: center; } .tier .ic { width: 14px; height: 14px; margin: 0 !important; } .tier b { font-weight: 400; }
 .hubBody .tier.okB { background: #1f4a34; border-color: #3a8a53; color: #8ff0ae; } .hubBody .tier.midB { background: #4a3f14; border-color: #a08020; color: var(--gold); }
 .setD { position: absolute; left: 5px; top: 5px; width: 24px; height: 24px; display: grid; place-items: center; background: var(--navy); border: 2px solid var(--sc); margin: 0 !important; } .setD .ic { width: 100%; height: 100%; }
-.lk { display: flex; align-items: center; gap: 6px; font-size: 24px; min-height: 80px; } .lk .ic { width: 26px; height: 26px; } .lk b { font-weight: 400; }
+.lk { display: flex; align-items: center; gap: 6px; font-size: 24px; min-height: 44px; } .lk .ic { width: 26px; height: 26px; } .lk b { font-weight: 400; }
 .arTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; }
 .rank { display: flex; align-items: center; gap: 6px; } .rank .ic { width: 32px; height: 32px; } .rank b { font-weight: 400; font-size: 36px; line-height: 0.9; color: var(--gold); }
 .rwB { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 2px 12px; background: var(--panel); color: var(--ink); border-color: var(--edge); }

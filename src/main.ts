@@ -915,6 +915,11 @@ function handleEvents(events: GameEvent[]): void {
         break;
       case "shield": {
         const sh = state.ships.find((o) => o.id === e.shipId);
+        if (e.what === "ring") {
+          view.storm.block(e.x, e.z);
+          if (Math.random() < 0.4) sfx.shieldHit();
+          break;
+        }
         view.shieldFx(e.x, e.z, (sh?.cls.radius ?? 1) * 1.45, e.what);
         if (e.shipId === p.id) {
           if (e.what === "break") {
@@ -951,6 +956,10 @@ function handleEvents(events: GameEvent[]): void {
         if (e.kind === "bolt") {
           view.boltFx(e.x, e.z, e.r);
           sfx.zap();
+        } else if (e.kind === "nova") {
+          view.storm.nova(e.x, e.z, e.r);
+          sfx.boom(1);
+          sfx.thunder();
         } else {
           view.ultImpact(e.x, e.z, e.r);
           sfx.boom(0.6);
@@ -972,6 +981,52 @@ function handleEvents(events: GameEvent[]): void {
         break;
       case "aim":
         if (Math.hypot(e.x - p.x, e.z - p.z) < 26) sfx.tick(true);
+        break;
+      case "hook":
+        view.storm.hook(e.x, e.z, e.a, e.len, e.hit);
+        sfx.chain();
+        if (e.hit && Math.hypot(e.x + Math.sin(e.a) * e.len - p.x, e.z + Math.cos(e.a) * e.len - p.z) < 2) hud.toast("Bị móc! Tăng tốc để giật đứt", 1.8, true);
+        break;
+      case "unhook":
+        view.storm.unhook(e.x, e.z);
+        sfx.unchain();
+        break;
+      case "siege":
+        view.storm.siege(e.x, e.z, e.a);
+        sfx.thunder();
+        break;
+      case "arc":
+        view.pulse(e.x, e.z, 2.4, 0xffd23a, 0.4);
+        sfx.zap();
+        break;
+      case "mineFlip":
+        view.storm.flip(e.x, e.z);
+        if (e.n === 1) {
+          sfx.shieldUp();
+          hud.toast("Mìn đổi sang phe ta!", 1.4);
+        }
+        break;
+      case "twin":
+        view.storm.twin(e.x, e.z, e.what === "up");
+        if (e.what === "up") {
+          sfx.thunder();
+          sfx.horn(0.7);
+          hud.toast("Song Sinh sống lại!", 2, true);
+        } else {
+          sfx.boom(0.9);
+          hud.toast("Một chiếc đã gục: hạ nốt chiếc kia!", 2.6);
+        }
+        break;
+      case "king":
+        view.storm.king(e.x, e.z, e.what);
+        if (e.what === "pull") {
+          sfx.hole();
+          hud.toast("Đang bị hút! Chạy ra ngoài", 1.8, true);
+        } else {
+          sfx.shieldBreak();
+          sfx.horn(0.5);
+          hud.toast(e.what === "break" ? "Vành khiên vỡ! Bắn hết sức" : "Vành khiên có hai khe hở", 2.4, e.what !== "break");
+        }
         break;
       case "rail":
         view.railFx(e.x, e.z, e.a, e.len, e.hit);
@@ -1121,7 +1176,7 @@ function handleEvents(events: GameEvent[]): void {
           break;
         }
         hud.clearToasts();
-        hud.sunk(e.seconds, e.lost);
+        hud.sunk(e.seconds, e.lost, [...new Set(state.ships.filter((s) => s !== p && s.sinking === 0 && Math.hypot(s.x - p.x, s.z - p.z) < 18).flatMap((s) => (s.cls.ai ?? s.cls.boss ? [s.cls.ai ?? s.cls.boss!] : [])))]);
         sfx.horn(0.9);
         break;
       case "respawn":

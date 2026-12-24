@@ -279,10 +279,23 @@ export class ChapterHd extends HdMap {
     const t = this.t, n = this.L.length;
     if (!n) return;
     if (this.chapter === 4) this.storm(g, dt, [[24, 3, 28, 38], [47, 2, 43, 32], [80, 5, 77, 48], [58, 80, 55, 52], [94, 48, 91, 82], [36, 4, 39, 26]]);
+    if (this.chapter === 5) {
+      const e = this.P[this.P.length - 1]!;
+      this.eye(g, e[0], e[1]);
+      this.storm(g, dt, [[4, 2, 7, 30], [96, 4, 93, 34], [3, 98, 6, 74], [97, 98, 93, 78], [60, 2, 57, 16], [24, 98, 27, 82]]);
+    }
+    if (this.chapter === 6) {
+      // sét liên tục đổ về ngai
+      this.storm(g, dt, [[80, 2, 86, 36], [98, 6, 89, 38], [74, 4, 84, 40], [98, 84, 90, 54], [40, 2, 42, 20], [8, 4, 6, 24]]);
+      for (let i = 0; i < 22; i++) {
+        const k = (t * (0.05 + rnd(i, 61) * 0.05) + rnd(i, 62)) % 1, e = this.P[this.P.length - 1]!, a = rnd(i, 63) * TAU, r = (1 - k) * (70 + rnd(i, 64) * 90);
+        glow(g, e[0] + Math.cos(a + k * 2) * r, e[1] + Math.sin(a + k * 2) * r * 0.5, 2.6, "255,226,130", 0.85 * Math.sin(k * Math.PI));
+      }
+    }
     this.L.forEach((C, i) => this.lane(g, C, i < this.cur, i));
     // boss cuối chương rực theo nhịp
     const bn = this.P[this.P.length - 1]!;
-    glow(g, bn[0], bn[1], 52, ["255,60,80", "90,255,150", "190,90,255", "170,130,255"][this.chapter - 1] ?? "255,60,80", 0.24 + 0.24 * Math.max(0, Math.sin(t * 1.6)));
+    glow(g, bn[0], bn[1], 52, ["255,60,80", "90,255,150", "190,90,255", "170,130,255", "255,190,70", "255,226,110"][this.chapter - 1] ?? "255,60,80", 0.24 + 0.24 * Math.max(0, Math.sin(t * 1.6)));
     if (this.cur > 0) {
       const u = (t * 0.11 + 0.2) % this.cur, i = Math.min(this.cur - 1, Math.floor(u)), [x, y, dx, dy] = at(this.L[i]!, u - i);
       fly(g, "merchant", x, y - 2, dx, dy, t, 28);
@@ -292,6 +305,26 @@ export class ChapterHd extends HdMap {
       fly(g, "patrol", x, y - 2, back ? -dx : dx, back ? -dy : dy, t, 28);
     }
     if (this.here) this.mine(g, dt);
+  }
+
+  /** Mắt bão: những dải mây mảnh xoáy chậm quanh tâm, càng gần tâm càng nhanh, để hở khoảng lặng ở giữa. */
+  private eye(g: G, cx: number, cy: number): void {
+    const t = this.t;
+    g.save();
+    g.translate(cx, cy);
+    g.scale(1, 0.52);
+    g.globalCompositeOperation = "lighter";
+    g.lineCap = "round";
+    for (let i = 0; i < 84; i++) {
+      const r = 62 + rnd(i, 71) ** 0.8 * 190, a = rnd(i, 72) * TAU + t * (30 / r) * 0.9, w = 0.25 + rnd(i, 73) * 0.8, k = 0.05 + 0.09 * rnd(i, 74);
+      g.strokeStyle = i % 5 ? `rgba(255,206,130,${k})` : `rgba(150,190,255,${k * 1.3})`;
+      g.lineWidth = 1.2 + rnd(i, 75) * 4.5;
+      g.beginPath();
+      g.arc(0, 0, r, a, a + w);
+      g.stroke();
+    }
+    g.restore();
+    g.globalCompositeOperation = "source-over";
   }
 
   /** Tàu mình: bay dọc tinh lộ tới màn kế rồi lượn quanh nút màn. */

@@ -8,7 +8,7 @@ import { freeSeaPoint } from "./world";
 import { stagePlayerSunk } from "./stage";
 import { chargeKill } from "./ultimate";
 import { carrierShielded } from "./carrier";
-import { bomberBlast, wardenMult } from "./foes";
+import { bomberBlast, flipMines, wardenMult } from "./foes";
 import { ARENA } from "../data/trials";
 import { affixSunk } from "./rivals";
 
@@ -150,6 +150,7 @@ export function sinkShip(state: GameState, s: Ship): void {
     return;
   }
   if (s.cls.ai === "charge") bomberBlast(state, s);
+  if (s.cls.ai === "layer") flipMines(state, s);
   if (s.affix) affixSunk(state, s);
   chargeKill(state, s);
   const drops: LootKind[] = [...s.cls.drops];

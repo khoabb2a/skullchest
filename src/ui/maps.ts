@@ -127,7 +127,7 @@ export interface ChapterMap {
 }
 
 /** Hạt giống tinh lộ của từng chương: tranh nền (tools/artlab) và cảnh động dùng chung nên đường cong trùng khít. */
-export const LANE_SEED: Record<number, number> = { 1: 4, 2: 9, 3: 15, 4: 23 };
+export const LANE_SEED: Record<number, number> = { 1: 4, 2: 9, 3: 15, 4: 23, 5: 31, 6: 37 };
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -172,4 +172,8 @@ export const CHAPTER_MAPS: Record<number, ChapterMap> = {
   2: { art: "region-1-2", nodes: [[10, 32], [19.5, 48], [28, 67], [41, 79], [50, 61], [43.5, 37], [58, 26], [70, 40], [77, 62], [90, 74]] },
   3: { art: "region-1-3", nodes: [[90, 26], [78.5, 38], [67, 24], [56.5, 40], [63, 60], [49.5, 74], [36.5, 58], [30, 78], [19, 62], [13, 32]] },
   4: { art: "region-2-1", nodes: [[12, 74], [22, 56], [13.5, 34], [30, 25], [41, 44], [52, 64], [65, 76], [73, 55], [66, 32], [87, 29]] },
+  // Mắt Bão: đường xoáy vòng quanh rồi vào tâm
+  5: { art: "region-2-2", nodes: [[10.5, 62], [16, 37], [31, 25], [49, 23], [67, 26], [83, 40], [85, 63], [69, 76], [50, 77], [47, 50]] },
+  // Ngai Sấm Sét: leo dần tới ngai ở mép phải
+  6: { art: "region-2-3", nodes: [[12, 31], [20.5, 52], [13, 74], [31, 77], [43, 61], [33.5, 38], [49, 27], [62, 45], [70, 70], [87, 45]] },
 };

@@ -18,20 +18,20 @@ bản nhẹ dự phòng cho máy không chạy nổi. Trụ cột 4 ở dưới 
   bọt sóng, tháp pháo xoay theo mục tiêu, đạn theo loại, quầng sáng phe ta xanh, địch đỏ
 - [x] **B · Vòng ngày**: chương 2; nhiệm vụ ngày và tuần, rương điểm; 2 phó bản ngày; tiến hóa tàu 8 hướng; Chợ trạm; trang phục;
   quảng cáo thưởng và gói bỏ quảng cáo ở chế độ thử. Cổng B (sim 14 ngày): `npm run life-sim`
-- [x] **C · Nội dung dài hạn**: chương 3–4, Tàu Ma Vô Chủ, Tháp Vực Thẳm 100 tầng, Săn boss, 4 bộ trang bị
+- [x] **C · Nội dung dài hạn**: chương 3–6, Tàu Ma Vô Chủ, Tháp Vực Thẳm 100 tầng, Săn boss 6 loại, 6 bộ trang bị
 - [x] **D (một phần)**: Đấu trường với 100 băng cướp máy, vòng bão thu hẹp sau 45 giây
 - [x] **E (một phần)**: chơi chung hai người (lockstep), bảng xếp hạng vô tận theo tuần (Supabase)
 
 Giao diện làm lại ngày 22/12/2026 (Khoa yêu cầu: bấm ra ngoài là đóng, bớt chữ, không cuộn, màn chờ có chuyển động):
 
-- [x] Mỗi trang gọn trong một màn hình, chỉ có hình và số; câu chữ nằm trong cửa sổ chi tiết, chạm mới hiện. 40 thành tựu trên một màn, túi đồ chia trang
+- [x] Mỗi trang gọn trong một màn hình, chỉ có hình và số; câu chữ nằm trong cửa sổ chi tiết, chạm mới hiện. 44 thành tựu trên một màn, túi đồ chia trang
 - [x] Bấm ra ngoài (hoặc phím Esc) đóng mọi cửa sổ, trừ quảng cáo đang chạy và lời mời hồi sinh
 - [x] Màn đầu: tàu mình bị ba tàu tuần tra đuổi bắn; trạm nhà: trạm bồng bềnh, tàu con thoi, thủy thủ, khói lò, đèn, tàu đang dùng neo ở góc; tinh đồ và
   bản đồ chương: tàu qua lại, sét, hố đen, tàu mình bay sang màn kế khi thắng; vào trận có màn nhảy không gian kèm mục tiêu
 - [x] Nút mới: lắp đồ xịn nhất, ghép hết, nhận hết thành tựu; phân rã phải chạm hai lần
 
 Thêm ngoài GDD, Khoa duyệt ngày 18/12/2026: tuyệt kỹ 4 loại, khiên năng lượng, hiểm họa 6 vùng, drone, chế độ Vô tận, quà đăng nhập
-7 ngày, 40 thành tựu và danh hiệu, nhạc nền sinh bằng code, mẫu hạm có khoang phóng.
+7 ngày, 44 thành tựu và danh hiệu, nhạc nền sinh bằng code, mẫu hạm có khoang phóng.
 
 | Chương | Tên | Lực chiến gợi ý | Boss |
 | --- | --- | --- | --- |
@@ -39,6 +39,24 @@ Thêm ngoài GDD, Khoa duyệt ngày 18/12/2026: tuyệt kỹ 4 loại, khiên n
 | 2 | Bãi Xác Tàu | 250 → 395 | Tàu Ma Vô Chủ |
 | 3 | Hành Tinh Sọ Khỉ | 415 → 640 | Quái Xúc Tu Vực Thẳm |
 | 4 | Cổng Bão | 665 → 1000 | Pháo Đài Sấm |
+| 5 | Mắt Bão | 1110 → 1670 | Song Sinh Sấm Sét |
+| 6 | Ngai Sấm Sét | 1750 → 2580 | Vua Bão |
+
+Chương 5–6 (24/12/2026), mỗi loại địch mới một cách đối phó riêng:
+
+- **Tàu Rải Mìn** cắt ngang mũi rồi thả mìn; hạ nó thì mìn đổi sang phe ta. **Tàu Xích Điện** đi cặp, dây sét nối giữa hai chiếc quét qua rồi vòng lại;
+  hạ một chiếc là dây đứt. **Tàu Móc Kéo** ngắm một giây rồi phóng móc, lôi và làm chậm tàu ta; Tăng tốc (hoặc Phóng vút) giật đứt xích. **Pháo Hạm Lôi** đứng xa nã sét đón
+  đường chạy; áp sát thì nó không bắn được.
+- **Song Sinh Sấm Sét**: hai tàu, theo nhịp bật dây sét quét vòng. Chiếc hết máu trước chỉ gục 14 giây rồi sống lại với 40% máu, phải hạ nốt chiếc kia trong lúc đó.
+- **Vua Bão**: vành khiên xoay, chỉ đòn bay qua khe hở mới trúng trọn (phía kín lọt 12%). Dưới 2/3 máu có hai khe nhưng quay nhanh hơn, dưới 1/3 máu vành vỡ. Đòn: sét chạy từng hàng,
+  vòng cầu, hút tàu ta lại rồi nổ lớn; mỗi lần đổi giai đoạn gọi thêm tàu.
+- Địch mới cũng ra ở Vô tận và Tháp (từ tầng 28), hai boss mới ở Săn boss và các tầng boss từ 65.
+
+Số liệu đổi cùng lúc (bot mô phỏng, chờ chơi thử):
+
+- Cường hóa ô Buồm, Mũi húc, Bản đồ sao: sau cấp 15 / 15 / 25 chỉ số chính chỉ nhích nhẹ, phần còn lại thành máu hoặc sát thương. Trước đó tốc độ cộng quá +100% (không lái nổi), chí mạng
+  và hồi chiêu chạm trần nên cường hóa tiếp là phí. Từ cấp 30, giá cường hóa bớt vàng, thêm thép và carbon (hai thứ này trước đây dồn đống).
+- Vô tận mạnh dần thật: địch đợt k có lực chiến 240 + 1,3k². Trước đây tàu lực chiến 1000 đánh 25 phút không nổ lần nào; giờ khoảng 10 phút, đợt 30.
 
 Khác GDD, cần nhớ khi đọc:
 
@@ -50,8 +68,8 @@ Khác GDD, cần nhớ khi đọc:
 
 Còn lại:
 
-- [ ] Chơi thử trên điện thoại thật, chốt số liệu (mọi con số chương 2–4, tiến hóa, thử thách, chợ là của bot mô phỏng)
-- [ ] Bản tiếng Anh · làm lại sĩ quan · chương 5–6 (Mắt Bão, Ngai Sấm Sét) · thẻ ngày/tuần/tháng, vé mùa
+- [ ] Chơi thử trên điện thoại thật, chốt số liệu (mọi con số chương 2–6, tiến hóa, thử thách, chợ là của bot mô phỏng)
+- [ ] Bản tiếng Anh · làm lại sĩ quan · vùng 3 (chương 7–9) · thẻ ngày/tuần/tháng, vé mùa
 - [ ] Lên store: gói Capacitor, mã AdMob, sản phẩm mua trong app, chính sách bảo mật
 - [ ] Máy chủ: đồng bộ hồ sơ, kiểm nhật ký trận trước khi nhận điểm (bảng xếp hạng hiện tin điểm máy gửi lên), đấu trường người thật
 

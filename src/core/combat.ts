@@ -1,6 +1,8 @@
 import { BALANCE } from "../data/balance";
 import { HAZARD } from "../data/hazards";
 import { inNebula } from "./hazard";
+import { ringMult } from "./guard";
+import { KING } from "../data/foes";
 import type { Faction, HardpointDef, StatusEffectType } from "../data/types";
 import { CARD_RULES, ELEMENT_DURATION, SYNERGY } from "../data/upgrades";
 import { WEAPON_LEVEL, WEAPONS } from "../data/weapons";
@@ -232,10 +234,13 @@ export function applyStatuses(state: GameState, target: Ship, rolls: StatusRoll[
 
 export type HitFn = (target: Ship, dmg: number, faction: Faction) => void;
 
-export function hitShip(state: GameState, s: Ship, base: number, pen: number, crit: number, vsSlowed: number, rolls: StatusRoll[], faction: Faction, x: number, z: number, onHit: HitFn): void {
+/** (fromX, fromZ): chỗ đòn đánh tới, để tính vành khiên của Vua Bão (mặc định là chỗ trúng; đòn nổ lan thì là tâm nổ). */
+export function hitShip(state: GameState, s: Ship, base: number, pen: number, crit: number, vsSlowed: number, rolls: StatusRoll[], faction: Faction, x: number, z: number, onHit: HitFn, fromX = x, fromZ = z): void {
   const slowed = s.statuses.some((st) => st.type === "torn_sails");
-  const r = computeDamage(state, base * (slowed ? 1 + vsSlowed : 1), pen, s, crit);
-  applyStatuses(state, s, rolls, faction);
+  const ring = ringMult(state, s, fromX, fromZ);
+  const r = computeDamage(state, base * ring * (slowed ? 1 + vsSlowed : 1), pen, s, crit);
+  if (ring < 1) state.events.push({ type: "shield", shipId: s.id, x, z, what: "ring" });
+  else applyStatuses(state, s, rolls, faction);
   state.events.push({ type: "hit", x, z, shipId: s.id, damage: Math.round(r.dmg), crit: r.crit, faction });
   onHit(s, r.dmg, faction);
 }
@@ -245,7 +250,7 @@ export function explode(state: GameState, x: number, z: number, r: number, base:
   state.events.push({ type: "boom", x, z, r, faction });
   for (const s of state.ships) {
     if (s.id === skip || !targetable(s) || !hostileTo(state, faction, s)) continue;
-    if (hypot(s.x - x, s.z - z) < r + s.cls.radius * 0.5) hitShip(state, s, base, pen, crit, 0, rolls, faction, s.x, s.z, onHit);
+    if (hypot(s.x - x, s.z - z) < r + s.cls.radius * 0.5) hitShip(state, s, base, pen, crit, 0, rolls, faction, s.x, s.z, onHit, x, z);
   }
 }
 
@@ -280,7 +285,9 @@ export function stepProjectiles(state: GameState, dt: number, onHit: HitFn): voi
     if (!p.lob && p.age > 0.08) {
       for (const s of state.ships) {
         if (s.id === p.ownerId || !targetable(s) || !hostileTo(state, p.faction, s)) continue;
-        if (hypot(s.x - p.x, s.z - p.z) < R + s.cls.radius * 0.4) {
+        // phía vành khiên còn kín thì đạn nổ ngay trên vành
+        const d = hypot(s.x - p.x, s.z - p.z);
+        if (d < R + s.cls.radius * 0.4 || (d < KING.ring.radius && ringMult(state, s, p.x, p.z) < 1)) {
           hitShip(state, s, p.damage, p.armorPen, p.crit, p.vsSlowed, p.statuses, p.faction, p.x, p.z, onHit);
           // Khiên đồng: bật một phần đạn về phía kẻ bắn
           const W = BALANCE.skills.bulwark;

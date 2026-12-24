@@ -85,9 +85,16 @@ export function rollRarity(g: GearState, odds: readonly number[], min = 0): numb
   return Math.max(min, k);
 }
 
-/** Giá trị chỉ số chính của một món ở một cấp cường hóa ô. */
+/** Giá trị chỉ số chính của một món ở một cấp cường hóa ô (ô phụ trợ lớn chậm lại sau mốc `soft.knee`). */
 export function mainValue(it: GearItem, slotLv: number): number {
-  return slotDef(it.slot).base * RARITIES[it.rarity]!.main * (1 + ENHANCE.perLevel * slotLv);
+  const S = slotDef(it.slot), q = S.soft, over = q ? Math.max(0, slotLv - q.knee) : 0;
+  return S.base * RARITIES[it.rarity]!.main * (1 + ENHANCE.perLevel * (slotLv - over) + (q?.after ?? 0) * over);
+}
+
+/** Phần cường hóa vượt mốc của ô phụ trợ: thành máu hoặc sát thương. */
+export function extraValue(it: GearItem, slotLv: number): { stat: keyof Mods; v: number } | null {
+  const q = slotDef(it.slot).soft;
+  return q && slotLv > q.knee ? { stat: q.extra, v: q.per * RARITIES[it.rarity]!.main * (slotLv - q.knee) } : null;
 }
 
 export function subValue(it: GearItem, stat: keyof Mods): number {
@@ -103,6 +110,8 @@ export function gearMods(gear: GearState, open: (slot: GearSlot) => boolean): { 
     const it = gear.items.find((x) => x.uid === gear.equipped[S.id]);
     if (!it) continue;
     mods[S.main] += mainValue(it, gear.slotLv[S.id] ?? 0);
+    const X = extraValue(it, gear.slotLv[S.id] ?? 0);
+    if (X) mods[X.stat] += X.v;
     for (const st of it.subs) mods[st] += subValue(it, st);
     const P = GEAR_PASSIVES.find((x) => x.id === it.passive);
     if (P?.mods) for (const [k, v] of Object.entries(P.mods) as [keyof Mods, number][]) mods[k] += v;
