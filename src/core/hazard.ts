@@ -3,7 +3,7 @@ import { HAZARD, type HazardId } from "../data/hazards";
 import { regionOfChapter } from "../data/regions";
 import type { StageDef } from "../data/stages";
 import { damageShip } from "./actions";
-import { computeDamage, targetable, type HitFn } from "./combat";
+import { computeDamage, foeMult, type HitFn, targetable } from "./combat";
 import { dcos, dsin, hypot, TAU } from "./math";
 import type { GameState, HazardZone } from "./state";
 import { islandDistance } from "./world";
@@ -110,7 +110,7 @@ export function stepHazard(state: GameState, dt: number): void {
         const k = (G.pull * (0.35 + 0.65 * (1 - d / Z.r)) * dt) / d;
         s.x += dx * k;
         s.z += dz * k;
-        if (d < G.core) damageShip(state, s, G.dps * dt);
+        if (d < G.core) damageShip(state, s, G.dps * foeMult(state, s) * dt);
       }
     }
   }
@@ -121,7 +121,7 @@ export function hazardBlast(state: GameState, x: number, z: number, r: number, d
   state.events.push({ type: "boom", x, z, r, faction: "monster" });
   for (const s of state.ships) {
     if (!targetable(s) || hypot(s.x - x, s.z - z) >= r + s.cls.radius * 0.5) continue;
-    const c = computeDamage(state, dmg, pen, s, BALANCE.combat.critChance * 0);
+    const c = computeDamage(state, dmg * foeMult(state, s), pen, s, BALANCE.combat.critChance * 0);
     state.events.push({ type: "hit", x: s.x, z: s.z, shipId: s.id, damage: Math.round(c.dmg), crit: false, faction: "monster" });
     onHit(s, c.dmg, "monster");
   }

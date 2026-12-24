@@ -27,7 +27,7 @@ function casters(state: GameState): Caster[] {
 /** Hàm trúng đạn chung: đạn phe ta nạp năng lượng theo sát thương gây ra. */
 export function hitter(state: GameState): HitFn {
   return (target, dmg, faction) => {
-    if (faction === "player" && target.faction !== "player" && target.alive && target.sinking === 0 && target.invuln <= 0) chargeUlt(state, dmg * ULT.perDamage);
+    if (faction === "player" && target.faction !== "player" && target.alive && target.sinking === 0 && target.invuln <= 0) chargeUlt(state, (dmg * ULT.perDamage) / state.foe.ult);
     damageShip(state, target, dmg);
   };
 }
@@ -40,10 +40,10 @@ export function chargeUlt(state: GameState, amount: number): void {
   }
 }
 
-/** Tàu bị hạ: nạp theo tàu địch của người chơi (tàu lớn gấp 3). */
+/** Tàu bị hạ: nạp theo tàu địch của người chơi (tàu lớn gấp 3; so bằng máu gốc, chưa nhân theo màn). */
 export function chargeKill(state: GameState, s: Ship): void {
   if (s.faction === "player" || !hostileTo(state, "player", s)) return;
-  chargeUlt(state, ULT.perKill * (s.cls.maxHp >= 1000 ? 3 : 1));
+  chargeUlt(state, ULT.perKill * (s.cls.maxHp >= 1000 * state.foe.hp ? 3 : 1));
 }
 
 const power = (state: GameState): number => (1 + state.mods.damage) * (1 + state.mods.ultPower);

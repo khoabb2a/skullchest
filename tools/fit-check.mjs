@@ -151,7 +151,7 @@ async function deep(p, fail, ev, wait) {
     if (key.startsWith("evolve:")) for (const b of ["a", "b"]) { await p.click(`#popC .evoC[data-id="${b}"]`); await measure(`${key}-${b}`); }
     else await measure(key);
   }
-  // 40 thành tựu, 8 trang phục, 28 nhiệm vụ (thẻ và cửa sổ), 40 màn
+  // 44 thành tựu, 8 trang phục, 32 nhiệm vụ (thẻ và cửa sổ), 60 màn
   for (const id of await ev(() => window.__rdl.keys.ach)) { await ev((k) => window.__rdl.popup(`ach:${k}`), id); await measure(`ach:${id}`); }
   await ev(() => window.__rdl.popup("skins:"));
   for (let i = 0; i < 8; i++) { await p.locator("#popC .skinT").nth(i).click(); await measure(`skins-${i}`); }

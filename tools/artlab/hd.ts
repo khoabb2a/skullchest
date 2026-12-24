@@ -8,7 +8,7 @@ import { ACES } from "../../src/render/hd/pipe";
 import { bakeSurfaces } from "../../src/render/hd/surface";
 import { HD_TONES } from "../../src/render/hd/tones";
 import { Builder } from "../../src/render/builder";
-import { chestHd } from "../../src/render/hd/decor";
+import { chestHd, skullHd } from "../../src/render/hd/decor";
 import { makeKrakenHead, makeTentacle } from "../../src/render/monsters";
 import * as K from "./models";
 
@@ -174,6 +174,74 @@ for (const [i, n] of ["wood", "iron", "gold", "cursed"].entries())
     m.rotation.y = 0.5;
     return trim(snap(m, { width: 1.06, y: 0.24, pitch: 30 }, 256, 220));
   };
+
+// biểu tượng app: đầu lâu trên hai khẩu pháo bắt chéo, vòng năng lượng xanh ngọc, nền tinh vân. Vẽ 1024, art3d-hd.mjs thu nhỏ vào public/icons
+LISTED["app-icon"] = () => {
+  const N = 1024, cv = document.createElement("canvas"), g = cv.getContext("2d")!;
+  cv.width = cv.height = N;
+  const rg = (x: number, y: number, r0: number, r1: number, stops: [number, string][]): CanvasGradient => {
+    const q = g.createRadialGradient(x, y, r0, x, y, r1);
+    for (const [k, c] of stops) q.addColorStop(k, c);
+    return q;
+  };
+  // nền: xanh chàm sâu, đám mây tím và hồng loang nhiều lớp
+  g.fillStyle = rg(512, 440, 40, 760, [[0, "#4a2f9e"], [0.45, "#231a66"], [1, "#070a22"]]);
+  g.fillRect(0, 0, N, N);
+  let seed = 9;
+  const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 90; i++) {
+    const a = rnd() * K.TAU, d = 180 + rnd() * 420, x = 512 + Math.cos(a) * d, y = 470 + Math.sin(a) * d * 0.8, r = 60 + rnd() * 190;
+    const c = [[150, 60, 220], [60, 90, 240], [255, 80, 170], [40, 190, 230]][Math.floor(rnd() * 4)]!;
+    g.fillStyle = rg(x, y, 0, r, [[0, `rgba(${c.join(",")},${0.07 + rnd() * 0.1})`], [1, `rgba(${c.join(",")},0)`]]);
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 150; i++) {
+    const x = rnd() * N, y = rnd() * N, r = 0.8 + rnd() * rnd() * 5;
+    g.fillStyle = rg(x, y, 0, r * 2.2, [[0, "rgba(255,255,255,0.95)"], [0.3, "rgba(190,220,255,0.5)"], [1, "rgba(150,190,255,0)"]]);
+    g.fillRect(x - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4);
+  }
+  // vòng năng lượng: quầng rộng, viền sáng, lõi trắng
+  for (const [w, c, bl] of [[70, "rgba(30,190,235,0.28)", 60], [26, "rgba(70,235,255,0.75)", 26], [9, "rgba(230,255,255,1)", 6]] as const) {
+    g.strokeStyle = c;
+    g.lineWidth = w;
+    g.filter = `blur(${bl / 3}px)`;
+    g.beginPath();
+    g.arc(512, 512, 372, 0, K.TAU);
+    g.stroke();
+  }
+  g.filter = "none";
+  g.fillStyle = rg(512, 540, 0, 380, [[0, "rgba(80,240,255,0.5)"], [0.5, "rgba(60,120,255,0.24)"], [1, "rgba(60,80,255,0)"]]);
+  g.fillRect(0, 0, N, N);
+  g.globalCompositeOperation = "source-over";
+  const b = new Builder();
+  for (const s of [-1, 1]) {
+    b.push({ y: 1.35, z: -0.9, rz: s * 0.8 });
+    b.cyl(0.38, 0.48, 7.2, 28, 0xaab6d6, { y: -3.5 });
+    for (const y of [-1.7, 1.75, 2.35]) b.cyl(0.54, 0.54, 0.2, 28, 0x4a5678, { y });
+    b.cyl(0.6, 0.6, 0.62, 28, 0xf0b83c, { y: 3.3 });
+    b.cyl(0.4, 0.4, 0.14, 28, 0x9ff6ff, { y: 3.9 }, 2.6);
+    b.cyl(0.62, 0.78, 1.1, 28, 0x56638a, { y: -4.2 });
+    b.cyl(0.56, 0.56, 0.16, 28, 0x5ff0ff, { y: -2.5 }, 2.2);
+    b.pop();
+  }
+  skullHd(b, { y: -1.12, z: 0.5 }, 1.72, 0x7affc8, false);
+  const e = snap(K.mesh(b), { width: 9.6, y: 1.35, pitch: 5 }, N, N);
+  // bóng đổ mềm quanh biểu tượng cho nổi khỏi vòng sáng
+  g.filter = "drop-shadow(0 14px 26px rgba(4,4,24,0.75))";
+  g.drawImage(e, 0, 0);
+  g.filter = "none";
+  // mắt rực toả sáng ra hốc mắt
+  g.globalCompositeOperation = "lighter";
+  for (const x of [432, 592]) {
+    g.fillStyle = rg(x, 494, 0, 105, [[0, "rgba(160,255,225,0.95)"], [0.18, "rgba(90,255,200,0.55)"], [0.42, "rgba(30,200,170,0.13)"], [1, "rgba(20,160,160,0)"]]);
+    g.fillRect(x - 105, 389, 210, 210);
+  }
+  g.globalCompositeOperation = "source-over";
+  g.fillStyle = rg(512, 512, 430, 740, [[0, "rgba(4,5,20,0)"], [1, "rgba(4,5,20,0.75)"]]);
+  g.fillRect(0, 0, N, N);
+  return cv;
+};
 
 const LIST: [name: string, id: string, tier: number, skin: string, branch: string][] = [];
 for (const id of Object.keys(SHOT)) {

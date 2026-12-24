@@ -132,104 +132,123 @@ export interface StageLog {
   levels: number;
 }
 
-/** Bot chơi một màn: mục tiêu theo loại màn, né vòng đỏ, về bến sửa khi yếu, dùng kỹ năng riêng khi có địch. limit: dừng ở giây này (Vô tận). */
+/** Hành động ngoài bước của bot: chọn thẻ, dùng tuyệt kỹ. */
+export interface BotAct {
+  card(i: number): void;
+  ult(): void;
+}
+
+/** Quyết định của bot cho bước kế: mục tiêu theo loại màn, né vòng đỏ, về bến sửa khi yếu, dùng kỹ năng riêng khi có địch. */
+export function decide(st: GameState, def: StageDef, act: BotAct): PlayerInput {
+  if (st.choice) {
+    const i = pickCard(st);
+    act.card(i);
+  }
+  // tuyệt kỹ: dùng ngay khi đầy và có tàu địch trong 9 đơn vị (Hố Đen, Pháo Đầu Lâu cần địch phía trước)
+  if (st.ult.charge >= ULT.max && st.ult.time === 0) {
+    const p0 = st.player, u = st.baseCls.ultimate;
+    const foe = st.ships.find((o) => o !== p0 && o.sinking === 0 && !o.hidden && !o.ghost && o.faction !== "merchant" && o.faction !== "trader" && Math.hypot(o.x - p0.x, o.z - p0.z) < 9);
+    const ahead = foe && (u === "chain" || u === "meteor" || Math.abs(angDiff(p0.a, heading(foe.x - p0.x, foe.z - p0.z))) < 0.6);
+    if (ahead) act.ult();
+  }
+  const p = st.player, S = st.stage!;
+  let input = dodge(st) ?? emptyInput();
+  if (!input.target) {
+    const hostile = st.ships
+      .filter((s) => s !== p && s.sinking === 0 && !s.hidden && !s.ghost && (s.faction === "navy" || s.faction === "monster" || s.faction === "rival"))
+      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    const near = hostile.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 12);
+    const full = st.cargo.length >= p.cls.cargoCapacity - 1;
+    const home = { x: st.home.dockX, z: st.home.dockZ };
+    const need = def.goal - S.progress;
+    const target = S.targets.map((id) => st.ships.find((s) => s.id === id && s.sinking === 0)).find(Boolean);
+    if (p.hp < p.cls.maxHp * 0.3 && def.kind !== "boss" && def.kind !== "duel" && def.kind !== "goldrush") input.target = home;
+    else if (def.kind === "raid") {
+      const loot = st.loot.filter((L) => !full && (L.kind === "chest" || L.kind === "crate" || L.kind === "ironbox") && Math.hypot(L.x - p.x, L.z - p.z) < 14)[0];
+      const merchant = st.ships.find((s) => s.cls.id === "merchant" && s.sinking === 0 && Math.hypot(s.x - p.x, s.z - p.z) < 14);
+      if ((st.cargo.length >= need && st.cargo.length > 0) || full) input.target = home;
+      else if (near) input = orbit(st, near.x, near.z);
+      else if (loot) input.target = { x: loot.x, z: loot.z };
+      else if (merchant) input = orbit(st, merchant.x, merchant.z);
+      else {
+        const I = st.islands.filter((x) => x.kind === "treasure" && x.chests > 0).sort((a, b) => Math.hypot(a.dockX - p.x, a.dockZ - p.z) - Math.hypot(b.dockX - p.x, b.dockZ - p.z))[0];
+        input.target = I ? { x: I.dockX, z: I.dockZ } : home;
+      }
+    } else if (def.kind === "chase") {
+      // áp sát song song bên mạn thuyền vàng để cả loạt mạn cùng bắn (không đuổi sau đuôi)
+      if (near && target && Math.hypot(near.x - p.x, near.z - p.z) < 8) input = orbit(st, near.x, near.z);
+      else if (target) {
+        const side = (p.x - target.x) * Math.cos(target.a) - (p.z - target.z) * Math.sin(target.a) >= 0 ? 1 : -1;
+        input.target = { x: target.x + Math.cos(target.a) * 5 * side + Math.sin(target.a) * 1.5, z: target.z - Math.sin(target.a) * 5 * side + Math.cos(target.a) * 1.5 };
+      }
+    } else if (def.kind === "fort") {
+      if (near && Math.hypot(near.x - p.x, near.z - p.z) < 9) input = orbit(st, near.x, near.z);
+      else if (target) input = orbit(st, target.x, target.z, 7.5);
+    } else if (def.kind === "goldrush") {
+      // bám song song bên mạn đoàn tàu vàng
+      if (target) {
+        const side = (p.x - target.x) * Math.cos(target.a) - (p.z - target.z) * Math.sin(target.a) >= 0 ? 1 : -1;
+        input.target = { x: target.x + Math.cos(target.a) * 5 * side + Math.sin(target.a) * 2, z: target.z - Math.sin(target.a) * 5 * side + Math.cos(target.a) * 2 };
+        input.focusId = target.id;
+      }
+    } else if (def.kind === "boss" && target?.cls.boss === "storm") {
+      // pháo đài: đánh trụ gần nhất, hết trụ thì đánh thân
+      const py = hostile.find((s) => s.attach) ?? target;
+      input = orbit(st, py.x, py.z, 7);
+    } else if (def.kind === "boss" && target?.cls.boss === "king" && near && near !== target && Math.hypot(near.x - p.x, near.z - p.z) < 10) {
+      // tàu Vua Bão gọi tới: hạ trước, lấy cấp
+      input = { ...orbit(st, near.x, near.z, 6.5), focusId: near.id };
+    } else if (def.kind === "boss" && target && ringUp(st, target)) {
+      // Vua Bão: chạy theo khe hở của vành khiên, đón trước một chút theo chiều xoay
+      const G = ringGaps(st), me = heading(p.x - target.x, p.z - target.z);
+      const g = G.at.sort((a, b) => Math.abs(angDiff(me, a)) - Math.abs(angDiff(me, b)))[0]! + st.boss!.dir * 0.25;
+      input.target = { x: target.x + Math.sin(g) * 7, z: target.z + Math.cos(g) * 7 };
+      input.focusId = target.id;
+    } else if (def.kind === "boss" && st.boss?.kind === "twins" && st.boss.down < 0) {
+      // Song Sinh: bắn chiếc nhiều máu hơn cho hai chiếc cạn gần bằng nhau
+      const pair = st.ships.filter((s) => s.cls.ai === "twin" && s.sinking === 0).sort((a, b) => b.hp / b.cls.maxHp - a.hp / a.cls.maxHp);
+      const pri = pair[0] ?? hostile[0];
+      if (pri) input = { ...orbit(st, pri.x, pri.z, 6.5), focusId: pri.id };
+    } else if (hostile[0]) {
+      // hạ Tàu Khiên và Sửa Chữa trước khi chúng ở gần
+      const pri = hostile.find((s) => (s.cls.ai === "warden" || s.cls.ai === "mender") && Math.hypot(s.x - p.x, s.z - p.z) < 14) ?? hostile[0];
+      if (st.focusId !== pri.id) input.focusId = pri.id;
+      input = { ...orbit(st, pri.x, pri.z, p.cls.maxSpeed > 7 ? 8 : 6.5), focusId: pri.id };
+    }
+    else input.target = home;
+    // kỹ năng riêng khi có địch gần; Vá tàu khi yếu. Lướt sóng chỉ để thoát thân (máu dưới nửa, phía trước trống),
+    // không dùng khi đánh boss: lướt ra xa là mất nhịp bắn.
+    const sig = st.loadout.signature;
+    const evoOk = sig === "hook" ? !!hostile.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 10) || st.loot.length > 0 || st.ships.some((s) => s.faction === "merchant" && Math.hypot(s.x - p.x, s.z - p.z) < 12) : sig === "lance" ? !!near && Math.abs(angDiff(p.a, heading(near.x - p.x, near.z - p.z))) < 0.2 : true;
+    if (evoOk && (near || sig === "hook") && (sig !== "dash" || (def.kind !== "boss" && p.hp < p.cls.maxHp * 0.5 && clearAhead(st, 12)))) input.skills = [sig];
+    if (p.hp < p.cls.maxHp * 0.35 && st.cargo.length) input.skills = [...input.skills, "patch"];
+  }
+  // bị móc: quay ra ngoài và tăng tốc cho đứt dây
+  const held = st.tethers.find((T) => T.to === p.id), puller = held && st.ships.find((o) => o.id === held.from);
+  if (puller && FOE_AI.hook.hold - held.t > 0.35) input = { ...input, move: null, target: { x: p.x * 2 - puller.x, z: p.z * 2 - puller.z }, skills: ["windSurge"] };
+  // Pháo Đầu Lâu đang bắn: ghì mũi vào tàu địch gần nhất cho tia quét trúng (người chơi cũng làm vậy)
+  if (st.ult.time > 0 && st.baseCls.ultimate === "beam") {
+    const foe = st.ships.filter((o) => o !== p && o.sinking === 0 && !o.hidden && !o.ghost && (o.faction === "navy" || o.faction === "monster" || o.faction === "rival")).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    if (foe && Math.hypot(foe.x - p.x, foe.z - p.z) < 14) input = { ...input, move: null, target: { x: foe.x, z: foe.z } };
+  }
+  return quantize(input);
+}
+
+/** Bot chơi một màn. limit: dừng ở giây này (Vô tận). */
 export function playStage(def: StageDef, seed: number, loadout: Loadout, rec?: Recorder, limit = Infinity): StageLog {
   const st = createGame({ seed, loadout: structuredClone(loadout), stage: def });
   let levels = 0;
-  while (!st.over && st.t < limit) {
-    if (st.choice) {
-      const i = pickCard(st);
+  const act: BotAct = {
+    card: (i) => {
       rec?.action("card", i);
       chooseCard(st, i);
-    }
-    // tuyệt kỹ: dùng ngay khi đầy và có tàu địch trong 9 đơn vị (Hố Đen, Pháo Đầu Lâu cần địch phía trước)
-    if (st.ult.charge >= ULT.max && st.ult.time === 0) {
-      const p0 = st.player, u = st.baseCls.ultimate;
-      const foe = st.ships.find((o) => o !== p0 && o.sinking === 0 && !o.hidden && !o.ghost && o.faction !== "merchant" && o.faction !== "trader" && Math.hypot(o.x - p0.x, o.z - p0.z) < 9);
-      const ahead = foe && (u === "chain" || u === "meteor" || Math.abs(angDiff(p0.a, heading(foe.x - p0.x, foe.z - p0.z))) < 0.6);
-      if (ahead && useUltimate(st)) rec?.action("ult");
-    }
-    const p = st.player, S = st.stage!;
-    let input = dodge(st) ?? emptyInput();
-    if (!input.target) {
-      const hostile = st.ships
-        .filter((s) => s !== p && s.sinking === 0 && !s.hidden && !s.ghost && (s.faction === "navy" || s.faction === "monster" || s.faction === "rival"))
-        .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-      const near = hostile.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 12);
-      const full = st.cargo.length >= p.cls.cargoCapacity - 1;
-      const home = { x: st.home.dockX, z: st.home.dockZ };
-      const need = def.goal - S.progress;
-      const target = S.targets.map((id) => st.ships.find((s) => s.id === id && s.sinking === 0)).find(Boolean);
-      if (p.hp < p.cls.maxHp * 0.3 && def.kind !== "boss" && def.kind !== "duel" && def.kind !== "goldrush") input.target = home;
-      else if (def.kind === "raid") {
-        const loot = st.loot.filter((L) => !full && (L.kind === "chest" || L.kind === "crate" || L.kind === "ironbox") && Math.hypot(L.x - p.x, L.z - p.z) < 14)[0];
-        const merchant = st.ships.find((s) => s.cls.id === "merchant" && s.sinking === 0 && Math.hypot(s.x - p.x, s.z - p.z) < 14);
-        if ((st.cargo.length >= need && st.cargo.length > 0) || full) input.target = home;
-        else if (near) input = orbit(st, near.x, near.z);
-        else if (loot) input.target = { x: loot.x, z: loot.z };
-        else if (merchant) input = orbit(st, merchant.x, merchant.z);
-        else {
-          const I = st.islands.filter((x) => x.kind === "treasure" && x.chests > 0).sort((a, b) => Math.hypot(a.dockX - p.x, a.dockZ - p.z) - Math.hypot(b.dockX - p.x, b.dockZ - p.z))[0];
-          input.target = I ? { x: I.dockX, z: I.dockZ } : home;
-        }
-      } else if (def.kind === "chase") {
-        // áp sát song song bên mạn thuyền vàng để cả loạt mạn cùng bắn (không đuổi sau đuôi)
-        if (near && target && Math.hypot(near.x - p.x, near.z - p.z) < 8) input = orbit(st, near.x, near.z);
-        else if (target) {
-          const side = (p.x - target.x) * Math.cos(target.a) - (p.z - target.z) * Math.sin(target.a) >= 0 ? 1 : -1;
-          input.target = { x: target.x + Math.cos(target.a) * 5 * side + Math.sin(target.a) * 1.5, z: target.z - Math.sin(target.a) * 5 * side + Math.cos(target.a) * 1.5 };
-        }
-      } else if (def.kind === "fort") {
-        if (near && Math.hypot(near.x - p.x, near.z - p.z) < 9) input = orbit(st, near.x, near.z);
-        else if (target) input = orbit(st, target.x, target.z, 7.5);
-      } else if (def.kind === "goldrush") {
-        // bám song song bên mạn đoàn tàu vàng
-        if (target) {
-          const side = (p.x - target.x) * Math.cos(target.a) - (p.z - target.z) * Math.sin(target.a) >= 0 ? 1 : -1;
-          input.target = { x: target.x + Math.cos(target.a) * 5 * side + Math.sin(target.a) * 2, z: target.z - Math.sin(target.a) * 5 * side + Math.cos(target.a) * 2 };
-          input.focusId = target.id;
-        }
-      } else if (def.kind === "boss" && target?.cls.boss === "storm") {
-        // pháo đài: đánh trụ gần nhất, hết trụ thì đánh thân
-        const py = hostile.find((s) => s.attach) ?? target;
-        input = orbit(st, py.x, py.z, 7);
-      } else if (def.kind === "boss" && target?.cls.boss === "king" && near && near !== target && Math.hypot(near.x - p.x, near.z - p.z) < 10) {
-        // tàu Vua Bão gọi tới: hạ trước, lấy cấp
-        input = { ...orbit(st, near.x, near.z, 6.5), focusId: near.id };
-      } else if (def.kind === "boss" && target && ringUp(st, target)) {
-        // Vua Bão: chạy theo khe hở của vành khiên, đón trước một chút theo chiều xoay
-        const G = ringGaps(st), me = heading(p.x - target.x, p.z - target.z);
-        const g = G.at.sort((a, b) => Math.abs(angDiff(me, a)) - Math.abs(angDiff(me, b)))[0]! + st.boss!.dir * 0.25;
-        input.target = { x: target.x + Math.sin(g) * 7, z: target.z + Math.cos(g) * 7 };
-        input.focusId = target.id;
-      } else if (def.kind === "boss" && st.boss?.kind === "twins" && st.boss.down < 0) {
-        // Song Sinh: bắn chiếc nhiều máu hơn cho hai chiếc cạn gần bằng nhau
-        const pair = st.ships.filter((s) => s.cls.ai === "twin" && s.sinking === 0).sort((a, b) => b.hp / b.cls.maxHp - a.hp / a.cls.maxHp);
-        const pri = pair[0] ?? hostile[0];
-        if (pri) input = { ...orbit(st, pri.x, pri.z, 6.5), focusId: pri.id };
-      } else if (hostile[0]) {
-        // hạ Tàu Khiên và Sửa Chữa trước khi chúng ở gần
-        const pri = hostile.find((s) => (s.cls.ai === "warden" || s.cls.ai === "mender") && Math.hypot(s.x - p.x, s.z - p.z) < 14) ?? hostile[0];
-        if (st.focusId !== pri.id) input.focusId = pri.id;
-        input = { ...orbit(st, pri.x, pri.z, p.cls.maxSpeed > 7 ? 8 : 6.5), focusId: pri.id };
-      }
-      else input.target = home;
-      // kỹ năng riêng khi có địch gần; Vá tàu khi yếu. Lướt sóng chỉ để thoát thân (máu dưới nửa, phía trước trống),
-      // không dùng khi đánh boss: lướt ra xa là mất nhịp bắn.
-      const sig = st.loadout.signature;
-      const evoOk = sig === "hook" ? !!hostile.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 10) || st.loot.length > 0 || st.ships.some((s) => s.faction === "merchant" && Math.hypot(s.x - p.x, s.z - p.z) < 12) : sig === "lance" ? !!near && Math.abs(angDiff(p.a, heading(near.x - p.x, near.z - p.z))) < 0.2 : true;
-      if (evoOk && (near || sig === "hook") && (sig !== "dash" || (def.kind !== "boss" && p.hp < p.cls.maxHp * 0.5 && clearAhead(st, 12)))) input.skills = [sig];
-      if (p.hp < p.cls.maxHp * 0.35 && st.cargo.length) input.skills = [...input.skills, "patch"];
-    }
-    // bị móc: quay ra ngoài và tăng tốc cho đứt dây
-    const held = st.tethers.find((T) => T.to === p.id), puller = held && st.ships.find((o) => o.id === held.from);
-    if (puller && FOE_AI.hook.hold - held.t > 0.35) input = { ...input, move: null, target: { x: p.x * 2 - puller.x, z: p.z * 2 - puller.z }, skills: ["windSurge"] };
-    // Pháo Đầu Lâu đang bắn: ghì mũi vào tàu địch gần nhất cho tia quét trúng (người chơi cũng làm vậy)
-    if (st.ult.time > 0 && st.baseCls.ultimate === "beam") {
-      const foe = st.ships.filter((o) => o !== p && o.sinking === 0 && !o.hidden && !o.ghost && (o.faction === "navy" || o.faction === "monster" || o.faction === "rival")).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
-      if (foe && Math.hypot(foe.x - p.x, foe.z - p.z) < 14) input = { ...input, move: null, target: { x: foe.x, z: foe.z } };
-    }
-    const q = quantize(input);
+    },
+    ult: () => {
+      if (useUltimate(st)) rec?.action("ult");
+    },
+  };
+  while (!st.over && st.t < limit) {
+    const q = decide(st, def, act);
     rec?.input(q);
     step(st, q, DT);
     for (const e of st.events) if (e.type === "levelup") levels++;

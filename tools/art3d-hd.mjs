@@ -1,5 +1,5 @@
 // Ảnh nét cao cho giao diện (phi thuyền, trang bị, boss, phó bản, rương): mở tools/artlab/hd.html trong Chromium,
-// chụp bằng đúng mô hình của chế độ nét cao rồi ghi ra src/art/hd/*.webp. Chạy: npm run art3d-hd (ONLY=ship-sloop,g-,boss chụp riêng; K=3 là tỉ lệ). Khung 220×144 đơn vị.
+// chụp bằng đúng mô hình của chế độ nét cao rồi ghi ra src/art/hd/*.webp (biểu tượng app: public/icons/). Chạy: npm run art3d-hd (ONLY=ship-sloop,g-,boss chụp riêng; K=3 là tỉ lệ). Khung 220×144 đơn vị.
 import { mkdirSync, statSync, readdirSync } from "node:fs";
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -19,6 +19,12 @@ try {
   const list = (await page.evaluate(() => window.__hd.list)).filter((n) => !only || only.some((o) => n.startsWith(o)));
   for (const name of list) {
     const url = await page.evaluate(([n, k]) => window.__hd.shoot(n, k), [name, K]);
+    if (name === "app-icon") {
+      const png = Buffer.from(url.split(",")[1], "base64");
+      for (const [s, f] of [[512, "icon-512.png"], [192, "icon-192.png"], [180, "apple-touch-icon.png"], [32, "favicon-32.png"]])
+        await sharp(png).resize(s, s, { kernel: "lanczos3" }).sharpen(s < 64 ? 0.7 : 0.4).png({ compressionLevel: 9, palette: true, colours: 256, dither: 0.9 }).toFile(`public/icons/${f}`);
+      continue;
+    }
     await sharp(Buffer.from(url.split(",")[1], "base64")).webp({ quality: name.startsWith("ship-") ? 68 : 78, alphaQuality: 80, effort: 6 }).toFile(`src/art/hd/${name}.webp`);
   }
   // bản đồ chương và tinh đồ: dựng một thế giới 3D đúng chỗ các nút màn rồi chụp bằng chính đường vẽ của trận

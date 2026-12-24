@@ -327,11 +327,17 @@ export function stepMines(state: GameState, dt: number, onHit: HitFn): void {
   }
 }
 
-export function stepStatuses(s: Ship, dt: number): void {
+/** Hệ số cho sát thương ghi bằng số cố định mức chương 1 (hiểm họa, cháy, đâm đá): tàu nào cũng mất phần máu như ở chương 1. */
+export const foeMult = (state: GameState, s: Ship): number => (s.faction === "player" ? state.foe.dmg : state.foe.hp);
+
+/** Máu tối đa tính vào Cháy (mức chương 1): boss không tan chảy vì một mồi lửa. */
+const BURN_CAP = 400;
+
+export function stepStatuses(state: GameState, s: Ship, dt: number): void {
   for (let i = s.statuses.length - 1; i >= 0; i--) {
     const st = s.statuses[i]!;
-    // Cháy: % máu gốc mỗi giây, trần theo 400 máu để boss không tan chảy vì một mồi lửa
-    if (st.type === "burn") s.hp -= Math.min(s.cls.maxHp, 400) * st.power * dt;
+    // Cháy: % máu mỗi giây; trần lớn theo màn như máu tàu, nên lối chơi đốt phá không yếu dần về cuối
+    if (st.type === "burn") s.hp -= Math.min(s.cls.maxHp, BURN_CAP * foeMult(state, s)) * st.power * dt;
     st.time -= dt;
     if (st.time <= 0) s.statuses.splice(i, 1);
   }

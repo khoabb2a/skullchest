@@ -62,6 +62,16 @@ export function gainXp(state: GameState, n: number): void {
 }
 
 /** Cộng sao truy nã (chế độ biển êm không có hải quân nên không tính). */
+/** Tàu lớn trả kinh nghiệm dần theo máu mất; phần còn lại trả khi hạ (sinkShip). */
+function payXp(state: GameState, s: Ship): void {
+  const X = BALANCE.xp;
+  if (s.cls.xp < X.big || s === state.player) return;
+  const due = Math.min(X.parts - 1, Math.floor((1 - s.hp / s.cls.maxHp) * X.parts));
+  if (due <= s.xpPaid) return;
+  gainXp(state, (s.cls.xp * (due - s.xpPaid)) / X.parts);
+  s.xpPaid = due;
+}
+
 export function addWanted(state: GameState, n: number): void {
   if (state.endless) return;
   const W = BALANCE.wanted;
@@ -109,6 +119,7 @@ export function damageShip(state: GameState, s: Ship, dmg: number): void {
   }
   s.hp -= dmg;
   s.hitFlash = 0.12;
+  payXp(state, s);
   if (s === state.player) {
     state.calm = 0;
     // trúng đạn: rơi món trên cùng (Bến cảng cấp 2 giữ món dưới cùng; Khóa kho giữ hết;
@@ -191,7 +202,7 @@ export function sinkShip(state: GameState, s: Ship): void {
     }
     state.events.push({ type: "krakenDead", x: s.x, z: s.z });
   }
-  gainXp(state, s.cls.xp);
+  gainXp(state, s.cls.xp * (1 - s.xpPaid / BALANCE.xp.parts));
 }
 
 export function respawnPlayer(state: GameState): void {

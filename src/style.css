@@ -123,16 +123,15 @@ button.icon { width: 44px; padding: 0; font-size: 22px; }
 .tag.quest { border-color: var(--gold); color: var(--gold); animation: glow 0.9s infinite; }
 .tag i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; border: 7px solid transparent; border-left: 10px solid var(--gold); transform-origin: 0 50%; }
 .ft { position: absolute; color: var(--gold); font-size: 26px; text-shadow: 0 2px 0 var(--shadow); animation: up 1s forwards; transform: translate(-50%, -50%); }
-.ft.dmg { color: #fff; font-size: 24px; animation: hitPop 0.9s forwards; }
-.ft.crit { color: #ffd166; font-size: 34px; animation: hitPop 1.1s forwards; }
-.ft.crit small { display: block; font-size: 18px; color: #ff9a3c; letter-spacing: 1px; }
-.ft.hurt { color: #ff5a4a; font-size: 28px; animation: hitPop 0.9s forwards; }
+/* số sát thương: hud.ts tự đẩy (stepNums), không dùng hoạt ảnh CSS */
+.ft.num { left: 0; top: 0; animation: none; will-change: transform, opacity; }
+.ft.dmg { color: #fff; font-size: 24px; }
+.ft.crit { color: #ffd166; font-size: 34px; }
+.ft.hurt { color: #ff5a4a; font-size: 28px; }
+.ft.held { color: #8fe9ff; font-size: 22px; }
 @keyframes up { to { margin-top: -46px; opacity: 0; } }
-@keyframes hitPop { 0% { transform: translate(-50%, -50%) scale(0.4); } 18% { transform: translate(-50%, -50%) scale(1.45); }
-  32% { transform: translate(-50%, -50%) scale(1); } 100% { margin-top: -44px; opacity: 0; transform: translate(-50%, -50%) scale(1); } }
 /* bị bắn: viền đỏ quanh màn hình, thanh máu rung */
-#hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 110px 34px rgba(226, 52, 40, 0.8); transition: opacity 0.45s; }
-#hurt.on { opacity: 1; transition: none; }
+#hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 20vmin 5vmin rgba(226, 52, 40, 0.8); }
 .meter.shake { animation: shake 0.3s; }
 @keyframes shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
 /* nổ tàu: đếm ngược hồi sinh */

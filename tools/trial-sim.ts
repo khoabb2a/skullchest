@@ -10,15 +10,15 @@ const want = (k: string): boolean => !only || only.includes(k);
 const levelFor = (p: number): number => (p < 180 ? 2 : p < 260 ? 3 : p < 420 ? 4 : p < 600 ? 5 : p < 850 ? 6 : 7);
 let bad = 0;
 
-function row(id: string, power: number, min = 2): void {
+function row(id: string, power: number, min = 2, runs = 4): void {
   const def = stageById(id)!;
   const parts = SHIPS4.map((ship) => {
-    const logs = [1, 2, 3, 4].map((k) => playStage(def, 5000 + k * 17 + id.length * 31, loadoutAt(ship, levelFor(power), power, k % 2 ? "a" : "b")));
+    const logs = Array.from({ length: runs }, (_, i) => i + 1).map((k) => playStage(def, 5000 + k * 17 + id.length * 31, loadoutAt(ship, levelFor(power), power, k % 2 ? "a" : "b")));
     const wins = logs.filter((l) => l.won);
     if (wins.length < min) bad++;
     const med = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
     const score = med(logs.map((l) => l.st.stage!.score));
-    return `${ship.slice(0, 4)} ${wins.length}/4 · ${Math.round(med((wins.length ? wins : logs).map((l) => l.time)))}s · máu ${Math.round(100 * med(logs.map((l) => l.st.stage!.hpAtEnd)))}%${score ? ` · điểm ${Math.round(score)} → ${JSON.stringify(DUNGEON_REWARD.gold(power, score))}` : ""}`;
+    return `${ship.slice(0, 4)} ${wins.length}/${runs} · ${Math.round(med((wins.length ? wins : logs).map((l) => l.time)))}s · máu ${Math.round(100 * med(logs.map((l) => l.st.stage!.hpAtEnd)))}%${score ? ` · điểm ${Math.round(score)} → ${JSON.stringify(DUNGEON_REWARD.gold(power, score))}` : ""}`;
   });
   console.log(`${id.padEnd(18)} ${String(power).padStart(5)} · ${parts.join(" | ")}`);
 }
@@ -43,7 +43,8 @@ if (want("ar")) {
   for (const r of [100, 95, 88, 75, 60, 45, 30, 18, 9, 4, 1]) {
     const C = arenaCrew(r);
     process.stdout.write(`${C.name.padEnd(16)} ${C.ship}${C.branch} cấp ${C.level} · `);
-    row(`ar-${r}`, ARENA.power(r), 1);
+    // đấu tay đôi may rủi hơn các chế độ khác: đo nhiều lần hơn
+    row(`ar-${r}`, ARENA.power(r), 1, 8);
   }
 }
 console.log(bad ? `\nCó ${bad} cặp dưới mức thắng tối thiểu.` : "\nMọi chế độ thử thách đều thắng được.");

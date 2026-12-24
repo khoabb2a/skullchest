@@ -593,7 +593,7 @@ function flyers(): Record<string, Out> {
   return r;
 }
 
-// ---------------- trang bị, biểu tượng app ----------------
+// ---------------- trang bị ----------------
 
 function gear(): Record<string, Out> {
   const r: Record<string, Out> = {};
@@ -606,30 +606,6 @@ function gear(): Record<string, Out> {
     r[name] = out(trim(L).L);
   }
   return r;
-}
-
-function appIcon(): Record<string, Out> {
-  const N = 128, L = new Layer(N, N);
-  L.each((x, y) => L.ramp(x, y, [0x0a0e28, 0x141a48, 0x2a2470, 0x46308e, 0x6a42ac], smooth(1.0, 0.05, Math.hypot(x - 64, y - 58) / 92)));
-  const r = rand(6);
-  for (let i = 0; i < 46; i++) L.px(r() * N, r() * N, hex(r() < 0.5 ? 0xffffff : 0x9fc8ff), 0.8);
-  L.glow(64, 62, 66, 0x2ab0e0, 0.5);
-  const b = new Builder();
-  b.add(new THREE.TorusGeometry(3.35, 0.2, 8, 48), 0x5ff0ff, { y: 1.5, z: -1.2 }, 2.1);
-  b.add(new THREE.TorusGeometry(3.75, 0.1, 6, 48), 0x2a8ac8, { y: 1.5, z: -1.3 }, 1.6);
-  for (const s of [-1, 1]) {
-    b.push({ y: 1.3, z: -0.55, rz: s * 0.8 });
-    b.cyl(0.34, 0.42, 7.2, 10, 0x7a88a8, { y: -3.5 });
-    for (const y of [1.9, 2.5]) b.cyl(0.46, 0.46, 0.22, 10, 0x3c4660, { y });
-    b.cyl(0.54, 0.54, 0.6, 10, 0xf0c04a, { y: 3.3 });
-    b.cyl(0.36, 0.36, 0.16, 10, 0x9ff6ff, { y: 3.86 }, 2.4);
-    b.cyl(0.6, 0.7, 1.1, 10, 0x3c4660, { y: -4.2 });
-    b.cyl(0.52, 0.52, 0.2, 10, 0x5ff0ff, { y: -2.4 }, 2.0);
-    b.pop();
-  }
-  skullRock(b, { y: -0.5, z: 0.6, s: 1.3 });
-  L.blit(S.shot([K.mesh(b)], { pitch: 6, yaw: 0, width: 9.4, at: [0, 1.4, 0] }, N, N, { lamps: 1, hemi: 1.2, sun: 2.0, from: [-12, 18, 26] }));
-  return { "app-icon": out(L) };
 }
 
 // ---------------- thử thách: boss, tháp, đoàn tàu vàng ----------------
@@ -653,4 +629,4 @@ function trials(): Record<string, Out> {
   return r;
 }
 
-export const ALL: Record<string, () => Record<string, Out>> = { buildings, home, ships, world, regions, splash, flyers, gear, appIcon, trials };
+export const ALL: Record<string, () => Record<string, Out>> = { buildings, home, ships, world, regions, splash, flyers, gear, trials };

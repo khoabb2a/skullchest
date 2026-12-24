@@ -100,7 +100,8 @@ export function towerStage(f: number): StageDef {
     return base({ ...common, foePower: Math.round(foePower * (boss === "ghost_ship" ? 0.74 : boss === "navy_admiral" ? 0.9 : 0.95)), name: `Tầng ${f} · Hộ pháp`, kind: "boss", time: 200, waveDelay: 5, waves: [[boss]], hazard: null, tip: "Tầng boss: chỉ có một mạng. Tuyệt kỹ và kỹ năng riêng để dành cho nửa máu sau." });
   }
   const pool = ["navy_patrol", "ghost_skiff", "bomber", "sniper", "arc_frigate", "mender", "navy_captain", "warden", "minelayer", "hooker", "siege"];
-  const hi = Math.min(pool.length, 2 + Math.floor(f / 4)), pick = (k: number): string => pool[(f * 3 + k * 5) % hi]!;
+  // bước nhảy không chia hết cho số loại đang mở, để một tầng không chỉ toàn hai loại địch
+  const hi = Math.min(pool.length, 2 + Math.floor(f / 4)), hop = hi % 5 ? 5 : 3, pick = (k: number): string => pool[(f * 3 + k * hop) % hi]!;
   const m = f % 5;
   if (m === 2) return base({ ...common, name: `Tầng ${f} · Truy đuổi`, kind: "chase", time: 110, escorts: 2, escort: pick(0), tip: "Hạ thuyền vàng trước khi hết giờ." });
   if (m === 4) return base({ ...common, name: `Tầng ${f} · Pháo đài`, kind: "fort", time: 140, goal: 3, map: { ...common.map, towers: 3, islands: 1 }, patrols: [{ at: 20, count: 1 }], patrol: pick(1), tip: "Ba tháp pháo, tuần tra tới sau 20 giây." });

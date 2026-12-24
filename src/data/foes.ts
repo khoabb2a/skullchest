@@ -3,11 +3,18 @@ import type { HardpointDef, ShipClassDef } from "./types";
 // Địch của chương 2–6 và các chế độ thử thách. Mỗi loại một lối đánh (ShipClassDef.ai, lõi ở core/foes.ts, boss ở
 // core/bosses.ts). Máu và sát thương ở đây là mức chương 1; màn sau nhân theo lực chiến của màn (FOE_SCALE).
 
-/** Địch mạnh theo lực chiến gợi ý của màn: từ `base` trở xuống giữ nguyên, trên đó nhân (lực chiến / base)^mũ. */
-export const FOE_SCALE = { base: 240, hp: 1.5, dmg: 1.0 };
-export const foeScale = (power: number): { hp: number; dmg: number } => {
+/** Địch mạnh theo lực chiến gợi ý của màn: từ `base` trở xuống giữ nguyên, trên đó nhân (lực chiến / base)^mũ.
+ *  `ult`: tuyệt kỹ nạp chậm đi theo cùng nhịp (sát thương của ta lớn dần), nên màn nào cũng khoảng 20–40 giây một lần. */
+export const FOE_SCALE = { base: 240, hp: 1.4, dmg: 1.0, ult: 1.0 };
+export interface FoeScale {
+  hp: number;
+  dmg: number;
+  ult: number;
+}
+export const foeScale = (power: number): FoeScale => {
   const k = Math.max(1, power / FOE_SCALE.base);
-  return { hp: Math.round(k ** FOE_SCALE.hp * 100) / 100, dmg: Math.round(k ** FOE_SCALE.dmg * 100) / 100 };
+  const at = (exp: number): number => Math.round(k ** exp * 100) / 100;
+  return { hp: at(FOE_SCALE.hp), dmg: at(FOE_SCALE.dmg), ult: at(FOE_SCALE.ult) };
 };
 
 export const FOE_AI = {

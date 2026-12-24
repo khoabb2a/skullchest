@@ -662,7 +662,7 @@ async function run(name, width, height, touch) {
     check(await P(() => window.__rdl.profile.meta.day.chest && window.__rdl.profile.meta.weekly.chests.includes(0)), "mở rương ngày và rương tuần 60 điểm");
     await shot("daily");
     await nav("ach");
-    check((await page.locator("#hubBody .aT").count()) === 40, "trang thành tựu: 40 huy hiệu trên một màn");
+    check((await page.locator("#hubBody .aT").count()) === 44, "trang thành tựu: 44 huy hiệu trên một màn");
     await fits("Thành tựu");
     await page.locator("#hubBody .aT:not(.can)").last().click();
     await wait(200);

@@ -25,12 +25,12 @@ export interface BranchDef {
 export const BRANCHES: BranchDef[] = [
   {
     ship: "sloop", branch: "a", name: "Cánh Én", role: "Né tránh", model: "sloopA", skill: "decoy",
-    start: { speed: 0.05, crit: 0.05, damage: 0.05 }, perLevel: { speed: 0.02, crit: 0.02, damage: 0.05, maxHp: 0.04, reload: 0.02 },
+    start: { speed: 0.05, crit: 0.05, damage: 0.09, maxHp: 0.06 }, perLevel: { speed: 0.02, crit: 0.02, damage: 0.05, maxHp: 0.06, reload: 0.02 },
     desc: "Nhanh nhất tinh hệ. Thả ảo ảnh cho địch bắn vào rồi vòng ra sau lưng chúng.",
   },
   {
     ship: "sloop", branch: "b", name: "Ong Lửa", role: "Đốt phá", model: "sloopB", skill: "fireraft",
-    start: { damage: 0.1, statusDur: 0.2, maxHp: 0.05 }, perLevel: { damage: 0.08, statusDur: 0.08, maxHp: 0.06, aoe: 0.05 },
+    start: { damage: 0.12, statusDur: 0.2, maxHp: 0.1 }, perLevel: { damage: 0.09, statusDur: 0.08, maxHp: 0.09, aoe: 0.05 },
     desc: "Mũi bọc thép, bụng đầy plasma cháy. Lướt qua trước mặt địch rồi để lại biển lửa.",
   },
   {

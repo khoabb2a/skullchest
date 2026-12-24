@@ -26,6 +26,21 @@ interface Mark {
   offOnly?: boolean;
 }
 
+/** Số sát thương trên một tàu: các phát trúng liền nhau cộng dồn vào một số thay vì chồng chữ lên nhau. */
+interface HitNum {
+  el: HTMLDivElement;
+  id: number;
+  sum: number;
+  cls: string;
+  x: number;
+  y: number;
+  /** Giây từ phát trúng gần nhất, giây từ lúc hiện, độ nảy còn lại. */
+  since: number;
+  age: number;
+  bump: number;
+  shown: string;
+}
+
 export class Hud {
   private last = "";
   private tags = new Map<string, HTMLDivElement>();
@@ -112,19 +127,60 @@ export class Hud {
     this.toastT = seconds;
   }
 
+  private nums: HitNum[] = [];
+  private spareNums: HTMLDivElement[] = [];
+
+  /** Tàu id trúng đòn dmg: cộng vào số đang bay trên tàu đó, không có thì hiện số mới. crit: số to màu vàng; hurt: tàu ta mất máu; held: khiên tàu ta đỡ hết. */
+  hitNum(id: number, x: number, y: number, dmg: number, cls: "dmg" | "crit" | "hurt" | "held"): void {
+    let n = this.nums.find((o) => o.id === id && o.since < 0.45 && o.age < 1.6);
+    if (!n) {
+      const el = this.spareNums.pop() ?? $("hud").appendChild(document.createElement("div"));
+      el.hidden = false;
+      n = { el, id, sum: 0, cls: "", x, y, since: 0, age: 0, bump: 0, shown: "" };
+      this.nums.push(n);
+    }
+    n.sum += dmg;
+    n.since = 0;
+    n.bump = 1;
+    n.x += (x - n.x) * 0.4;
+    n.y += (y - n.y) * 0.4;
+    if (n.cls !== cls && n.cls !== "crit") n.el.className = `ft num ${(n.cls = cls)}`;
+  }
+
+  private stepNums(dt: number): void {
+    for (let i = this.nums.length - 1; i >= 0; i--) {
+      const n = this.nums[i]!;
+      n.since += dt;
+      n.age += dt;
+      n.bump = Math.max(0, n.bump - dt * 7);
+      const out = Math.max(0, (n.since - 0.5) / 0.4);
+      if (out >= 1) {
+        n.el.hidden = true;
+        this.spareNums.push(n.el);
+        this.nums.splice(i, 1);
+        continue;
+      }
+      const lift = 6 + 18 * Math.min(1, n.age * 2.5) + 20 * out, text = `${n.cls === "hurt" || n.cls === "held" ? "-" : ""}${Math.round(n.sum)}`;
+      n.el.style.transform = `translate(${n.x.toFixed(1)}px, ${(n.y - lift).toFixed(1)}px) translate(-50%, -50%) scale(${(1 + 0.4 * n.bump * n.bump).toFixed(3)})`;
+      n.el.style.opacity = (1 - out).toFixed(2);
+      if (text !== n.shown) n.el.textContent = n.shown = text;
+    }
+  }
+
+  /** Vào trận mới: bỏ thông báo và số sát thương của trận trước. */
   clearToasts(): void {
+    this.stepNums(9);
     this.queue = [];
     this.toastT = 0;
     this.current = "";
     $("toast").classList.remove("on");
   }
 
-  /** Bị bắn trúng: viền đỏ quanh màn hình loé lên, thanh máu rung. */
-  hurt(): void {
-    const h = $("hurt");
-    h.classList.add("on");
-    void h.offsetWidth;
-    setTimeout(() => h.classList.remove("on"), 60);
+  private red = 0;
+
+  /** Thân tàu trúng đòn: viền đỏ quanh màn hình loé lên theo phần máu vừa mất (part, 0..1), thanh máu rung. */
+  hurt(part: number): void {
+    this.red = Math.min(1, Math.max(this.red, 0.25 + part * 6));
     const m = $("hullB").parentElement!;
     m.classList.remove("shake");
     void m.offsetWidth;
@@ -145,15 +201,11 @@ export class Hud {
     this.sunkSec = Math.ceil(seconds);
   }
 
-  floatText(px: number, py: number, text: string, cls = "", sub = ""): void {
+  /** Chữ bay lên một lần: nhặt hàng, giao hàng. */
+  floatText(px: number, py: number, text: string): void {
     const e = document.createElement("div");
-    e.className = `ft ${cls}`;
+    e.className = "ft";
     e.textContent = text;
-    if (sub) {
-      const s = document.createElement("small");
-      s.textContent = sub;
-      e.prepend(s);
-    }
     e.style.left = `${px}px`;
     e.style.top = `${py}px`;
     $("hud").appendChild(e);
@@ -163,6 +215,11 @@ export class Hud {
   /** me = tàu của máy này (khách trong phòng chơi chung lái tàu đồng đội). */
   update(state: GameState, dt: number, project: (x: number, y: number, z: number) => { x: number; y: number }, me: Ship = state.player): void {
     const guest = me !== state.player;
+    this.stepNums(dt);
+    if (this.red > 0) {
+      this.red = Math.max(0, this.red - dt * 2.4);
+      $("hurt").style.opacity = this.red.toFixed(2);
+    }
     if (this.toastT > 0) {
       this.toastT -= dt;
       if (this.toastT <= 0) {

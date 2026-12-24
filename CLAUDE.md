@@ -53,11 +53,11 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
 ## 2. Ba điều không thương lượng
 
 1. **Cảnh 3D, hiệu ứng, âm thanh, nhạc và tranh bằng code.** Không nạp mô hình, âm thanh, nhạc. Tranh giao diện sinh bằng
-   `npm run art3d` (→ `src/art/*.png`, `public/icons/`, `src/ui/shipAnchors.ts`, `src/ui/live/sceneMeta.ts`) rồi `src/ui/art.ts` tự sinh. Còn hai tấm tranh AI:
+   `npm run art3d` (→ `src/art/*.png`, `src/ui/shipAnchors.ts`, `src/ui/live/sceneMeta.ts`) rồi `src/ui/art.ts` tự sinh. Còn hai tấm tranh AI:
    biểu tượng món đồ và chân dung thủy thủ (`art/src/*.webp`, `npm run art`); tranh biển cũ cất ở `art/sea/`. Font: VT323
    (`@fontsource/vt323`), Chakra Petch cho nét cao. `npm run build` chạy `tools/check-assets.mjs`: chặn âm thanh, mô hình, ảnh nằm ngoài
    `assets/` và `icons/`, ảnh vượt 4 MB (3 MB cho một bộ tranh, tạm nới khi còn hai bộ). Ảnh nét cao (`src/art/hd/*.webp`: tàu, trang bị, boss, rương,
-   bản đồ) chụp từ chính mô hình trong game bằng `npm run art3d-hd`.
+   bản đồ) và biểu tượng app (`public/icons/`) chụp từ chính mô hình trong game bằng `npm run art3d-hd`.
 2. **`src/core/` headless và tất định.** Không `import "three"`, không `window`/`document`, không `Math.random`, không đọc giờ thật.
    Không gọi `Math.sin/cos/atan2/hypot/pow`: dùng `dsin, dcos, datan2, hypot` ở `core/math.ts` để iPhone và Android ra cùng từng bit
    (`npm run coop-check` chặn). Lõi phải chạy được trên Node cho các bộ mô phỏng.
@@ -101,7 +101,7 @@ src/
 tools/       artlab/ (xưởng tranh: models, paint, scenes), art3d.mjs, art.mjs, art-index.mjs, check-assets.mjs,
              bot.ts (bot lái dùng chung), spend.ts (bot tiêu tiền), balance-sim.ts, stage-sim.ts, trial-sim.ts, life-sim.ts,
              ship-balance.ts, coop-check.ts, visual-check.mjs, shots.mjs, input-check.mjs, ui-check.mjs,
-             fit-check.mjs, ui-kit.mjs (đồ nghề chung của hai bộ kiểm giao diện), gallery.mjs
+             fit-check.mjs, ui-kit.mjs (đồ nghề chung của hai bộ kiểm giao diện), gallery.mjs, film.mjs (quay phim)
 ```
 
 - Logic chạy bước cố định 1/30 giây (`BALANCE.fixedDt`); phần vẽ nội suy giữa hai bước.
@@ -114,7 +114,8 @@ tools/       artlab/ (xưởng tranh: models, paint, scenes), art3d.mjs, art.mjs
   chuyến biển mở `finishRun`.
 - Màn thử thách là `StageDef` sinh từ id (`dg-gold:395`, `tw-12`, `bh-kraken-2`, `ar-37`, `endless`): `stageById` nhận cả, nên trận, nhật ký
   chạy lại, bot và HUD dùng chung hệ màn. `def.chapter === 0` nghĩa là không thuộc chương (HUD không hiện sao).
-- Địch mạnh theo màn: `foeScale(def.foePower ?? def.power)` nhân máu và sát thương. Tàu tinh nhuệ viết `id*tính_chất` trong danh sách đợt.
+- Địch mạnh theo màn: `foeScale(def.foePower ?? def.power)` nhân máu và sát thương, và làm tuyệt kỹ nạp chậm theo. Con số sát thương cố định (hiểm họa, cháy, đâm đá) phải nhân `foeMult` (`core/combat.ts`),
+  không thì về cuối chiến dịch thành vô nghĩa; so máu tàu với một ngưỡng thì so với máu gốc (`/ state.foe.hp`). Tàu tinh nhuệ viết `id*tính_chất` trong danh sách đợt.
 - **Hồ sơ chỉ đổi qua lệnh**: `applyCommand(profile, cmd)` trong `core/profile.ts` là hàm thuần (làm trên bản sao), lệnh là JSON
   (`Command`). Giao diện gọi `runCommand` trong `main.ts`, không sửa `profile` trực tiếp. RNG trang bị có seed nằm trong hồ sơ;
   `Math.random` chỉ dùng để tạo id hồ sơ và seed màn. Hồ sơ cũ thiếu trường mới thì `parseProfile`/`parseMeta` tự bù.
@@ -159,7 +160,7 @@ npm run life-sim           # khi đụng kinh tế — 14 ngày chơi: tới mà
 npm run ship-balance       # khi đụng chỉ số tàu, tiến hóa — bốn tàu ngang sức (BATTLE=1 đo bằng trận thật)
 npm run coop-check         # khi đụng src/core — hai máy khớp từng bit, không dùng hàm toán của trình duyệt
 npm run art3d              # khi đổi mô hình tàu, công trình, tranh (ONLY=ships,trials chạy riêng)
-npm run art3d-hd           # như trên cho bộ ảnh nét cao (ONLY=ship-sloop,g-,boss,region,world chụp riêng)
+npm run art3d-hd           # như trên cho bộ ảnh nét cao và biểu tượng app (ONLY=ship-sloop,g-,boss,region,world,app-icon chụp riêng)
 npm run build              # gồm check-assets (+ sinh sw.js cho bản cài vào màn hình chính)
 npm run ui-check           # khi đụng ui/, main.ts, core/profile.ts — chơi qua mọi chức năng ở 3 cỡ màn hình (ONLY=mobile, PART=sea|meta chạy riêng) (.tmp/ui/)
 npm run fit-check          # khi đụng ui/, style.css, hub.css hoặc chữ trong src/data — 5 cỡ màn hình, ~475 cửa sổ chi tiết: nút nằm trọn màn hình,
@@ -168,6 +169,7 @@ npm run visual-check       # khi đụng render/ui — xem ảnh trong .tmp/scre
 npm run input-check        # khi đụng input/, core/ship.ts, phần lái trong core/game.ts
 npm run gallery            # khi đụng mô hình (.tmp/gallery/)
 npm run shots              # bộ ảnh đồ hoạ (.tmp/shots/)
+node tools/film.mjs .tmp/film/a.mp4 6-10:frigate:46:10   # quay phim có tiếng: bot chơi thật, vẽ từng khung (màn:tàu:giây đầu:số giây[:hạt giống[:nhánh]])
 ```
 
 Sim phải đạt: TTK tàu buôn 3–6 giây (Tàu Pháo 2–6), tuần tra 8–20, Đô đốc 12–28 (xuồng giữa chuyến), Kraken 75–130 (xuồng) /

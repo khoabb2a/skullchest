@@ -1,6 +1,7 @@
 import type { CargoKind, Faction, LootKind, Rarity, ShipClassDef, SkillId, StatusEffectType, WeaponTag } from "../data/types";
 export type { SkillId } from "../data/types";
 import type { StageDef } from "../data/stages";
+import type { FoeScale } from "../data/foes";
 import type { UltId } from "../data/ultimates";
 import type { HazardId } from "../data/hazards";
 import type { Drone } from "./drones";
@@ -204,6 +205,8 @@ export interface Ship {
   shield: number;
   shieldMax: number;
   shieldWait: number;
+  /** Tàu lớn: số phần kinh nghiệm đã trả (BALANCE.xp.parts). */
+  xpPaid: number;
   /** Đang lặn dưới nước (xúc tu, Kraken giai đoạn 1): không bị nhắm, đạn bay qua. */
   hidden: boolean;
   /** 0..1: độ nhô khỏi mặt nước (để vẽ xúc tu, đầu Kraken). */
@@ -569,7 +572,7 @@ export interface GameState {
   /** Vòng bão đấu trường (null ngoài đấu trường). */
   ring: { r: number; tick: number; warned: boolean } | null;
   /** Địch mạnh theo màn: nhân máu, nhân sát thương. */
-  foe: { hp: number; dmg: number };
+  foe: FoeScale;
   hazard: HazardState;
   drones: Drone[];
   /** Lượt hồi sinh thêm (xem quảng cáo). */

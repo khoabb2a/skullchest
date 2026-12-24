@@ -57,6 +57,12 @@ Số liệu đổi cùng lúc (bot mô phỏng, chờ chơi thử):
 - Cường hóa ô Buồm, Mũi húc, Bản đồ sao: sau cấp 15 / 15 / 25 chỉ số chính chỉ nhích nhẹ, phần còn lại thành máu hoặc sát thương. Trước đó tốc độ cộng quá +100% (không lái nổi), chí mạng
   và hồi chiêu chạm trần nên cường hóa tiếp là phí. Từ cấp 30, giá cường hóa bớt vàng, thêm thép và carbon (hai thứ này trước đây dồn đống).
 - Vô tận mạnh dần thật: địch đợt k có lực chiến 240 + 1,3k². Trước đây tàu lực chiến 1000 đánh 25 phút không nổ lần nào; giờ khoảng 10 phút, đợt 30.
+- Tuyệt kỹ giữ nhịp 20–60 giây một lần ở mọi chương. Trước đây nạp theo sát thương thô nên về cuối thành nút bấm liên tục (Xuồng Tia Chớp ở chương 6: 3–4 giây một lần). Bù lại máu địch
+  tăng theo lực chiến mũ 1,4 (trước là 1,5), Xích Lôi Điện mạnh hơn khoảng một nửa.
+- Boss và tàu chỉ huy trả kinh nghiệm dần theo máu mất. Trước đây trận boss gần như không lên cấp: Song Sinh phải tới giây 80 mới có thẻ đầu tiên, phần lớn thẻ tới lúc đã thắng.
+- Số sát thương gộp theo tàu (các phát liền nhau cộng vào một số), bỏ chữ "CHÍ MẠNG" chồng lên nhau. Khiên đỡ hết thì số màu xanh, không loé đỏ; viền đỏ loé theo phần máu vừa mất
+  (trước đây cứ trúng đạn là đỏ gần hết màn hình điện thoại).
+- Cháy, hiểm họa, đâm đá, sửa tàu ở trạm tính theo mức mạnh của màn. Trước đây là số cố định của chương 1, càng về cuối càng vô nghĩa (hướng Ong Lửa thiệt nhất).
 
 Khác GDD, cần nhớ khi đọc:
 

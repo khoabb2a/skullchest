@@ -92,7 +92,7 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     tethers: [],
     arcs: [],
     ring: stage?.kind === "duel" ? { r: ARENA.ring.from, tick: 0, warned: false } : null,
-    foe: stage ? foeScale(stage.foePower ?? stage.power) : { hp: 1, dmg: 1 },
+    foe: foeScale(stage ? (stage.foePower ?? stage.power) : 0),
     hazard: { id: null, next: 0, storm: 0, warned: false, zones: [] },
     drones: [],
     extraLives: 0,
@@ -182,7 +182,7 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   stepTethers(state, dt);
   for (const s of state.ships) {
     stepShield(state, s, dt);
-    stepStatuses(s, dt);
+    stepStatuses(state, s, dt);
     if (s.affix) stepAffix(s, dt);
     if (s.alive && s.sinking === 0 && s.hp <= 0 && !catchFall(state, s)) sinkShip(state, s);
   }
@@ -251,7 +251,7 @@ function stepPlayer(state: GameState, input: PlayerInput, dt: number): void {
 
   const hard = drive(state, p, input, dt);
   if (hard) {
-    damageShip(state, p, BALANCE.ship.rockDamage);
+    damageShip(state, p, BALANCE.ship.rockDamage * state.foe.dmg);
     state.events.push({ type: "rock" });
   }
 
@@ -305,7 +305,7 @@ function stepAlly(state: GameState, input: PlayerInput, dt: number): void {
     }
     return;
   }
-  if (drive(state, a, input, dt)) damageShip(state, a, BALANCE.ship.rockDamage);
+  if (drive(state, a, input, dt)) damageShip(state, a, BALANCE.ship.rockDamage * state.foe.dmg);
   if (input.skills.includes("windSurge") && state.allySurgeCd <= 0) {
     state.allySurge = BALANCE.skills.windSurge.duration;
     state.allySurgeCd = skillMax(state, "windSurge");
@@ -460,7 +460,7 @@ function stepDocks(state: GameState, dt: number): void {
 
   // sửa tàu gần Hang ổ
   for (const p of crew)
-    if (hypot(p.x - state.home.x, p.z - state.home.z) < state.home.r + 6 && p.hp < p.cls.maxHp) p.hp = Math.min(p.cls.maxHp, p.hp + BALANCE.ship.homeRepairPerSec * dt);
+    if (hypot(p.x - state.home.x, p.z - state.home.z) < state.home.r + 6 && p.hp < p.cls.maxHp) p.hp = Math.min(p.cls.maxHp, p.hp + p.cls.maxHp * BALANCE.ship.homeRepair * dt);
 }
 
 function stepSinking(state: GameState, dt: number): void {

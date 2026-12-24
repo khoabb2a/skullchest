@@ -14,7 +14,7 @@ import { STAGES, nextStage, stageById } from "./data/stages";
 import { currentQuest, questDone, questProgress, questTarget } from "./core/quests";
 import { stageCounts } from "./core/result";
 import { emptyInput, type GameEvent, type GameState, type Loadout, type Ship } from "./core/state";
-import { quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/replay";
+import { Playback, quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/replay";
 import { BALANCE } from "./data/balance";
 import { ULT, ULT_INFO } from "./data/ultimates";
 import { HAZARD_INFO } from "./data/hazards";
@@ -587,6 +587,11 @@ function startStage(id: string): void {
   const loadout = loadoutFromProfile(profile);
   recorder = new Recorder(seed, id, loadout);
   state = createGame({ seed, loadout: structuredClone(loadout), stage: def });
+  openBattle(goalText(def));
+}
+
+/** Dựng cảnh và HUD cho trận màn vừa tạo trong `state`. */
+function openBattle(goal: string): void {
   view.titleFocus = null;
   view.setShot(null);
   view.setWorld(state, {});
@@ -602,7 +607,7 @@ function startStage(id: string): void {
   hud.setSignature(state.loadout.signature);
   hud.setUltimate(state.baseCls.ultimate ?? null);
   input.signature = state.loadout.signature;
-  hud.toast(goalText(def), 2.6, true);
+  hud.toast(goal, 2.6, true);
   sfx.bell();
   const q = currentQuest(profile);
   questDoneId = q && questDone(profile, q) ? q.id : "";
@@ -1095,12 +1100,15 @@ function handleEvents(events: GameEvent[]): void {
         sfx.wood();
         const s = view.project(e.x, 1.2, e.z);
         if (e.shipId === p.id) {
-          hud.floatText(s.x, s.y, `-${e.damage}`, "hurt");
-          hud.hurt();
-          view.addShake(0.3);
-          sfx.hurt();
-        } else if (e.crit) hud.floatText(s.x, s.y, String(e.damage), "crit", "CHÍ MẠNG");
-        else hud.floatText(s.x, s.y, String(e.damage), "dmg");
+          // khiên đỡ hết thì chỉ hiện số xanh; viền đỏ dành cho lúc thật sự mất máu
+          const held = p.shield > 0;
+          hud.hitNum(e.shipId, s.x, s.y, e.damage, held ? "held" : "hurt");
+          view.addShake(held ? 0.12 : 0.3);
+          if (!held) {
+            hud.hurt(e.damage / p.cls.maxHp);
+            sfx.hurt();
+          }
+        } else hud.hitNum(e.shipId, s.x, s.y, e.damage, e.crit ? "crit" : "dmg");
         break;
       }
       case "boom":
@@ -1463,6 +1471,8 @@ let acc = 0;
 let frameNo = 0;
 let last = performance.now();
 const DT = BALANCE.fixedDt;
+/** Đang quay phim (tools/film.mjs): vòng lặp thật dừng, khung hình do xưởng phim gọi. */
+let filming = false;
 
 /** Bài nhạc theo màn hình đang mở: màn đầu, trạm nhà, vùng của màn đang chơi, boss khi boss đã ra. */
 function moodNow(): Mood | null {
@@ -1473,7 +1483,13 @@ function moodNow(): Mood | null {
   return `r${S ? (regionOfChapter(S.def.chapter)?.id ?? 1) : 1}` as Mood;
 }
 
+function engineHum(): void {
+  const me = myShip();
+  sfx.engine(me.sinking > 0 || !me.alive ? 0 : me.v / Math.max(1, me.cls.maxSpeed));
+}
+
 function frame(now: number): void {
+  if (filming) return;
   // hẹn khung sau ngay từ đầu: một lỗi vẽ lẻ không làm đứng cả game
   requestAnimationFrame(frame);
   // mốc giờ của khung hình có thể lùi (vừa nghẽn lâu, vừa quay lại thẻ): không để thời gian âm làm hiệu ứng phình ngược
@@ -1505,8 +1521,7 @@ function frame(now: number): void {
     }
   }
   if (mode === "play") {
-    const me = myShip();
-    sfx.engine(me.sinking > 0 || !me.alive ? 0 : me.v / Math.max(1, me.cls.maxSpeed));
+    engineHum();
     if (state.choice !== shownChoice) {
       shownChoice = state.choice;
       showChoice(state, pickCard);
@@ -1635,6 +1650,27 @@ Object.assign(window, {
       if (!lastReplay) return null;
       const st = replay(lastReplay);
       return { ok: stateHash(st) === lastReplay.hash, steps: lastReplay.steps, frames: lastReplay.frames.length, actions: lastReplay.actions.length, size: JSON.stringify(lastReplay).length };
+    },
+    /** Quay phim (tools/film.mjs): dựng trận từ nhật ký; mỗi lần gọi hàm trả về là một khung 1/30 giây (draw = có vẽ không), hết trận trả false. */
+    film: (log: ReplayLog) => {
+      filming = true;
+      const play = new Playback(log);
+      state = play.state;
+      recorder = null;
+      openBattle(goalText(stageById(log.stage!)!));
+      return (draw = true): boolean => {
+        snapshot();
+        if (!play.next()) return false;
+        handleEvents(state.events);
+        if (mode !== "play") return false;
+        if (draw) {
+          playMusic(moodNow());
+          engineHum();
+          view.render(state, prev, 1, DT);
+          hud.update(state, DT, (x, y, z) => view.project(x, y, z), myShip());
+        }
+        return true;
+      };
     },
     /** Kiểm thử: chọn tàu đầu (bỏ qua màn chọn tàu). */
     choose: (id: string) => {

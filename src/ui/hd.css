@@ -81,7 +81,7 @@ html.hd b { font-weight: 400; }
 .hd .ft { font-weight: 700; font-style: italic; text-shadow: 0 0 2px #000, 0 1px 0 #000, 0 2px 6px rgba(0, 0, 0, 0.8); }
 .hd .ft.crit { color: #ffe07a; text-shadow: 0 0 2px #5a1800, 0 1px 0 #7a2400, 0 0 16px rgba(255, 140, 30, 0.95); }
 .hd .ft.hurt { color: #ff8070; text-shadow: 0 0 2px #300, 0 0 12px rgba(255, 50, 30, 0.8); }
-.hd #hurt { box-shadow: inset 0 0 130px 26px rgba(255, 42, 42, 0.62); }
+.hd #hurt { box-shadow: inset 0 0 22vmin 3vmin rgba(255, 42, 42, 0.62); }
 
 .hd #boss { font-size: 18px; color: #ffe2e6; text-shadow: 0 0 10px rgba(255, 70, 90, 0.8), 0 1px 2px #000; }
 .hd .meter.boss { height: 13px; margin-top: 2px; border-radius: 2px; clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%); background: rgba(30, 4, 18, 0.86); }

@@ -1,5 +1,5 @@
 // Tranh ngoài trận dựng bằng code: mở tools/artlab trong Chromium, vẽ bằng chính bộ vẽ 3D của game rồi ghi ra src/art/*.png,
-// public/icons/*, src/ui/shipAnchors.ts (miệng động cơ trên tranh tàu ở Xưởng) và src/ui/live/sceneMeta.ts (toạ độ đèn, động cơ, góc đặt
+// src/ui/shipAnchors.ts (miệng động cơ trên tranh tàu ở Xưởng) và src/ui/live/sceneMeta.ts (toạ độ đèn, động cơ, góc đặt
 // lớp cho cảnh động). Chạy: npm run art3d
 // Chỉ vẽ vài nhóm: ONLY=home,ships npm run art3d
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -27,11 +27,6 @@ try {
   const anchors = {}, scenes = {};
   for (const [name, a] of Object.entries(art)) {
     const png = Buffer.from(a.url.split(",")[1], "base64");
-    if (name === "app-icon") {
-      for (const [s, f] of [[512, "icon-512.png"], [192, "icon-192.png"], [180, "apple-touch-icon.png"], [32, "favicon-32.png"]])
-        await sharp(png).resize(s, s, { kernel: s % a.w === 0 ? "nearest" : "lanczos3" }).png({ compressionLevel: 9, palette: true, colours: 256, dither: 0 }).toFile(`public/icons/${f}`);
-      continue;
-    }
     await sharp(png).png({ palette: true, colours: 256, dither: 0, compressionLevel: 9, effort: 10 }).toFile(`src/art/${name}.png`);
     if (a.meta) anchors[name] = a.meta;
     if (a.scene) scenes[name] = a.scene;

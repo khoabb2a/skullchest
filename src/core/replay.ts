@@ -110,30 +110,40 @@ function doAction(st: GameState, A: ReplayAction): void {
   else endRun(st);
 }
 
+/** Chạy lại một nhật ký từng bước: máy kiểm dùng qua replay(), xưởng phim (tools/film.mjs) vẽ từng khung. */
+export class Playback {
+  readonly state: GameState;
+  private s = 0;
+  private fi = 0;
+  private ai = 0;
+  private cur: PlayerInput = emptyInput();
+  private curJ: PlayerInput = emptyInput();
+
+  constructor(private readonly log: ReplayLog) {
+    const stage = log.stage ? stageById(log.stage) : undefined;
+    this.state = createGame({ seed: log.seed, loadout: structuredClone(log.loadout), stage, ally: log.ally ? structuredClone(log.ally) : undefined });
+  }
+
+  /** Chạy một bước. Hết nhật ký thì làm nốt các hành động cuối rồi trả về false. */
+  next(): boolean {
+    const { log, state: st } = this, end = this.s >= log.steps;
+    while (this.ai < log.actions.length && (end || log.actions[this.ai]!.s <= this.s)) doAction(st, log.actions[this.ai++]!);
+    if (end) return false;
+    let inp: PlayerInput;
+    if (this.fi < log.frames.length && log.frames[this.fi]!.s === this.s) {
+      const F = log.frames[this.fi++]!;
+      inp = this.cur = F.i;
+      if (F.j) this.curJ = F.j;
+    } else inp = { ...this.cur, skills: [] as SkillId[] };
+    step(st, structuredClone(inp), BALANCE.fixedDt, log.ally ? structuredClone(this.curJ) : null);
+    this.s++;
+    return true;
+  }
+}
+
 /** Chạy lại một nhật ký từ đầu; trả về trạng thái cuối (so stateHash với log.hash). */
 export function replay(log: ReplayLog): GameState {
-  const stage = log.stage ? stageById(log.stage) : undefined;
-  const st = createGame({ seed: log.seed, loadout: structuredClone(log.loadout), stage, ally: log.ally ? structuredClone(log.ally) : undefined });
-  let fi = 0, ai = 0;
-  let cur: PlayerInput = emptyInput();
-  let curJ: PlayerInput = emptyInput();
-  for (let s = 0; s < log.steps; s++) {
-    while (ai < log.actions.length && log.actions[ai]!.s <= s) {
-      const A = log.actions[ai++]!;
-      doAction(st, A);
-    }
-    let inp = cur;
-    if (fi < log.frames.length && log.frames[fi]!.s === s) {
-      const F = log.frames[fi++]!;
-      cur = F.i;
-      if (F.j) curJ = F.j;
-      inp = cur;
-    } else inp = { ...cur, skills: [] as SkillId[] };
-    step(st, structuredClone(inp), BALANCE.fixedDt, log.ally ? structuredClone(curJ) : null);
-  }
-  while (ai < log.actions.length) {
-    const A = log.actions[ai++]!;
-    doAction(st, A);
-  }
-  return st;
+  const p = new Playback(log);
+  while (p.next());
+  return p.state;
 }

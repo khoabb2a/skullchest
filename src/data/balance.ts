@@ -34,8 +34,10 @@ export const BALANCE = {
     drag: 1.2,
     brake: 7,
     hardHitSpeed: 3.5,
+    /** Đâm đá: sát thương mức chương 1, nhân theo màn như đòn của địch (foeScale). */
     rockDamage: 15,
-    homeRepairPerSec: 12,
+    /** Đậu gần trạm nhà: hồi mỗi giây chừng này phần máu tối đa. */
+    homeRepair: 0.03,
     /** Thợ mộc tự hồi máu sau chừng này giây không giao tranh. */
     calmRegenAfter: 3,
   },
@@ -106,7 +108,15 @@ export const BALANCE = {
   },
 
   /** Ngọc Biển: lần lên cấp đầu cần firstLevel, mỗi cấp sau ×growth. Cất mỗi món hàng cũng được Ngọc Biển. */
-  xp: { firstLevel: 5, growth: 1.18, perBanked: 1, treasure: 5 },
+  xp: {
+    firstLevel: 5,
+    growth: 1.18,
+    perBanked: 1,
+    treasure: 5,
+    /** Tàu lớn (cho từ `big` kinh nghiệm): trả dần thành `parts` phần theo máu nó mất, để trận boss lên cấp đều tay chứ không dồn hết vào lúc đã thắng. */
+    big: 30,
+    parts: 10,
+  },
 
   /** Truy nã 0–3 sao (GDD "Kẻ thù bản đầu"). */
   wanted: {
