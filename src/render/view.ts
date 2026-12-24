@@ -28,12 +28,12 @@ import { Wake } from "./wake";
 import { makeWater, SPACE_TONES, type WaterMesh } from "./water";
 import { HD } from "./gfx";
 import { AOBaker, setBaker } from "./hd/ao";
-import { makeEnv } from "./hd/env";
+import { envMat, makeEnv } from "./hd/env";
 import { hdUniforms } from "./hd/lit";
 import { HdFx } from "./hd/fx";
 import { HDRenderer } from "./hd/pipe";
 import { S as SPR } from "./hd/sprites";
-import { makeSpace, type Space } from "./hd/space";
+import { cloudMats, makeSpace, type Space } from "./hd/space";
 import { bakeSurfaces } from "./hd/surface";
 import { HD_TONES, type Tone } from "./hd/tones";
 
@@ -239,7 +239,7 @@ export class GameView {
         console.error("shader nét cao lỗi:", gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs));
         dispatchEvent(new Event("gfxfail"));
       };
-      const S = bakeSurfaces(this.renderer);
+      const clouds = cloudMats(), S = bakeSurfaces(this.renderer, [clouds.far, clouds.near, envMat()]);
       hdUniforms.uSA.value = S.a;
       hdUniforms.uSN.value = S.n;
       setBaker(new AOBaker(this.renderer));
@@ -393,6 +393,7 @@ export class GameView {
     if (this.water) this.scene.remove(this.water);
     const tone = state.stage?.def.tone ?? state.stage?.def.chapter ?? 0;
     this.deepCol = SPACE_TONES[tone]?.[0] ?? PAL.deep;
+    const oldSpace = this.space;
     if (HD) this.water = this.hdWorld(state, tone);
     else this.water = makeWater(state.islands, tone);
     this.scene.add(this.water);
@@ -426,6 +427,9 @@ export class GameView {
     this.lairK = 0;
     this.camTarget.copy(this.lookAt(state.player.x, state.player.z, 0, 0));
     if (HD) this.prewarm(state);
+    if (this.px instanceof HDRenderer) this.px.precompile(this.scene, this.camera);
+    // trả nền cũ sau khi nền mới đã gửi dịch: hai nền chung shader, trả sớm thì phải dịch lại
+    oldSpace?.dispose();
   }
 
   /** Nét cao: dựng sẵn mọi tàu địch của màn (hình được giữ lại dùng chung) để giữa trận không khựng khi địch mới xuất hiện. */
@@ -450,10 +454,7 @@ export class GameView {
   private hdWorld(state: GameState, id: number): WaterMesh {
     const key = HD_TONES[id] ? id : 0, T = HD_TONES[key]!;
     this.tone = T;
-    if (this.space) {
-      this.scene.remove(this.space.extras);
-      this.space.dispose();
-    }
+    if (this.space) this.scene.remove(this.space.extras);
     let half = 40;
     for (const I of state.islands) half = Math.max(half, Math.abs(I.x) + I.r + 12, Math.abs(I.z) + I.r + 12);
     this.space = makeSpace(this.renderer, state.islands, key, T, half, SUN_OFF, Math.round((state.islands[1]?.x ?? 3) * 100) + 7);

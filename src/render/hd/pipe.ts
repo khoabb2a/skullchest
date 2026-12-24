@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { Pace } from "./pace";
+import { warm } from "./surface";
 
 // Đường vẽ nét cao: cảnh + lớp phủ vẽ một lượt vào ảnh HDR khử răng cưa → quầng sáng (thu nhỏ dần rồi cộng ngược) →
 // bẻ cong hình (sóng nổ, hố đen) → nén sáng, chỉnh màu, tối góc. Tự hạ độ phân giải khi máy không kịp.
@@ -172,6 +173,18 @@ export class HDRenderer {
     }
     this.setSize(...this.args);
     return true;
+  }
+
+  /** Gửi dịch mọi shader của cảnh cùng lúc, trước khung vẽ đầu: trình duyệt dịch song song, thay vì khựng lần lượt từng cái. */
+  precompile(scene: THREE.Scene, camera: THREE.Camera): void {
+    const r = this.renderer, old = r.getRenderTarget();
+    r.setRenderTarget(this.main);
+    r.compile(scene, camera);
+    r.setRenderTarget(this.down[0]!);
+    warm(r, [this.downM, this.upM]);
+    r.setRenderTarget(null);
+    warm(r, [this.outM]);
+    r.setRenderTarget(old);
   }
 
   render(scene: THREE.Scene, _overlay: THREE.Scene, camera: THREE.Camera): void {

@@ -1,5 +1,6 @@
 // Chụp bộ ảnh xem đồ hoạ: màn tiêu đề, từng đảo kho báu, Hang ổ, giao tranh, chạng vạng, ban đêm, điện thoại.
 // Chạy sau khi build: node tools/shots.mjs   (ảnh lưu ở .tmp/shots/)
+import { booted } from "./ui-kit.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -32,6 +33,7 @@ async function page(w, h, touch = false) {
   p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   p.on("pageerror", (e) => errors.push(String(e)));
   await p.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
+  await booted(p);
   await p.waitForTimeout(2500);
   return { p, errors };
 }

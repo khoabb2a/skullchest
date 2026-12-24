@@ -29,6 +29,8 @@ function serviceWorker(): Plugin {
       const source = `// Tự sinh bởi vite.config.ts — đừng sửa tay.
 const CACHE = "rdl-${version}";
 const FILES = ${JSON.stringify(files)};
+// bỏ qua Vary: thẻ script gửi kèm Origin còn lúc lưu thì không, so cả đầu đề là trượt và mất mạng không mở được
+const ANY = { ignoreVary: true };
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
@@ -46,11 +48,11 @@ self.addEventListener("fetch", (e) => {
           caches.open(CACHE).then((c) => c.put("./", copy));
           return res;
         })
-        .catch(() => caches.match("./").then((hit) => hit || Response.error())),
+        .catch(() => caches.match("./", ANY).then((hit) => hit || Response.error())),
     );
     return;
   }
-  e.respondWith(caches.match(r).then((hit) => hit || fetch(r)));
+  e.respondWith(caches.match(r, ANY).then((hit) => hit || fetch(r)));
 });
 `;
       this.emitFile({ type: "asset", fileName: "sw.js", source });

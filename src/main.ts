@@ -94,6 +94,8 @@ function openView(): GameView {
     throw e;
   }
 }
+// để màn chờ kịp vẽ ra trước việc nặng (dịch shader, sinh vân bề mặt); trang mở ở nền không có khung hình nào thì đừng chờ mãi
+if (HD) await new Promise<void>((go) => (requestAnimationFrame(() => setTimeout(go)), setTimeout(go, 150)));
 const view = openView();
 let state: GameState = createGame({ seed: 1, endless: true, loadout: loadoutFromProfile(profile) });
 let mode: Mode = "title";

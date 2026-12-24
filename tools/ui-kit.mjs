@@ -18,6 +18,9 @@ export async function serve(port) {
   throw new Error("Không mở được bản build: chạy npm run build trước");
 }
 
+/** Chờ game dựng xong (màn chờ tải đã gỡ): việc nặng chạy sau sự kiện load của trang. */
+export const booted = (page) => page.waitForFunction(() => window.__rdl && !document.getElementById("bootO"), null, { timeout: 180000 });
+
 export const launch = () =>
   chromium.launch({ args: ["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"], executablePath: process.env.CHROME_PATH || undefined });
 

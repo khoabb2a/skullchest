@@ -2,6 +2,7 @@
 // chơi thử vài giây, chụp ảnh và báo lỗi console + số draw call.
 // Lần đầu cần: npx playwright install chromium
 // Chạy: npm run visual-check   (ảnh lưu ở .tmp/screenshots/)
+import { booted } from "./ui-kit.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -33,6 +34,7 @@ try {
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
+    await booted(page);
     await page.waitForTimeout(2500);
     await page.screenshot({ path: `${OUT}/${s.name}-title.png` });
     await page.evaluate(() => window.__rdl.start(false));

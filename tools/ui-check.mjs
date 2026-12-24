@@ -4,7 +4,7 @@
 // nhiệm vụ tuần, thành tựu, trang phục, tiến hóa tàu, chợ trạm, thử thách (vô tận, phó bản, tháp, săn boss, đấu trường), chơi chung.
 // Chụp ảnh vào .tmp/ui/ và báo lỗi console. Chạy: npm run ui-check (ONLY=desktop|mobile|iphone13mini, PART=sea|meta để chạy một phần)
 import { mkdirSync } from "node:fs";
-import { isShown, launch, scanFit, serve, tapOutside } from "./ui-kit.mjs";
+import { booted, isShown, launch, scanFit, serve, tapOutside } from "./ui-kit.mjs";
 
 const PORT = 4181;
 /** Cách vẽ để kiểm: nét cao (bản chính, mặc định) hoặc GFX=pixel cho bản nhẹ dự phòng. */
@@ -40,8 +40,10 @@ async function run(name, width, height, touch) {
       }, 20);
     });
   await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
+  await booted(page);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  await booted(page);
   await page.waitForTimeout(2000);
   const shot = async (n, keepCards = false) => {
     if (!keepCards) await page.evaluate(() => { for (let i = 0; i < 6 && window.__rdl.state.choice && window.__rdl.mode === "play"; i++) window.__rdl.pick(0); });
@@ -524,6 +526,7 @@ async function run(name, width, height, touch) {
   async function meta() {
     await page.evaluate(() => localStorage.clear());
     await page.reload();
+    await booted(page);
     await page.waitForTimeout(1500);
     await ev(() => {
       const R = window.__rdl;
@@ -756,6 +759,7 @@ async function run(name, width, height, touch) {
     // hồ sơ mới lưu và đọc lại nguyên vẹn
     const a = await ev(() => JSON.stringify(window.__rdl.profile.meta));
     await page.reload();
+    await booted(page);
     await page.waitForTimeout(1500);
     check(await ev((m) => { const x = JSON.parse(m), y = window.__rdl.profile.meta; return x.trials.tower === y.trials.tower && x.trials.rank === y.trials.rank && y.market.stock.length === 6 && y.weekly.quests.length === 4 && y.skins.on === x.skins.on; }, a), "tải lại trang: hồ sơ thử thách, chợ, tuần còn nguyên");
   }

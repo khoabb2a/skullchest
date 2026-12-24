@@ -1,6 +1,7 @@
 // Kiểm tra điều khiển: cần lái ảo trên điện thoại giả lập (chạm thật qua CDP) và WASD trên máy tính.
 // Tàu phải quay mũi đúng hướng kéo/bấm trên màn hình, thả tay thì trôi chậm dần, chạm nhanh không làm tàu chạy.
 // Chạy sau khi build: npm run input-check
+import { booted } from "./ui-kit.mjs";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 
@@ -27,6 +28,7 @@ const expectDeg = (dx, dy, sinP) => deg(Math.atan2(dx, dy / sinP));
 /** Mở game, vào chuyến biển êm, đặt tàu ra biển trống, bỏ các tàu khác. */
 async function openSea(page) {
   await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
+  await booted(page);
   await page.waitForTimeout(2000);
   await page.evaluate(() => window.__rdl.start(true));
   await page.evaluate(() => {

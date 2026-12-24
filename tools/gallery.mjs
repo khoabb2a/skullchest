@@ -1,5 +1,6 @@
 // Bộ ảnh kiểm tra mô hình: các dòng tàu (cả bậc tàu người chơi), Đô đốc Sắt, tàu buôn lưu động, Kraken hai giai đoạn,
 // xúc tu, cá voi, Hang ổ đủ công trình. Ảnh lưu ở .tmp/gallery/. Chạy: npm run gallery
+import { booted } from "./ui-kit.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -18,8 +19,10 @@ try {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
+  await booted(page);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  await booted(page);
   await page.waitForTimeout(1500);
   const ev = (f, a) => page.evaluate(f, a);
   const shot = (n) => page.screenshot({ path: `${OUT}/${n}.png` });

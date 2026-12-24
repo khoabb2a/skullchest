@@ -83,20 +83,24 @@ export function showInstall(force = false): void {
   $("installO").hidden = false;
 }
 
-/** Bắt sự kiện cài đặt, đăng ký service worker. changed: gọi lại khi khả năng cài thay đổi (ẩn/hiện nút). */
+// nghe ngay lúc nạp file: main.ts dựng hình xong mới gọi initPwa, sự kiện có thể tới trước đó
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferred = e as InstallEvent;
+  onChange();
+});
+addEventListener("appinstalled", () => {
+  deferred = null;
+  onChange();
+});
+
+/** Đăng ký service worker. changed: gọi lại khi khả năng cài thay đổi (ẩn/hiện nút). */
 export function initPwa(changed: () => void): void {
   onChange = changed;
-  addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    deferred = e as InstallEvent;
-    onChange();
-  });
-  addEventListener("appinstalled", () => {
-    deferred = null;
-    onChange();
-  });
+  if (deferred) changed();
   const w = window as Window & { Capacitor?: unknown };
-  if (import.meta.env.PROD && "serviceWorker" in navigator && !w.Capacitor) {
-    addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
-  }
+  if (!import.meta.env.PROD || !("serviceWorker" in navigator) || w.Capacitor) return;
+  const reg = (): void => void navigator.serviceWorker.register("./sw.js").catch(() => {});
+  if (document.readyState === "complete") reg();
+  else addEventListener("load", reg, { once: true });
 }

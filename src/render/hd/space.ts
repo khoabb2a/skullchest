@@ -73,15 +73,14 @@ void main() {
   gl_FragColor = vec4(fb(uv + r * 0.34, 5.0, 33.0), ridge(uv + r * 0.26 + q * 0.14, 7.0, 39.0), fb(uv, 32.0, 45.0), fb(uv + q * 0.4, 2.0, 51.0));
 }`;
 
-function bake(r: THREE.WebGLRenderer, size: number, frag: string, uniforms: Record<string, THREE.IUniform>): THREE.Texture {
+function bake(r: THREE.WebGLRenderer, size: number, m: THREE.ShaderMaterial): THREE.Texture {
   const rt = new THREE.WebGLRenderTarget(size, size, {
     depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 2,
   });
-  const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: frag, depthTest: false, depthWrite: false }), q = new FullScreenQuad(m), old = r.getRenderTarget();
+  const q = new FullScreenQuad(m), old = r.getRenderTarget();
   r.setRenderTarget(rt);
   q.render(r);
   r.setRenderTarget(old);
-  m.dispose();
   q.dispose();
   return rt.texture;
 }
@@ -93,10 +92,22 @@ export const BAKE = { far: 2048, near: 1024 };
 
 const C = (h: number): THREE.Color => new THREE.Color(h);
 
+let mats: { far: THREE.ShaderMaterial; near: THREE.ShaderMaterial } | null = null;
+/** Hai vật liệu vẽ mây, giữ lại dùng cho mọi vùng (view.ts gửi dịch sớm cùng loạt vân bề mặt). */
+export function cloudMats(): { far: THREE.ShaderMaterial; near: THREE.ShaderMaterial } {
+  const mk = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial => new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false });
+  return (mats ??= { far: mk(FAR, { cBase: { value: C(0) }, cA: { value: C(0) }, cB: { value: C(0) }, cHot: { value: C(0) }, cDust: { value: C(0) } }), near: mk(NEAR, {}) });
+}
+
 function textures(r: THREE.WebGLRenderer, id: number, T: Tone): { far: THREE.Texture; near: THREE.Texture } {
-  near ??= bake(r, BAKE.near, NEAR, {});
+  const M = cloudMats();
+  near ??= bake(r, BAKE.near, M.near);
   let far = farOf.get(id);
-  if (!far) farOf.set(id, (far = bake(r, BAKE.far, FAR, { cBase: { value: C(T.base) }, cA: { value: C(T.a) }, cB: { value: C(T.b) }, cHot: { value: C(T.hot) }, cDust: { value: C(T.dust) } })));
+  if (!far) {
+    const u = M.far.uniforms;
+    for (const [k, v] of [["cBase", T.base], ["cA", T.a], ["cB", T.b], ["cHot", T.hot], ["cDust", T.dust]] as const) (u[k]!.value as THREE.Color).setHex(v);
+    farOf.set(id, (far = bake(r, BAKE.far, M.far)));
+  }
   return { far, near };
 }
 

@@ -4,14 +4,14 @@ import type { Tone } from "./tones";
 // Ánh sáng môi trường: một bầu trời tinh vân vẽ bằng code (dưới sáng vì có biển tinh vân, phía bắc có dải mây rực để mặt
 // trên của tàu bắt sáng khi nhìn chéo), lọc sẵn thành bản phản chiếu theo độ nhám.
 
-export function makeEnv(r: THREE.WebGLRenderer, T: Tone, sun: THREE.Vector3): THREE.Texture {
-  const s = new THREE.Scene();
-  const m = new THREE.ShaderMaterial({
+let mat: THREE.ShaderMaterial | null = null, pm: THREE.PMREMGenerator | null = null;
+/** Vật liệu vẽ bầu trời, giữ lại dùng cho mọi vùng (view.ts gửi dịch sớm cùng loạt vân bề mặt). */
+export function envMat(): THREE.ShaderMaterial {
+  const c = (): THREE.IUniform => ({ value: new THREE.Color() });
+  return (mat ??= new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: {
-      cUp: { value: new THREE.Color(T.sky) }, cA: { value: new THREE.Color(T.a) }, cB: { value: new THREE.Color(T.b) }, cH: { value: new THREE.Color(T.hot) }, cS: { value: new THREE.Color(T.sun) }, uSun: { value: sun.clone().normalize() },
-    },
+    uniforms: { cUp: c(), cA: c(), cB: c(), cH: c(), cS: c(), uSun: { value: new THREE.Vector3() } },
     vertexShader: "varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: /* glsl */ `
       uniform vec3 cUp, cA, cB, cH, cS, uSun; varying vec3 vD;
@@ -30,12 +30,17 @@ export function makeEnv(r: THREE.WebGLRenderer, T: Tone, sun: THREE.Vector3): TH
         c += cS * (pow(k, 220.0) * 26.0 + pow(k, 12.0) * 0.7);
         gl_FragColor = vec4(c, 1.0);
       }`,
-  });
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), m);
+  }));
+}
+
+export function makeEnv(r: THREE.WebGLRenderer, T: Tone, sun: THREE.Vector3): THREE.Texture {
+  const s = new THREE.Scene(), m = envMat(), u = m.uniforms;
+  for (const [k, v] of [["cUp", T.sky], ["cA", T.a], ["cB", T.b], ["cH", T.hot], ["cS", T.sun]] as const) (u[k]!.value as THREE.Color).setHex(v);
+  (u.uSun!.value as THREE.Vector3).copy(sun).normalize();
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16).deleteAttribute("normal"), m);
   s.add(ball);
-  const pm = new THREE.PMREMGenerator(r), rt = pm.fromScene(s, 0, 0.1, 50);
-  pm.dispose();
-  m.dispose();
+  pm ??= new THREE.PMREMGenerator(r);
+  const rt = pm.fromScene(s, 0, 0.1, 50);
   ball.geometry.dispose();
   return rt.texture;
 }
