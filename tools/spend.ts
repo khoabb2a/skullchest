@@ -23,6 +23,7 @@ export function spend(prof: { p: Profile }): string[] {
     if (!saving) tryDo(`Cấp tàu ${prof.p.ships[prof.p.ship]!.level + 1}`, { t: "upgradeShip", ship: prof.p.ship });
     tryDo("Tiến hóa", { t: "evolve", ship: prof.p.ship, branch: "a" });
     for (const [o, g] of [["gunner", 350], ["marksman", 900], ["carpenter", 1400]] as const) if (prof.p.res.gold >= g) tryDo(`Sĩ quan ${o}`, { t: "hire", officer: o });
+    for (const o of prof.p.crew) if (prof.p.res.gold > 1000) tryDo(`${o} cấp ${(prof.p.crewLv[o] ?? 1) + 1}`, { t: "promote", officer: o });
     if (prof.p.res.gold > 1200) tryDo("Quán rượu", { t: "upgradeBuilding", building: "tavern" });
     if (prof.p.res.gold > 1200) tryDo("Lò rèn", { t: "upgradeBuilding", building: "forge" });
     if (prof.p.res.gold > 1500) tryDo("Drone", { t: "upgradeDrones" });

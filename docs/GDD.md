@@ -16,7 +16,7 @@ bản nhẹ dự phòng cho máy không chạy nổi. Trụ cột 4 ở dưới 
 
 - [x] **A · Bản chơi thử**: đủ như bản biển, dựng lại hình: 4 phi thuyền, địch, mẫu hạm, tiểu hành tinh, trạm, thiên thạch, lửa động cơ thay
   bọt sóng, tháp pháo xoay theo mục tiêu, đạn theo loại, quầng sáng phe ta xanh, địch đỏ
-- [x] **B · Vòng ngày**: chương 2; nhiệm vụ ngày và tuần, rương điểm; 2 phó bản ngày; tiến hóa tàu 8 hướng; Chợ trạm; trang phục;
+- [x] **B · Vòng ngày**: chương 2; nhiệm vụ ngày và tuần, rương điểm; 2 phó bản ngày; tiến hóa tàu 8 hướng; sĩ quan 5 cấp có tài lẻ; Chợ trạm; trang phục;
   quảng cáo thưởng và gói bỏ quảng cáo ở chế độ thử. Cổng B (sim 14 ngày): `npm run life-sim`
 - [x] **C · Nội dung dài hạn**: chương 3–6, Tàu Ma Vô Chủ, Tháp Vực Thẳm 100 tầng, Săn boss 6 loại, 6 bộ trang bị
 - [x] **D (một phần)**: Đấu trường với 100 băng cướp máy, vòng bão thu hẹp sau 45 giây
@@ -73,18 +73,26 @@ Người mới, boss, đo máy, tiếng Anh (25/12/2026):
 - **Đo máy** (Cài đặt): trận đông cố định 11 giây, báo khung/giây; chép kèm nhật ký 40 trận gần nhất (chỉ nằm trong máy người chơi) để gửi về chỉnh số liệu.
 - **Tiếng Anh**: đổi ở màn đầu hoặc Cài đặt; máy ở Việt Nam mặc định tiếng Việt, nơi khác tiếng Anh.
 
+Sĩ quan làm lại (25/12/2026, việc cuối của giai đoạn B): bảy người cũ, mỗi người giờ có
+
+- 5 cấp: đi cùng một trận được kinh nghiệm (thắng 2, thua 1), đủ 12 / 50 / 140 / 320 thì trả vàng và Ngọc Sao để thăng cấp;
+- một **tài lẻ** tự kích hoạt trong trận, có chân dung và câu hô: Hoa tiêu giật đứt móc, Pháo thủ nạp xong cả tàu rồi bắn dồn 4 giây, Thợ mộc vá nóng khi còn dưới 35% máu, Kế toán tăng thưởng
+  chuyến hàng, Chú Rùa giữ món sắp rơi, Thầy Lù hứa thẻ Hiếm, Mắt Ưng chỉ điểm tàu trâu nhất;
+- bốn cặp ăn ý (Lão Sẹo với Mắt Ưng, Bà Ba với Chú Rùa, Út Đục với Cô Tư, Thầy Lù với Lão Sẹo) thêm một chỉ số nhỏ khi cùng lên tàu.
+
+Chỉ số nền cấp 1 thấp hơn trước một chút (ví dụ Pháo thủ +6% thay vì +10%) để bù cho tài lẻ. Sim 14 ngày: lực chiến khi vào màn mới, giữa 1,23–1,45 lần gợi ý (trước 1,21–1,31), Tàu Lướt cao nhất.
+
 Khác GDD, cần nhớ khi đọc:
 
 - Chìm tàu và rơi hàng giữ nguyên, thêm lớp khiên: khiên còn thì trúng đạn không rơi hàng.
 - Khiên là chỗ cân bốn tàu: Xuồng 220, Tàu Lướt 200, Thuyền Mành 130, Tàu Pháo 60 (thân mỏng khiên dày, thân dày khiên mỏng). Trước đó Tàu
   Pháo mạnh gấp rưỡi Xuồng ở cùng công sức; giờ cấp 1 chênh dưới 10% đúng luật của GDD (`npm run ship-balance`).
 - Xưởng đúc bị nguyền trả carbon, thép, vàng và một món trang bị; chưa có "đá cường hóa" vì cường hóa ô đang dùng vàng và thép.
-- Sĩ quan giữ như bản v1 (7 người, thuê bằng vàng), chưa làm lại.
 
 Còn lại:
 
 - [ ] Chơi thử trên điện thoại thật, chốt số liệu (mọi con số chương 2–6, tiến hóa, thử thách, chợ là của bot mô phỏng)
-- [ ] Làm lại sĩ quan · vùng 3 (chương 7–9) · thẻ ngày/tuần/tháng, vé mùa
+- [ ] Vùng 3 (chương 7–9) · thẻ ngày/tuần/tháng, vé mùa
 - [ ] Lên store: gói Capacitor, mã AdMob, sản phẩm mua trong app, chính sách bảo mật
 - [ ] Máy chủ: đồng bộ hồ sơ, kiểm nhật ký trận trước khi nhận điểm (bảng xếp hạng hiện tin điểm máy gửi lên), đấu trường người thật
 

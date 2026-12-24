@@ -1,5 +1,6 @@
 // Xưởng phim: bot chơi thật một màn, vẽ từng khung 1/30 giây rồi ghép thành phim (đẹp như máy mạnh dù máy dựng chậm).
 //   node tools/film.mjs <ra.mp4> <màn:tàu:giây đầu:số giây[:hạt giống[:nhánh]]> ...     W=844 H=390 DPR=1.5 HUD=0 (ẩn giao diện) KEEP=1 (giữ khung)
+//   CREW=gunner:5,marksman:5 (sĩ quan đi cùng, từ chương 2) UILANG=en (tiếng Anh)
 // Ví dụ: node tools/film.mjs .tmp/film/boss.mp4 5-10:brig:20:8:7919 6-10:frigate:46:10:7919
 // Tự mở máy chủ phát triển (trang nạp thẳng tools/bot.ts). Cần ffmpeg và Chromium (CHROME_PATH).
 // Nhạc và tiếng động: đồng hồ, hẹn giờ và Web Audio của trang chạy theo giờ phim (OfflineAudioContext, dừng lại ở từng khung).
@@ -91,9 +92,10 @@ try {
     await booted(page);
     // bot chơi hết màn trước (không vẽ) để có nhật ký, rồi dựng lại đúng trận đó
     const info = await page.evaluate(
-      async ({ stage, ship, seed, branch, hud }) => {
+      async ({ stage, ship, seed, branch, hud, crew }) => {
         const [{ playStage, loadoutAt }, { stageById }, { Recorder }] = await Promise.all([import("/tools/bot.ts"), import("/src/data/stages.ts"), import("/src/core/replay.ts")]);
         const def = stageById(stage), L = loadoutAt(ship, def.chapter >= 4 ? 8 : def.chapter * 2, def.power, def.chapter >= 3 ? branch : "");
+        if (crew && def.chapter > 1) L.crew = crew.split(",").map((c) => ({ id: c.split(":")[0], lv: +(c.split(":")[1] ?? 3) }));
         const rec = new Recorder(seed, stage, L), r = playStage(def, seed, L, rec), R = window.__rdl;
         R.cmd({ t: "chooseStarter", ship });
         // độ phân giải không tự hạ dù mỗi khung vẽ rất lâu
@@ -112,7 +114,7 @@ try {
         };
         return { won: r.won, time: r.time };
       },
-      { stage, ship, seed: +seed, branch, hud: process.env.HUD !== "0" },
+      { stage, ship, seed: +seed, branch, hud: process.env.HUD !== "0", crew: process.env.CREW ?? "" },
     );
     console.log(`${clip}: ${info.won ? "thắng" : "thua"} ở giây ${info.time.toFixed(0)}`);
     // tua không vẽ, không tiếng tới ngay trước đoạn cần quay; chạy mồi một giây cho đủ hiệu ứng và nhạc vào nhịp, rồi quay

@@ -213,6 +213,11 @@ export const sfx = {
     tone(1100, 420, 0.16, 0.06, "square");
   },
   /** Boss ra mắt: cú đập trầm, tiếng gầm trườn xuống, kim loại rít xa. */
+  /** Còi thủy thủ trưởng: sĩ quan vừa dùng tài lẻ. */
+  whistle(): void {
+    tone(1500, 2250, 0.11, 0.028, "sine");
+    setTimeout(() => tone(2300, 1950, 0.2, 0.024, "sine"), 105);
+  },
   bossIn(): void {
     noise(1.1, 220, 0.6);
     tone(92, 30, 1.3, 0.3, "sine");

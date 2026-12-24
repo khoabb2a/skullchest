@@ -15,8 +15,8 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
   khiên năng lượng hồi khi yên, hiểm họa theo vùng, nổ tàu thì đếm ngược ra lại (nổ lần 3 là thua). Chuyến biển mở cũ vẫn còn
   (truy nã, cá voi, tàu buôn lưu động, kho báu, Kraken), vào bằng `__rdl.start()`.
 - Ở trạm nhà (hồ sơ lưu trong máy): 4 tàu cấp 1–8, tiến hóa hai hướng ở cấp 5, 8 trang phục, drone, 6 ô trang bị 5 phẩm chất và 6 bộ
-  trang bị, Lò rèn, Quán rượu (7 sĩ quan), 5 công trình, Chợ trạm, quà đăng nhập, nhiệm vụ ngày và tuần, 44 thành tựu, danh hiệu,
-  Nhật ký thuyền trưởng (32 nhiệm vụ). Cấp thuyền trưởng mở dần tính năng.
+  trang bị, Lò rèn, Quán rượu (7 sĩ quan 5 cấp, mỗi người một tài lẻ tự chạy trong trận, 4 cặp ăn ý), 5 công trình, Chợ trạm, quà đăng nhập, nhiệm vụ ngày và tuần, 44 thành tựu, danh hiệu,
+  Nhật ký thuyền trưởng (33 nhiệm vụ). Cấp thuyền trưởng mở dần tính năng.
 - Thử thách: Vô tận (bảng xếp hạng tuần), 2 phó bản ngày, Tháp Vực Thẳm 100 tầng, Săn boss 6 × 3 độ khó, Đấu trường 100 băng cướp máy.
 - Chơi chung hai người qua mạng (lockstep), phòng mã 4 chữ.
 - Tiếng Việt là bản gốc, có bản tiếng Anh (nút ở màn đầu và Cài đặt).
@@ -74,14 +74,14 @@ Không dùng tên, nhân vật, nhạc của Pirates of the Caribbean hay One Pi
 src/
   data/      stages.ts (chương, 60 màn, sao, rương chương), regions.ts (6 vùng, chương sắp mở), ships.ts (4 tàu, tàu địch chương 1),
              foes.ts (địch chương 2–6, boss, hệ số địch theo lực chiến), weapons.ts, ultimates.ts, hazards.ts, drones.ts,
-             evolve.ts (8 hướng tiến hóa), upgrades.ts (thẻ, cộng hưởng), progression.ts (giá, cấp tàu, sĩ quan, công trình, cấp thuyền
+             evolve.ts (8 hướng tiến hóa), upgrades.ts (thẻ, cộng hưởng), crew.ts (sĩ quan: cấp, tài lẻ, cặp ăn ý), progression.ts (giá, cấp tàu, công trình, cấp thuyền
              trưởng), gear.ts (ô, phẩm chất, cường hóa, bộ), trials.ts (phó bản, tháp, săn boss, đấu trường), affixes.ts (tính chất tinh
              nhuệ), market.ts, meta.ts (đăng nhập, nhiệm vụ ngày và tuần, thành tựu, trang phục, vô tận), quests.ts (Nhật ký thuyền
              trưởng), unlocks.ts (mở tính năng theo cấp), balance.ts, ads.ts, types.ts — mọi con số
   core/      game.ts (bước mô phỏng, AI, bến, kỹ năng), ship.ts (vật lý, va chạm), combat.ts (góc bắn, đạn, nổ lan, trạng thái),
              actions.ts (sát thương, khiên, bắn hạ, ra lại, rơi đồ), cards.ts, ultimate.ts, hazard.ts, drones.ts, evoskills.ts,
              foes.ts (AI địch chương 2–6, tia, dây sét, dây móc), bosses.ts, guard.ts (vành khiên Vua Bão), carrier.ts (mẫu hạm), rivals.ts (tinh nhuệ, đối thủ đấu trường, vòng bão),
-             guide.ts (người mới: đang cần nhắc việc gì, đường đi tới đâu), happen.ts (sự kiện chuyến biển mở), stage.ts (đợt, mục tiêu, sao, thắng thua), profile.ts (hồ sơ bản 2 + `applyCommand`),
+             crew.ts (tài lẻ của sĩ quan), guide.ts (người mới: đang cần nhắc việc gì, đường đi tới đâu), happen.ts (sự kiện chuyến biển mở), stage.ts (đợt, mục tiêu, sao, thắng thua), profile.ts (hồ sơ bản 2 + `applyCommand`),
              meta.ts, result.ts, replay.ts (ghi đầu vào, chạy lại, dấu vân tay), gear.ts, power.ts (lực chiến), quests.ts, world.ts,
              state.ts (kiểu trạng thái), math.ts (toán tất định, RNG có seed)
   render/    view.ts (cảnh, camera, đồng bộ với lõi), pixel.ts (đường vẽ pixel), palette.ts, builder.ts (hình màu theo đỉnh → một mesh),
@@ -129,6 +129,7 @@ tools/       artlab/ (xưởng tranh: models, paint, scenes), art3d.mjs, art.mjs
 - Mở tính năng theo cấp thuyền trưởng: `featureOpen(p, id)` (số ở `data/unlocks.ts`); lệnh hồ sơ cũng chặn, không chỉ giao diện.
   Tính năng mới phải kèm 1–2 nhiệm vụ trong `data/quests.ts`, thêm vào **cuối** danh sách (hồ sơ lưu chỉ số bước).
 - Lõi không chờ người chơi chọn thẻ: `state.choice` mở thì game vẫn chạy chậm. Màn đã ngã ngũ thì bỏ thẻ đang chờ.
+- Tài lẻ của sĩ quan: số ở `data/crew.ts`, điều kiện ở `core/crew.ts`, phát sự kiện `crew`. Phần cộng vào lực chiến (`talent.power`) phải đo bằng trận mô phỏng, không ước.
 - **Thêm một loại địch**: số ở `data/foes.ts` (`FOES`, `FOE_AI`) → nhánh trong `stepFoe` (`core/foes.ts`) → mô hình ở `render/foeships.ts`, hiệu ứng ở `foefx.ts`/`stormfx.ts` → mẹo ở `ui/tips.ts`
   (`FOE_TIPS`) → bot biết né ở `tools/bot.ts` → sự kiện riêng vào danh sách phải gặp của `coop-check`. Thêm boss: thêm kịch bản ở `core/bosses.ts`, một dòng `HUNTS`, bộ trang bị, ảnh `boss-<id>`
   (`art3d` và `art3d-hd`), kiểm ở phần `late` của `ui-check`. Thêm chương: tông màu ở `hd/tones.ts` và `water.ts`, nút ở `ui/maps.ts`, tranh `region-*`.
@@ -185,7 +186,7 @@ node tools/film.mjs .tmp/film/a.mp4 6-10:frigate:46:10   # quay phim có tiếng
 Sim phải đạt: TTK tàu buôn 3–6 giây (Tàu Pháo 2–6), tuần tra 8–20, Đô đốc 12–28 (xuồng giữa chuyến), Kraken 75–130 (xuồng) /
 45–100 (Tàu Lướt), lên cấp 7–14 lần mỗi chuyến.
 Stage-sim phải đạt: mỗi cặp màn/tàu thắng ít nhất 2/4 lần; cả sáu chương bằng hồ sơ thắng hết; mọi nhật ký trận chạy lại khớp.
-Life-sim: lực chiến khi vào màn mới quanh 1,0–1,4 lần gợi ý ở cả 4 tàu; Nhật ký thuyền trưởng đi hết.
+Life-sim: lực chiến khi vào màn mới (số giữa) quanh 1,2–1,45 lần gợi ý ở cả 4 tàu; Nhật ký thuyền trưởng đi hết.
 
 Các bộ kiểm có trình duyệt chạy bản nét cao; thêm `GFX=pixel` để kiểm bản nhẹ dự phòng (máy không có GPU vẽ nét cao rất chậm, nên `ui-check` chỉ vẽ 1/6 số khung).
 

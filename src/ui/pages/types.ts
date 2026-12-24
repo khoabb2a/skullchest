@@ -38,5 +38,5 @@ export const GOAL_ICON: Record<StatKey, string> = {
 /** Biểu tượng của nhiệm vụ trong Nhật ký thuyền trưởng. */
 export const QUEST_ICON: Record<QuestKind, string> = {
   play: "ship", chests: "chest", merchants: "sack", cards: "cards", delivered: "crate", skills: "volley", win: "trophy", stars3: "star", equip: "gear", shipLevel: "up",
-  enhance: "hammer", blueprint: "shard", ships: "ship", merge: "merge", crew: "pilot", market: "gift", dungeon: "cave", evolve: "up", tower: "tower", hunts: "target", duels: "swords",
+  enhance: "hammer", blueprint: "shard", ships: "ship", merge: "merge", crew: "pilot", crewLv: "pilot", market: "gift", dungeon: "cave", evolve: "up", tower: "tower", hunts: "target", duels: "swords",
 };

@@ -18,6 +18,7 @@ import { combatPower } from "./core/power";
 import { Playback, quantize, Recorder, replay, stateHash, type ReplayLog } from "./core/replay";
 import { BALANCE } from "./data/balance";
 import { BOSS_TITLE } from "./data/foes";
+import { officer } from "./data/crew";
 import { ULT, ULT_INFO } from "./data/ultimates";
 import { HAZARD_INFO } from "./data/hazards";
 import { ACHIEVEMENTS, ENDLESS } from "./data/meta";
@@ -1156,6 +1157,15 @@ function handleEvents(events: GameEvent[]): void {
         const big = !!state.boss;
         view.ghostFx(e.x, e.z, big);
         if (big) sfx.horn(e.type === "bossFade" ? 0.55 : 0.75);
+        break;
+      }
+      case "crew": {
+        // sĩ quan vừa dùng tài lẻ: còi, chân dung với câu hô, vòng sáng quanh tàu
+        const o = officer(e.id);
+        if (!o) break;
+        sfx.whistle();
+        hud.crewSay(e.id, o.talent.shout);
+        view.pulse(p.x, p.z, 3.4, e.id === "carpenter" ? 0x7be8a0 : 0xffd45e, 0.7);
         break;
       }
       case "skill":

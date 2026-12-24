@@ -2,6 +2,7 @@ import { BALANCE } from "../data/balance";
 import type { HardpointPosition, WeaponTag } from "../data/types";
 import { CARD_RULES, CARDS, ELEMENT_DURATION } from "../data/upgrades";
 import { WEAPON_LEVEL, WEAPONS } from "../data/weapons";
+import { luckyDraw } from "./crew";
 import type { CardOffer, GameState, Ship } from "./state";
 
 // Thẻ lên cấp trong chuyến: rút 3 (hoặc 4 với Thầy bói) lựa chọn có trọng số, áp dụng lựa chọn,
@@ -73,15 +74,18 @@ export function rollCards(state: GameState): CardOffer[] {
   }
   const n = CARD_RULES.choices + Math.round(state.mods.extraChoice);
   const out: CardOffer[] = [];
+  // Thầy Lù báo điềm lành: thẻ đầu tiên chỉ bốc trong nhóm Hiếm trở lên
+  const lucky = luckyDraw(state);
   while (out.length < n && cands.length) {
-    const total = cands.reduce((s, c) => s + c.w, 0);
+    const fine = lucky && !out.length ? cands.filter((c) => c.offer.rarity !== "common") : [], from = fine.length ? fine : cands;
+    const total = from.reduce((s, c) => s + c.w, 0);
     let r = state.rng.next() * total;
     let i = 0;
-    for (; i < cands.length - 1; i++) {
-      r -= cands[i]!.w;
+    for (; i < from.length - 1; i++) {
+      r -= from[i]!.w;
       if (r <= 0) break;
     }
-    const pick = cands.splice(i, 1)[0]!;
+    const pick = cands.splice(cands.indexOf(from[i]!), 1)[0]!;
     // không cho hai thẻ cùng một vũ khí (lắp + lên cấp) trong một lần
     if (pick.offer.weaponId) for (let k = cands.length - 1; k >= 0; k--) if (cands[k]!.offer.weaponId === pick.offer.weaponId) cands.splice(k, 1);
     out.push(pick.offer);

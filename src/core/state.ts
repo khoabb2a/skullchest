@@ -5,6 +5,7 @@ import type { FoeScale } from "../data/foes";
 import type { UltId } from "../data/ultimates";
 import type { HazardId } from "../data/hazards";
 import type { Drone } from "./drones";
+import type { CrewMate } from "./crew";
 import type { Mods } from "../data/upgrades";
 import type { Rng } from "./math";
 
@@ -369,9 +370,13 @@ export interface Loadout {
   signature: SkillId;
   /** Bản vẽ hiếm chưa học (để Kraken / tàu buôn chọn quà). */
   unlearned: string[];
+  /** Sĩ quan đi cùng và cấp của họ (nhật ký trận cũ không có). */
+  crew?: { id: string; lv: number }[];
 }
 
 export type GameEvent =
+  /** Sĩ quan vừa dùng tài lẻ (core/crew.ts). */
+  | { type: "crew"; id: string }
   | { type: "fire"; x: number; z: number; a: number; faction: Faction; weaponId: string }
   | { type: "hit"; x: number; z: number; shipId: number; damage: number; crit: boolean; faction: Faction }
   | { type: "splash"; x: number; z: number }
@@ -575,6 +580,11 @@ export interface GameState {
   foe: FoeScale;
   hazard: HazardState;
   drones: Drone[];
+  /** Sĩ quan đi cùng và giờ chờ tài lẻ; tàu địch đang bị Mắt Ưng chỉ điểm (id, giây còn lại, phần sát thương thêm). */
+  crew: CrewMate[];
+  mark: { id: number; t: number; v: number } | null;
+  /** Lão Sẹo hô bắn dồn: giây còn lại, phần tốc độ bắn thêm. */
+  rush: { t: number; v: number } | null;
   /** Lượt hồi sinh thêm (xem quảng cáo). */
   extraLives: number;
   /** Chơi chung: tàu đồng đội (người chơi thứ hai), cấu hình của nó, giây chờ hồi sinh. */

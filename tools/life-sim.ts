@@ -88,7 +88,7 @@ for (let day = 0; day < DAYS; day++) {
   const T = prof.p.meta.trials, sets = Object.values(prof.p.gear.equipped).map((u) => prof.p.gear.items.find((x) => x.uid === u)).filter((x) => x?.set).length;
   console.log(
     `Ngày ${String(day + 1).padStart(2)}: ${from.padEnd(4)} → ${(STAGES[next]?.id ?? "xong").padEnd(4)} (${wins} thắng ${losses} thua, ${side} trận phụ) · thuyền trưởng ${prof.p.captain.level} · tàu ${prof.p.ships[prof.p.ship]!.level}${prof.p.ships[prof.p.ship]!.branch} · lực chiến ${power()}/${STAGES[Math.min(next, STAGES.length - 1)]!.power}` +
-      ` · tháp ${T.tower} · hạng ${T.rank > ARENA.crews ? "—" : T.rank} · đồ bộ ${sets} · nhật ký ${prof.p.quest.step}/${QUESTS.length} · ${prof.p.res.gold}v ${prof.p.res.wood}c ${prof.p.res.iron}t ${prof.p.res.pearls}n ${prof.p.res.rubies}h`,
+      ` · tháp ${T.tower} · hạng ${T.rank > ARENA.crews ? "—" : T.rank} · đồ bộ ${sets} · sĩ quan ${prof.p.crew.map((c) => prof.p.crewLv[c] ?? 1).join("")} · nhật ký ${prof.p.quest.step}/${QUESTS.length} · ${prof.p.res.gold}v ${prof.p.res.wood}c ${prof.p.res.iron}t ${prof.p.res.pearls}n ${prof.p.res.rubies}h`,
   );
 }
 const total = Object.values(src).reduce((a, b) => a + b, 0);

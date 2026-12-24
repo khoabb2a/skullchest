@@ -13,51 +13,6 @@ export interface Cost {
   rubies?: number;
 }
 
-// ---------------- sĩ quan (Quán rượu) ----------------
-
-export interface OfficerDef {
-  id: string;
-  name: string;
-  role: string;
-  desc: string;
-  cost: Cost;
-  /** Cộng vào chỉ số chuyến khi sĩ quan đi cùng. */
-  stats: Partial<Mods>;
-  /** Chân dung pixel 10×10 (ký tự → màu trong src/ui/icons.ts). */
-  portrait: string[];
-}
-
-export const OFFICERS: OfficerDef[] = [
-  {
-    id: "navigator", name: "Bà Ba Tinh Đồ", role: "Hoa tiêu", desc: "+10% tốc độ tàu", cost: { gold: 300 }, stats: { speed: 0.1 },
-    portrait: ["...rrrr...", "..rrrrrr..", "..ssssss..", ".sseesees.", ".ssssssss.", "..ssmmss..", "...ssss...", "..bbbbbb..", ".bbbwwbbb.", ".bbbbbbbb."],
-  },
-  {
-    id: "gunner", name: "Lão Sẹo", role: "Pháo thủ", desc: "+10% tốc độ bắn", cost: { gold: 350 }, stats: { reload: 0.1 },
-    portrait: ["..kkkkkk..", ".kkkkkkkk.", "..ssssss..", ".skkesses.", ".ssssssrs.", "..sgggss..", "...gggg...", "..rrrrrr..", ".rrrkkrrr.", ".rrrrrrrr."],
-  },
-  {
-    id: "carpenter", name: "Út Đục", role: "Thợ mộc", desc: "Tự hồi 1% máu mỗi giây khi không giao tranh", cost: { gold: 400 }, stats: { regen: 0.01 },
-    portrait: ["...yyyy...", "..yyyyyy..", "..ssssss..", ".sseesses.", ".ssssssss.", "..ssmmss..", "...ssss...", "..oooooo..", ".ooOOOOoo.", ".oooooooo."],
-  },
-  {
-    id: "purser", name: "Cô Tư Sổ Sách", role: "Kế toán", desc: "+10% vàng khi cất hàng", cost: { gold: 450 }, stats: { bankGold: 0.1 },
-    portrait: ["..kkkkkk..", ".kkkkkkkk.", ".kssssssk.", ".kseesesk.", ".kssssssk.", "..ssmmss..", "...ssss...", "..gggggg..", ".ggyyyygg.", ".gggggggg."],
-  },
-  {
-    id: "bosun", name: "Chú Rùa", role: "Phi hành đoàn trưởng", desc: "+1 sức chở", cost: { gold: 500 }, stats: { cargo: 1 },
-    portrait: ["..bbbbbb..", ".bbbbbbbb.", "..ssssss..", ".sseesees.", ".ssssssss.", ".sggggggs.", "..gggggg..", "..wwbbww..", ".wwbbbbww.", ".wbbbbbbw."],
-  },
-  {
-    id: "seer", name: "Thầy Lù", role: "Thầy bói", desc: "Lên cấp có 4 thẻ để chọn", cost: { gold: 600 }, stats: { extraChoice: 1 },
-    portrait: ["....pp....", "...pppp...", "..pppppp..", "..ssssss..", ".sseesees.", ".ssssssss.", "..swwwws..", "...wwww...", "..pppppp..", ".pppyyppp."],
-  },
-  {
-    id: "marksman", name: "Mắt Ưng", role: "Xạ thủ", desc: "+8% tỉ lệ chí mạng", cost: { gold: 550 }, stats: { crit: 0.08 },
-    portrait: ["..rrrrrr..", ".rrrrrrrr.", "..ssssss..", ".skkkssks.", ".ssssssss.", "..ssmmss..", "...ssss...", "..kkkkkk..", ".kkkrrkkk.", ".kkkkkkkk."],
-  },
-];
-
 // ---------------- công trình Hang ổ ----------------
 
 export type BuildingId = "forge" | "shipyard" | "tavern" | "harbor" | "lighthouse";

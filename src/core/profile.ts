@@ -4,13 +4,13 @@ import { MARKET, OFFER_POOL } from "../data/market";
 import { ARENA, DUNGEON_REWARD, DUNGEON_RUNS, HUNT_REWARDS, HUNT_TIERS, HUNTS, towerGear, towerReward, type DungeonId } from "../data/trials";
 import { addStats, dailyCheck, dayChestReady, loginReady, loginReward, marketGift, newMeta, parseMeta, rollMarket, skinOwned, titlesOf, weekChestReady, type MetaState } from "./meta";
 import { DRONES } from "../data/drones";
+import { atLv, CREW, CREW_PAIRS, officer, OFFICERS, officerMods } from "../data/crew";
 import { branchOf, EVOLVE } from "../data/evolve";
 import { BALANCE } from "../data/balance";
 import {
   BLUEPRINT_COST,
   BUILDINGS,
   CAPTAIN,
-  OFFICERS,
   SHIP_BUILD,
   SHIP_GROWTH,
   SHIP_LEVELS,
@@ -80,6 +80,9 @@ export interface Profile {
   buildings: Record<BuildingId, number>;
   officers: string[];
   crew: string[];
+  /** Kinh nghiệm đi cùng và cấp (1..5) của từng sĩ quan; chưa có khóa là 0 và cấp 1. */
+  crewXp: Record<string, number>;
+  crewLv: Record<string, number>;
   captain: { xp: number; level: number };
   /** Trang bị tàu: túi đồ, món đang lắp mỗi ô, cấp cường hóa ô. */
   gear: GearState;
@@ -118,6 +121,8 @@ export function newProfile(): Profile {
     buildings,
     officers: [],
     crew: [],
+    crewXp: {},
+    crewLv: {},
     captain: { xp: 0, level: 1 },
     campaign: { stars: {}, chests: [], last: "" },
     gear: newGear(),
@@ -167,6 +172,10 @@ export function parseProfile(json: string | null): Profile {
     for (const b of BUILDINGS) p.buildings[b.id] = Math.max(b.start, Math.min(b.levels.length, num(bld[b.id], b.start)));
     if (Array.isArray(o.officers)) p.officers = o.officers.filter((id) => OFFICERS.some((x) => x.id === id));
     if (Array.isArray(o.crew)) p.crew = o.crew.filter((id) => p.officers.includes(id)).slice(0, crewSlots(p));
+    for (const id of p.officers) {
+      p.crewXp[id] = Math.max(0, Math.floor(num(o.crewXp?.[id], 0)));
+      p.crewLv[id] = Math.max(1, Math.min(CREW.max, Math.floor(num(o.crewLv?.[id], 1))));
+    }
     if (o.captain) p.captain = { xp: num(o.captain.xp, 0), level: Math.max(1, num(o.captain.level, 1)) };
     const cp = (o.campaign ?? {}) as Partial<Profile["campaign"]>;
     p.campaign = { stars: {}, chests: [], last: typeof cp.last === "string" ? cp.last : "" };
@@ -217,6 +226,31 @@ export function give(p: Profile, c: Cost): void {
 
 export function crewSlots(p: Profile): number {
   return p.buildings.tavern ?? 1;
+}
+
+/** Cấp của một sĩ quan (1..5). */
+export const officerLevel = (p: Profile, id: string): number => p.crewLv[id] ?? 1;
+
+/** Vì sao chưa thăng cấp được ("" = được). */
+export function promoteBlock(p: Profile, id: string): string {
+  const lv = officerLevel(p, id);
+  if (!p.officers.includes(id)) return "Chưa thuê";
+  if (lv >= CREW.max) return "Đã cấp cao nhất";
+  const need = CREW.need[lv - 1]! - (p.crewXp[id] ?? 0);
+  if (need > 0) return `Còn thiếu ${need} kinh nghiệm: đưa đi cùng thêm vài trận`;
+  return canAfford(p, CREW.cost[lv - 1]!) ? "" : "Chưa đủ tài nguyên";
+}
+
+/** Sĩ quan trên tàu lên kinh nghiệm sau một trận; trả về số vừa cộng cho mỗi người (0 nếu tất cả đã đủ). */
+function crewSail(p: Profile, won: boolean, time: number): number {
+  const n = won ? CREW.xp.win : time >= CREW.xp.minTime ? CREW.xp.lose : 0, max = CREW.need[CREW.need.length - 1]!;
+  let got = 0;
+  for (const id of p.crew) {
+    const old = p.crewXp[id] ?? 0;
+    p.crewXp[id] = Math.min(max, old + n);
+    got = Math.max(got, p.crewXp[id]! - old);
+  }
+  return got;
 }
 
 export function shipLevel(p: Profile, id: string): number {
@@ -421,6 +455,7 @@ export type Command =
   | { t: "setNoAds"; on: boolean }
   | { t: "finishEndless"; result: StageResult; score: number; wave: number }
   | { t: "toggleCrew"; officer: string }
+  | { t: "promote"; officer: string }
   | { t: "upgradeBuilding"; building: BuildingId }
   | { t: "setSound"; on: boolean }
   | { t: "setMusic"; on: boolean }
@@ -462,6 +497,8 @@ export interface RunReport {
   pearls: number;
   shards: number;
   captainXp: number;
+  /** Kinh nghiệm mỗi sĩ quan trên tàu vừa nhận. */
+  crewXp?: number;
   captainLevels: number;
   blueprints: string[];
   duplicateShards: number;
@@ -581,6 +618,13 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       else p.crew.push(cmd.officer);
       return { ok: true, profile: p };
     }
+    case "promote": {
+      const why = promoteBlock(p, cmd.officer), lv = officerLevel(p, cmd.officer);
+      if (why) return fail(why);
+      pay(p, CREW.cost[lv - 1]!);
+      p.crewLv[cmd.officer] = lv + 1;
+      return { ok: true, profile: p };
+    }
     case "upgradeBuilding": {
       const why = buildingBlock(p, cmd.building);
       if (why) return fail(why);
@@ -639,6 +683,7 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
           addItem(p, dropItem(p, rollRarity(p.gear, T.odds, min)), r);
         }
       }
+      r.crewXp = crewSail(p, R.won, R.time);
       p.campaign.last = R.stage;
       for (const k of COUNTERS) p.quest.counters[k] += Math.max(0, Math.floor(R.counts?.[k] ?? 0));
       r.stage = { id: R.stage, won: R.won, reward, first, starsBefore: before, stars: p.campaign.stars[R.stage] ?? 0, kept: keep };
@@ -648,6 +693,7 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
     }
     case "finishRun": {
       const report = collect(p, cmd.result);
+      report.crewXp = crewSail(p, true, 0);
       return { ok: true, profile: p, report, ach: addStats(p.meta, cmd.result.meta ?? {}) };
     }
     case "finishEndless": {
@@ -655,6 +701,7 @@ export function applyCommand(prev: Profile, cmd: Command): CommandResult {
       const R = cmd.result, score = Math.max(0, Math.floor(cmd.score)), wave = Math.max(0, Math.floor(cmd.wave));
       const report = collect(p, { gold: R.gold + Math.floor(score / ENDLESS.goldPer), wood: R.wood, iron: R.iron, pearls: R.pearls, shards: R.shards, runXp: R.runXp, blueprints: [] });
       const E = p.meta.endless;
+      report.crewXp = crewSail(p, wave >= 5, R.time);
       E.runs++;
       E.best = Math.max(E.best, score);
       E.wave = Math.max(E.wave, wave);
@@ -908,6 +955,7 @@ function finishTrial(p: Profile, R: StageResult, score: number, wave: number, fa
     }
   }
   give(p, reward);
+  r.crewXp = crewSail(p, R.won, R.time);
   r.stage = { id: R.stage, won: R.won, reward, first: {}, starsBefore: 0, stars: R.won ? 1 : 0, kept: 1 };
   p.adBonus = null;
   return { ok: true, profile: p, report: r, ach: addStats(p.meta, stats) };
@@ -986,10 +1034,10 @@ export function loadoutFromProfile(p: Profile): Loadout {
   const branch = p.ships[id]?.branch ?? "";
   const ship = shipAt(id, level, branch);
   const { mods } = shipMods(id, level, branch);
-  for (const id2 of p.crew) {
-    const o = OFFICERS.find((x) => x.id === id2);
-    if (o) for (const [k, v] of Object.entries(o.stats) as [keyof Mods, number][]) mods[k] += v;
-  }
+  const plus = (m: Partial<Mods>): void => { for (const [k, v] of Object.entries(m) as [keyof Mods, number][]) mods[k] += v; };
+  const aboard = p.crew.filter((x) => officer(x));
+  for (const x of aboard) plus(officerMods(officer(x)!, officerLevel(p, x)));
+  for (const P of CREW_PAIRS) if (aboard.includes(P.a) && aboard.includes(P.b)) plus(P.mods);
   const G = gearMods(p.gear, (s) => slotOpen(p, s));
   for (const [k, v] of Object.entries(G.mods) as [keyof Mods, number][]) mods[k] += v;
   const harbor = p.buildings.harbor ?? 0;
@@ -1010,6 +1058,7 @@ export function loadoutFromProfile(p: Profile): Loadout {
     captainLevel: p.captain.level,
     signature: signatureSkill(id, level, branch),
     drones: p.drones,
+    crew: aboard.map((x) => ({ id: x, lv: officerLevel(p, x) })),
     skin: p.meta.skins.on,
     unlearned: Object.values(WEAPONS).filter((w) => w.blueprint && !p.blueprints.includes(w.id)).map((w) => w.id),
   };

@@ -8,6 +8,7 @@ import { TWINS } from "../data/foes";
 import { FOE_TIPS, TIPS } from "./tips";
 import { liveStars, runLength } from "../core/stage";
 import { ICONS, type IconName } from "./icons";
+import { officerFace } from "./crewFace";
 import { KIND_ICON } from "./pages/trials";
 import { ULT, ULT_INFO, type UltId } from "../data/ultimates";
 
@@ -128,6 +129,18 @@ export class Hud {
     this.toastT = seconds;
   }
 
+  private crewT = 0;
+  /** Sĩ quan dùng tài lẻ: chân dung trượt vào mép trái với câu hô ngắn. */
+  crewSay(id: string, shout: string): void {
+    const e = $("crewP");
+    e.innerHTML = `<span class="portrait">${officerFace(id)}</span><b></b>`;
+    e.lastElementChild!.textContent = shout;
+    e.classList.remove("on");
+    void e.offsetWidth;
+    e.classList.add("on");
+    this.crewT = 1.8;
+  }
+
   private nums: HitNum[] = [];
   private spareNums: HTMLDivElement[] = [];
 
@@ -175,6 +188,7 @@ export class Hud {
     this.toastT = 0;
     this.current = "";
     $("toast").classList.remove("on");
+    $("crewP").classList.remove("on");
   }
 
   private red = 0;
@@ -217,6 +231,7 @@ export class Hud {
   update(state: GameState, dt: number, project: (x: number, y: number, z: number) => { x: number; y: number }, me: Ship = state.player): void {
     const guest = me !== state.player;
     this.stepNums(dt);
+    if (this.crewT > 0 && (this.crewT -= dt) <= 0) $("crewP").classList.remove("on");
     if (this.red > 0) {
       this.red = Math.max(0, this.red - dt * 2.4);
       $("hurt").style.opacity = this.red.toFixed(2);
@@ -468,6 +483,8 @@ export class Hud {
       if (s.faction === "trader") marks.push({ id, ...at, icon: "sack", text: state.happen.trader?.robbed ? "" : "Cập mạn mua hàng", cls: state.happen.trader?.robbed ? "nav" : "trade" });
       if (state.focusId === s.id && s.faction !== "trader") marks.push({ id: `f${s.id}`, ...at, icon: "target", cls: "focus" });
     }
+    const spot = state.mark && state.ships.find((s) => s.id === state.mark!.id);
+    if (spot) marks.push({ id: "spot", x: spot.x, z: spot.z, icon: "crit", text: `+${Math.round(state.mark!.v * 100)}%`, cls: "gold" });
     const TR = state.happen.treasure;
     if (TR) marks.push({ id: "treasure", x: TR.x, z: TR.z, icon: "map", text: TR.dig > 0 ? "Đang đào..." : "Kho báu", cls: "gold" });
     const K = state.happen.kraken;
@@ -514,8 +531,8 @@ export class Hud {
         const T = e.firstChild as HTMLElement;
         T.innerHTML = `<b class="ic">${ICONS[m.icon as IconName] ?? ""}</b>`;
         if (m.text) T.append(m.text);
+        lang.flush();
       }
-      lang.flush();
       const lab: Lab = { e, x: tx, y: ty, w: e.offsetWidth || 120, h: e.offsetHeight || 26, tx, ty, edge: "" };
       if (on) lab.y -= 26;
       else {

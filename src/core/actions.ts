@@ -8,6 +8,7 @@ import { freeSeaPoint } from "./world";
 import { stagePlayerSunk } from "./stage";
 import { chargeKill } from "./ultimate";
 import { carrierShielded } from "./carrier";
+import { holdCargo } from "./crew";
 import { bomberBlast, flipMines, wardenMult } from "./foes";
 import { ARENA } from "../data/trials";
 import { affixSunk } from "./rivals";
@@ -125,7 +126,7 @@ export function damageShip(state: GameState, s: Ship, dmg: number): void {
     // trúng đạn: rơi món trên cùng (Bến cảng cấp 2 giữ món dưới cùng; Khóa kho giữ hết;
     // Thuyền Mành rơi tối đa 1 lần mỗi vài giây)
     const steady = s.cls.passive === "steadyHold" && state.t - state.lastDrop < BALANCE.steadyHoldGap;
-    if (state.holdLock <= 0 && !steady && state.cargo.length > (state.loadout.safeSlot ? 1 : 0)) {
+    if (state.holdLock <= 0 && !steady && state.cargo.length > (state.loadout.safeSlot ? 1 : 0) && !holdCargo(state)) {
       state.lastDrop = state.t;
       const top = state.cargo.pop()!;
       dropLoot(state, s.x, s.z, [top], 1.2);

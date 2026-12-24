@@ -1,4 +1,5 @@
 import { BALANCE } from "../data/balance";
+import { atLv, officer } from "../data/crew";
 import { WEAPON_LEVEL, WEAPONS } from "../data/weapons";
 import type { Loadout } from "./state";
 
@@ -18,5 +19,7 @@ export function combatPower(L: Loadout): number {
   dps *= (1 + (S.mods?.damage ?? 0)) * (1 + (S.mods?.reload ?? 0)) * (1 + m.damage) * (1 + m.reload) * (1 + crit * (BALANCE.combat.critMult - 1)) * (1 + WEAPON_LEVEL.damage * (L.weaponLevel - 1)) * (1 + elem * 0.6);
   const hp = (S.maxHp + (S.shield ?? 0) * (1 + m.shield)) * (1 + m.maxHp) * (1 + (S.armor + m.armor) / 100) * (1 + m.regen * 25);
   const spd = (S.maxSpeed * (1 + m.speed)) / 6;
-  return Math.round((Math.sqrt(dps * hp) * (0.8 + 0.2 * spd)) / 1.73);
+  // tài lẻ của sĩ quan: phần cộng ghi sẵn trong bảng (đo bằng trận mô phỏng)
+  const crew = (L.crew ?? []).reduce((s, c) => s + atLv(officer(c.id)?.talent.power ?? [], c.lv), 0);
+  return Math.round((Math.sqrt(dps * hp) * (0.8 + 0.2 * spd) * (1 + crew)) / 1.73);
 }

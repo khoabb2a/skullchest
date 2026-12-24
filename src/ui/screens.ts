@@ -418,7 +418,7 @@ const loot = (r: RunReport): string => {
   const c = { gold: r.gold, wood: r.wood, iron: r.iron, pearls: r.pearls, shards: r.shards };
   return Object.values(c).some((v) => v > 0) ? costHtml(c) : "";
 };
-const xpChip = (r: RunReport): string => (r.captainXp ? chip("xp", `+${r.captainXp}${r.captainLevels ? " · lên cấp!" : ""}`, "kinh nghiệm thuyền trưởng", r.captainLevels ? "main" : "") : "");
+const xpChip = (r: RunReport): string => (r.captainXp ? chip("xp", `+${r.captainXp}${r.captainLevels ? " · lên cấp!" : ""}`, "kinh nghiệm thuyền trưởng", r.captainLevels ? "main" : "") : "") + (r.crewXp ? chip("pilot", `+${r.crewXp}`, "kinh nghiệm sĩ quan") : "");
 const bpChips = (r: RunReport): string => r.blueprints.map((w) => chip(`w_${w}`, "bản vẽ", WEAPONS[w]?.name ?? w, "main")).join("");
 const line = (i: string, tip: string, inner: string): string => (inner ? `<div class="rwL"><span title="${tip}" aria-label="${tip}">${ic(i)}</span>${inner}</div>` : "");
 

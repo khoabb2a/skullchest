@@ -2,6 +2,7 @@ import { BALANCE } from "../data/balance";
 import { HAZARD } from "../data/hazards";
 import { inNebula } from "./hazard";
 import { ringMult } from "./guard";
+import { markMult } from "./crew";
 import { KING } from "../data/foes";
 import type { Faction, HardpointDef, StatusEffectType } from "../data/types";
 import { CARD_RULES, ELEMENT_DURATION, SYNERGY } from "../data/upgrades";
@@ -187,6 +188,7 @@ export function autoFire(state: GameState, s: Ship, dt: number, force = false, d
     if (!h || !w) continue;
     const fp = fireParams(state, s, wpn, crowd);
     if (s === state.player && state.anchor > 0) fp.rate *= BALANCE.skills.anchor.rate;
+    if (s === state.player && state.rush) fp.rate *= 1 + state.rush.v;
     wpn.cooldown -= dt * (shocked ? 0 : fp.rate);
     const t = pickTarget(state, s, h, fp.range);
     wpn.hasTarget = !!t;
@@ -238,7 +240,7 @@ export type HitFn = (target: Ship, dmg: number, faction: Faction) => void;
 export function hitShip(state: GameState, s: Ship, base: number, pen: number, crit: number, vsSlowed: number, rolls: StatusRoll[], faction: Faction, x: number, z: number, onHit: HitFn, fromX = x, fromZ = z): void {
   const slowed = s.statuses.some((st) => st.type === "torn_sails");
   const ring = ringMult(state, s, fromX, fromZ);
-  const r = computeDamage(state, base * ring * (slowed ? 1 + vsSlowed : 1), pen, s, crit);
+  const r = computeDamage(state, base * ring * (slowed ? 1 + vsSlowed : 1) * (faction === "player" ? markMult(state, s) : 1), pen, s, crit);
   if (ring < 1) state.events.push({ type: "shield", shipId: s.id, x, z, what: "ring" });
   else applyStatuses(state, s, rolls, faction);
   state.events.push({ type: "hit", x, z, shipId: s.id, damage: Math.round(r.dmg), crit: r.crit, faction });

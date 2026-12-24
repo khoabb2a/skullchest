@@ -19,6 +19,7 @@ export type QuestKind =
   | "ships" // có n tàu
   | "merge" // ghép đồ
   | "crew" // có sĩ quan trên tàu
+  | "crewLv" // có sĩ quan đạt cấp n
   | "market" // nhận hoặc mua hàng ở Chợ trạm
   | "dungeon" // đánh phó bản ngày
   | "evolve" // tiến hóa một con tàu
@@ -77,4 +78,5 @@ export const QUESTS: QuestDef[] = [
   { id: "q_win510", kind: "win", n: 1, stage: "5-10", text: "Hạ Song Sinh Sấm Sét (5-10)", short: "Hạ Song Sinh", where: "map", reward: { rubies: 50, pearls: 4 } },
   { id: "q_win65", kind: "win", n: 1, stage: "6-5", text: "Phá Đồn Cận Vệ (6-5)", short: "Thắng 6-5", where: "map", reward: { gold: 3000 }, gear: 3 },
   { id: "q_win610", kind: "win", n: 1, stage: "6-10", text: "Lật đổ Vua Bão (6-10)", short: "Hạ Vua Bão", where: "map", reward: { rubies: 80 }, gear: 4 },
+  { id: "q_crew4", kind: "crewLv", n: 4, text: "Thăng một sĩ quan lên cấp 4 ở Quán rượu", short: "Sĩ quan cấp 4", where: "tavern", reward: { pearls: 5 } },
 ];

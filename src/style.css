@@ -458,6 +458,12 @@ button.chest.done { opacity: 0.55; }
 .sailS { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 52px; font-size: 27px; }
 @media (max-height: 430px) { .topBar h2 { font-size: 23px; } .spH { font-size: 22px; } .node { width: 50px; height: 50px; } .node.boss { width: 62px; height: 62px; } .rmark { font-size: 18px; } }
 
+/* sĩ quan dùng tài lẻ: chân dung và câu hô */
+#crewP { position: absolute; left: calc(var(--l) + 12px); top: 41%; display: flex; align-items: center; gap: 9px; padding: 4px 16px 4px 4px; border-radius: 30px; color: #ffe9a6; background: rgba(8, 12, 34, 0.84); border: 1px solid rgba(255, 212, 94, 0.8); font-size: 20px; line-height: 1; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateX(-90px); transition: transform 0.3s cubic-bezier(0.2, 1.5, 0.4, 1), opacity 0.18s; }
+#crewP.on { opacity: 1; transform: none; }
+#crewP b { font-weight: 600; }
+#crewP .portrait { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; }
+
 /* đo máy (ui/bench.ts) */
 #benchRun { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-start; justify-content: center; gap: 8px; padding-top: calc(var(--t) + 6px); }
 #benchRun span { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; font-size: 21px; color: #ffe9a6; background: rgba(8, 12, 34, 0.86); border: 1px solid rgba(255, 212, 94, 0.8); border-radius: 22px; }

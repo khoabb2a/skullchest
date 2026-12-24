@@ -26,6 +26,7 @@ try {
     const ev = (f, a) => p.evaluate(f, a), wait = (ms) => p.waitForTimeout(ms);
     const see = async (name) => {
       await wait(330);
+      await settle(p);
       const bad = await scanFit(p);
       for (const s of await ev(() => [...(window.__rdl.speech?.missing ?? [])])) left.add(s);
       seen++;
@@ -72,7 +73,7 @@ try {
     await bld("market"); await see("market"); await pop(".offPic >> nth=1", "offer-pop"); await out("hubO", "#hubO .card", "market");
     await bld("tavern"); await see("tavern"); await pop(".offC.off", "officer-pop"); await pop(".offC.on", "officer-own"); await out("hubO", "#hubO .card", "tavern");
     await p.click("#setB"); await see("settings"); await out("setP", "#setP .card", "settings");
-    await p.click("#setB"); await p.click("#benchB"); await p.waitForFunction(() => !document.getElementById("benchO").hidden, null, { timeout: 120000 }); await wait(500); await see("bench"); await out("benchO", "#benchO .card", "bench");
+    await p.click("#setB"); await p.click("#benchB"); await p.waitForFunction(() => !document.getElementById("benchO").hidden, null, { timeout: 120000 }); await see("bench"); await out("benchO", "#benchO .card", "bench");
     await p.click("#coopSideB"); await p.click("#coopNewB"); await wait(400); await ev(() => { document.getElementById("coopRow2").hidden = false; }); await see("coop"); await out("coopO", "#coopO .card", "coop");
     await ev(() => document.getElementById("setInstB").click()); await see("install"); await out("installO", "#installO .card", "install");
     await ev(() => window.__rdl.world()); await see("world"); await pop("#worldInfoB", "world-pop"); await out("worldCard", "#worldCard", "world"); await see("world-bare");
@@ -94,6 +95,11 @@ try {
   if (left.size) { bads += left.size; console.log(`  LỖI còn ${left.size} câu chưa dịch:\n    ${[...left].join("\n    ")}`); }
 } finally {
   stop();
+}
+
+/** Chờ thẻ vừa trượt vào đứng yên (máy vẽ chậm thì hiệu ứng kéo dài hơn). */
+function settle(p) {
+  return p.evaluate(() => Promise.race([Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 4000))]).then(() => true));
 }
 
 /** Mở cửa sổ chi tiết của mọi món, mọi cấp, mọi màn: câu dài nhất cũng phải vừa một màn hình. */
@@ -142,8 +148,6 @@ async function deep(p, fail, ev, wait) {
     return out;
   });
   let n = 0, miss = [];
-  /** Chờ thẻ vừa trượt vào đứng yên (máy vẽ chậm thì hiệu ứng kéo dài hơn). */
-  const settle = () => ev(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))).then(() => true));
   const measure = async (name) => {
     n++;
     const bad = (await scanFit(p)).filter((x) => /popC|worldCard|stageP|qCard/.test(x) || x.startsWith("nút"));
@@ -155,13 +159,13 @@ async function deep(p, fail, ev, wait) {
     if (key.startsWith("evolve:")) for (const b of ["a", "b"]) { await p.click(`#popC .evoC[data-id="${b}"]`); await measure(`${key}-${b}`); }
     else await measure(key);
   }
-  // 44 thành tựu, 8 trang phục, 32 nhiệm vụ (thẻ và cửa sổ), 60 màn
+  // 44 thành tựu, 8 trang phục, 33 nhiệm vụ (thẻ và cửa sổ), 60 màn
   for (const id of await ev(() => window.__rdl.keys.ach)) { await ev((k) => window.__rdl.popup(`ach:${k}`), id); await measure(`ach:${id}`); }
   await ev(() => window.__rdl.popup("skins:"));
   for (let i = 0; i < 8; i++) { await p.locator("#popC .skinT").nth(i).click(); await measure(`skins-${i}`); }
   await p.keyboard.press("Escape");
-  for (let i = 0; i < 32; i++) { await ev((i) => { const R = window.__rdl; R.profile.quest.step = i; R.profile.quest.prog = 0; R.hub(); R.popup("quest:"); }, i); await wait(340); await settle(); await measure(`quest:${i + 1}`); }
-  for (const id of await ev(() => window.__rdl.keys.stages)) { await ev((k) => { const R = window.__rdl; R.unlock("9-9"); R.map(k); }, id); await settle(); await measure(`stage:${id}`); await ev(() => document.getElementById("stageInfoB").click()); await measure(`stage-info:${id}`); await p.keyboard.press("Escape"); }
+  for (let i = 0; i < 33; i++) { await ev((i) => { const R = window.__rdl; R.profile.quest.step = i; R.profile.quest.prog = 0; R.hub(); R.popup("quest:"); }, i); await wait(340); await settle(p); await measure(`quest:${i + 1}`); }
+  for (const id of await ev(() => window.__rdl.keys.stages)) { await ev((k) => { const R = window.__rdl; R.unlock("9-9"); R.map(k); }, id); await settle(p); await measure(`stage:${id}`); await ev(() => document.getElementById("stageInfoB").click()); await measure(`stage-info:${id}`); await p.keyboard.press("Escape"); }
   await wait(50);
   seen += n;
   console.log(`  ${n} cửa sổ chi tiết đã đo${miss.length ? `; không mở được: ${miss.join(", ")}` : ""}`);

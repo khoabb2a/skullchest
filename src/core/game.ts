@@ -14,6 +14,7 @@ import { generateIslands, islandDistance, OPEN_SEA } from "./world";
 import { hitter, stepStrikes, stepUltimate } from "./ultimate";
 import { setupHazard, stageHazard, stepHazard, stormOn } from "./hazard";
 import { setupDrones, stepDrones } from "./drones";
+import { haulTalent, setupCrew, stepCrew } from "./crew";
 import { stepCarriers } from "./carrier";
 import { catchFall, stepBoss } from "./bosses";
 import { stepEvoSkills, truceHeading, useEvoSkill } from "./evoskills";
@@ -95,6 +96,9 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     foe: foeScale(stage ? (stage.foePower ?? stage.power) : 0),
     hazard: { id: null, next: 0, storm: 0, warned: false, zones: [] },
     drones: [],
+    crew: [],
+    mark: null,
+    rush: null,
     extraLives: 0,
     ally: null,
     allyLoadout: null,
@@ -145,6 +149,7 @@ export function createGame(opts: NewGameOptions = {}): GameState {
   else for (let i = 0; i < BALANCE.spawn.merchants; i++) spawnShip(state, SHIPS.merchant!);
   setupHazard(state, state.stage ? stageHazard(state.stage.def) : null);
   setupDrones(state);
+  setupCrew(state);
   return state;
 }
 
@@ -169,6 +174,7 @@ export function step(state: GameState, input: PlayerInput, dt: number = BALANCE.
   stepHappenings(state, dt);
   stepHazard(state, dt);
   stepDrones(state, dt);
+  stepCrew(state, dt);
   stepCarriers(state, dt);
   stepBoss(state, dt);
   stepRing(state, dt);
@@ -451,7 +457,7 @@ function stepDocks(state: GameState, dt: number): void {
 
   // một lần cập bến = một chuyến hàng: rời bến hoặc cất hết thì chốt thưởng
   if (state.haul > 0 && (state.cargo.length === 0 || !atHome)) {
-    const bonus = Math.round(haulBonus(state.haul) * (1 + state.mods.bankGold));
+    const bonus = Math.round(haulBonus(state.haul) * (1 + state.mods.bankGold) * haulTalent(state, state.haul));
     bank(state, bonus);
     state.stats.biggestHaul = Math.max(state.stats.biggestHaul, state.haul);
     state.events.push({ type: "haul", count: state.haul, bonus });

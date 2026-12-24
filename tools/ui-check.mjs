@@ -193,6 +193,13 @@ async function run(name, width, height, touch) {
   await popAct("hire").click();
   await wait(150);
   check(await ev(() => window.__rdl.profile.crew.includes("gunner")), "thuê Pháo thủ, tự lên tàu");
+  check((await popAct("promote", ":disabled").count()) === 1, "chưa đủ kinh nghiệm: chưa thăng cấp được");
+  await ev(() => { window.__rdl.profile.crewXp.gunner = 12; window.__rdl.popup("officer:gunner"); });
+  await wait(200);
+  await popAct("promote").click();
+  await wait(150);
+  check(await ev(() => window.__rdl.profile.crewLv.gunner === 2 && document.querySelectorAll("#popC .pips i.on").length === 2), "đủ kinh nghiệm và vàng: Lão Sẹo lên cấp 2");
+  await shot("officer-pop");
   await tapOut("#popC");
   await bld("forge");
   await pop("weapon:mortar");
@@ -562,6 +569,8 @@ async function run(name, width, height, touch) {
       R.choose("brig");
       R.unlock("6-10");
       R.profile.captain.level = 24;
+      R.profile.buildings.tavern = 3;
+      R.profile.officers = R.profile.crew = ["gunner", "navigator", "marksman"];
       R.map("5-2");
     });
     await wait(700);
@@ -600,6 +609,16 @@ async function run(name, width, height, touch) {
     const laid = await fast(20, "(s) => s.mines.filter((m) => m.faction === 'navy' && m.age > 1).length >= 2");
     await shot("play-mines");
     check(laid && (await ev(() => { const st = window.__rdl.state; for (const s of st.ships) if (s.cls.id === "minelayer") s.hp = 0; window.__rdl.fast(0.1); return st.mines.length > 0 && st.mines.every((m) => m.faction === "player"); })), "hạ Tàu Rải Mìn: mìn đổi sang phe ta");
+
+    // sĩ quan đi cùng: tài lẻ tự chạy, chân dung hiện, tàu bị chỉ điểm có nhãn
+    await enter("5-1");
+    await ev(() => window.__rdl.spawnNear("arc_frigate", 6, 5));
+    check(await fast(12, "(s) => !!s.mark"), "Mắt Ưng chỉ điểm một tàu địch");
+    await page.waitForFunction(() => document.querySelector("#crewP.on .portrait svg"), null, { timeout: 8000 }).catch(() => {});
+    check(await ev(() => document.getElementById("crewP").classList.contains("on") && document.querySelector("#crewP b").textContent.length > 3), "chân dung sĩ quan và câu hô hiện trong trận");
+    await shot("play-crew");
+    // bị móc: Hoa tiêu tự bật Tăng tốc giật đứt; bấm tay thử ở bước sau nên cất Hoa tiêu
+    await ev(() => { window.__rdl.profile.crew = ["gunner", "marksman"]; });
 
     await enter("6-1");
     await ev(() => window.__rdl.spawnNear("hooker", 7, 4));

@@ -50,6 +50,8 @@ export function questProgress(p: Profile, q: QuestDef, live?: Partial<Record<Cou
       return Object.keys(p.ships).length;
     case "crew":
       return p.crew.length;
+    case "crewLv":
+      return Math.max(0, ...p.officers.map((id) => p.crewLv[id] ?? 1));
     case "evolve":
       return Object.values(p.ships).filter((s) => s.branch).length;
     case "tower":

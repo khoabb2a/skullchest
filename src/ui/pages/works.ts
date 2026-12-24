@@ -1,12 +1,10 @@
-import { blueprintBlock, buildingBlock, canAfford, crewSlots, type Profile } from "../../core/profile";
-import { STAT_NAME } from "../../data/gear";
-import { BLUEPRINT_COST, BUILDINGS, OFFICERS, type BuildingId } from "../../data/progression";
+import { blueprintBlock, buildingBlock, canAfford, crewSlots, officerLevel, promoteBlock, type Profile } from "../../core/profile";
+import { CREW, CREW_PAIRS, officer, OFFICERS, officerMods } from "../../data/crew";
+import { BLUEPRINT_COST, BUILDINGS, type BuildingId } from "../../data/progression";
 import type { Rarity } from "../../data/types";
 import { ENEMY_WEAPONS, WEAPONS } from "../../data/weapons";
-import { HD } from "../../render/gfx";
-import { faceHd } from "../faces";
-import { portrait } from "../icons";
-import { chips, costHtml, esc, ic, modChips, modText, pips } from "../kit";
+import { officerFace } from "../crewFace";
+import { chips, costHtml, esc, ic, modChips, pips, ring } from "../kit";
 import type { PopRender } from "./types";
 import { allowedText, weaponChips, whyHtml } from "./yard";
 
@@ -17,9 +15,6 @@ const RARITY_COLOR: Record<Rarity, string> = { common: "#cfd5e6", rare: "#5aa0ff
 
 /** Tám khẩu của người chơi: bốn khẩu có sẵn, bốn khẩu phải học. */
 const ARMORY = Object.values(WEAPONS).filter((w) => !(w.id in ENEMY_WEAPONS));
-
-/** Chân dung sĩ quan: bản nét cao vẽ véc-tơ, bản pixel từ bitmap. */
-const face = (o: (typeof OFFICERS)[number]): string => (HD && faceHd(o.id)) || portrait(o.portrait);
 
 /** Tên gọn trên ô hình: bỏ chữ "Pháo", "Súng" khi phần sau đã đủ nghĩa. */
 const tileName = (n: string): string => { const m = /^(?:Pháo|Súng) (\S+ .+)$/.exec(n); return m ? m[1]![0]!.toUpperCase() + m[1]!.slice(1) : n; };
@@ -66,26 +61,38 @@ const buildPop: PopRender = (p, _ui, id) => {
 
 // ---------------- quán rượu ----------------
 
+/** Phần kinh nghiệm đã có tới cấp kế (0..1). */
+function crewFrac(p: Profile, id: string): number {
+  const lv = officerLevel(p, id), from = CREW.need[lv - 2] ?? 0, to = CREW.need[lv - 1];
+  return to === undefined ? 1 : Math.max(0, Math.min(1, ((p.crewXp[id] ?? 0) - from) / (to - from)));
+}
+
 export function tavernPage(p: Profile): string {
   const slots = crewSlots(p), max = BUILDINGS.find((b) => b.id === "tavern")!.levels.length;
-  const seats = Array.from({ length: max }, (_, i) => `<i class="seat${i >= slots ? " lock" : ""}">${i < p.crew.length ? face(OFFICERS.find((o) => o.id === p.crew[i])!) : ic(i < slots ? "seat" : "lock")}</i>`).join("");
+  const seats = Array.from({ length: max }, (_, i) => `<i class="seat${i >= slots ? " lock" : ""}">${i < p.crew.length ? officerFace(p.crew[i]!) : ic(i < slots ? "seat" : "lock")}</i>`).join("");
   const cards = OFFICERS.map((o) => {
-    const own = p.officers.includes(o.id), on = p.crew.includes(o.id);
-    return `<button class="offC${on ? " on" : own ? "" : " off"}${!own && canAfford(p, o.cost) ? " dot" : ""}" data-act="pop" data-id="officer:${o.id}" aria-label="${esc(o.name)}"><span class="portrait">${face(o)}</span><span class="offR">${modChips(o.stats)}${on ? `<i class="badge">Trên tàu</i>` : own ? `<i class="badge dimB">Ở quán</i>` : costHtml(o.cost, p.res)}</span></button>`;
+    const own = p.officers.includes(o.id), on = p.crew.includes(o.id), lv = officerLevel(p, o.id), dot = own ? !promoteBlock(p, o.id) : canAfford(p, o.cost);
+    const pic = own ? ring(crewFrac(p, o.id), `<span class="portrait">${officerFace(o.id)}</span>`) : `<span class="portrait">${officerFace(o.id)}</span>`;
+    return `<button class="offC${on ? " on" : own ? "" : " off"}${dot ? " dot" : ""}" data-act="pop" data-id="officer:${o.id}" aria-label="${esc(o.name)}">${pic}<span class="offR">${modChips(officerMods(o, lv))}${own ? pips(lv, CREW.max) : ""}${on ? `<i class="badge">Trên tàu</i>` : own ? `<i class="badge dimB">Ở quán</i>` : costHtml(o.cost, p.res)}</span></button>`;
   }).join("");
   return `<div class="tavern"><button class="offC seats" data-act="pop" data-id="build:tavern" aria-label="Chỗ trên tàu: ${p.crew.length} trên ${slots}"><span class="seatR">${seats}</span><b>${p.crew.length}/${slots}</b></button>${cards}</div>`;
 }
 
 const officerPop: PopRender = (p, _ui, id) => {
-  const o = OFFICERS.find((x) => x.id === id);
+  const o = officer(id);
   if (!o) return null;
-  const own = p.officers.includes(id), on = p.crew.includes(id), full = !on && p.crew.length >= crewSlots(p);
-  // câu mô tả chỉ nhắc lại con số thì khỏi viết
-  const same = (Object.entries(o.stats) as [keyof typeof STAT_NAME, number][]).every(([k, v]) => o.desc.startsWith(modText(v, k)));
+  const own = p.officers.includes(id), on = p.crew.includes(id), full = !on && p.crew.length >= crewSlots(p), lv = officerLevel(p, id), top = lv >= CREW.max, why = promoteBlock(p, id);
+  // cặp ăn ý: tên người kia và chỉ số cộng thêm, sáng lên khi cả hai cùng ở trên tàu
+  const pairs = CREW_PAIRS.filter((P) => P.a === id || P.b === id).map((P) => {
+    const mate = P.a === id ? P.b : P.a, live = on && p.crew.includes(mate);
+    return `<span class="pairT${live ? " on" : ""}"><span class="portrait">${officerFace(mate)}</span>${modChips(P.mods)}</span>`;
+  }).join("");
   return {
-    pic: `<span class="portrait">${face(o)}</span>`, title: o.name, sub: `<span class="gold">${esc(o.role)}</span>`, body: `${chips(modChips(o.stats, "main"))}${same ? "" : `<p>${esc(o.desc)}</p>`}`,
+    cls: "wide", pic: `<span class="portrait">${officerFace(id)}</span>`, title: o.name, sub: `<span class="gold">${esc(o.role)}</span>${own ? ` ${pips(lv, CREW.max)}` : ""}`,
+    body: `${chips(modChips(officerMods(o, lv), "main"), own && !top ? `<span class="nx" title="Cấp ${lv + 1}">${ic("up")}</span>${modChips(officerMods(o, lv + 1))}` : "")}<p class="ax">${ic(o.talent.icon)}<span><b class="gold">${esc(o.talent.name)}:</b> ${esc(o.talent.desc(lv))}</span></p>
+      <div class="pairs"><small>Ăn ý</small>${pairs}</div>${own && !top ? `<div class="meterL"><div class="meter pt"><b style="width:${crewFrac(p, id) * 100}%"></b></div><b>${p.crewXp[id] ?? 0}/${CREW.need[lv - 1]}</b></div>` : ""}`,
     foot: own
-      ? `${full ? whyHtml("Hết chỗ: nâng Quán rượu hoặc cho người khác nghỉ") : ""}<button class="${on ? "" : "pri"}" data-act="crew" data-id="${id}" ${full ? "disabled" : ""}>${on ? "Cho ở lại quán" : `${ic("ship")}Đưa lên tàu`}</button>`
+      ? `${full ? whyHtml("Hết chỗ: nâng Quán rượu hoặc cho người khác nghỉ") : ""}<button class="${on ? "" : "pri"}" data-act="crew" data-id="${id}" ${full ? "disabled" : ""}>${on ? "Cho ở lại quán" : `${ic("ship")}Đưa lên tàu`}</button>${top ? `<span class="badge">Cấp cao nhất</span>` : `${costHtml(CREW.cost[lv - 1]!, p.res)}<button class="${why ? "" : "pri"}" data-act="promote" data-id="${id}" ${why ? "disabled" : ""}>${ic("up")}Thăng cấp</button>`}`
       : `${costHtml(o.cost, p.res)}<button class="pri" data-act="hire" data-id="${id}" ${canAfford(p, o.cost) ? "" : "disabled"}>Thuê</button>`,
   };
 };

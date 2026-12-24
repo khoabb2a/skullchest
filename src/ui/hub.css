@@ -147,6 +147,12 @@ canvas.heroArt { position: absolute; inset: 0; width: 100%; height: 100%; image-
 .offR { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .offR .chip { padding: 1px 5px; gap: 4px; } .offR .badge { font-size: 16px; padding: 1px 4px; color: #8ff0ae; } .offR .dimB { color: #aab3d6; }
 .offC .cost { font-size: 20px; }
+/* vòng kinh nghiệm quanh chân dung */
+.offC .ring { --rs: clamp(40px, min(33cqh, 13.6cqw - 30px), 112px); --rg: var(--gold); flex: none; } .offC .ring .portrait { position: relative; width: 82%; border-radius: 50%; overflow: hidden; }
+.popC .nx { display: inline-flex; align-items: center; } .popC .nx::after { content: none !important; } .popC .nx .ic { width: 20px; height: 20px; margin: 0 !important; }
+.pairs { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; } .pairs small { opacity: 0.75; font-size: 17px; }
+.pairT { display: flex; align-items: center; gap: 5px; opacity: 0.6; } .pairT.on { opacity: 1; } .pairT .portrait { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; } .pairT.on .portrait { box-shadow: 0 0 0 2px var(--gold); }
+@media (max-height: 430px) { .pairT .portrait { width: 30px; height: 30px; } }
 .hubBody .offC.seats { flex-direction: column; justify-content: center; gap: 10px; background: #171c42; }
 .seatR { display: flex; gap: 6px; }
 .seat { width: min(17cqh, 5.8cqw); height: auto; aspect-ratio: 1; display: grid; place-items: center; background: var(--panel); border: 2px solid var(--edge); }

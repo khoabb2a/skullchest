@@ -11,6 +11,7 @@ import { BALANCE } from "../src/data/balance";
 import { SHIPS } from "../src/data/ships";
 import { stageById } from "../src/data/stages";
 import { Lockstep, type CoopMsg, type Role, type Transport } from "../src/net/coop";
+import { OFFICERS } from "../src/data/crew";
 import { loadoutAt } from "./bot";
 
 const DT = BALANCE.fixedDt;
@@ -43,6 +44,8 @@ for (const [stageId, seed, wantEvents] of RUNS) {
   // chương sau: hai tàu mạnh gấp ba gợi ý để trụ được tới lúc các đòn mới xuất hiện
   const host = late ? loadoutAt("sloop", 8, def.power * 3) : defaultLoadout(), guest = late ? loadoutAt("brig", 8, def.power * 3) : defaultLoadout();
   const seen = new Set<string>();
+  // tàu chủ phòng chở đủ bảy sĩ quan để mọi tài lẻ đều chạy
+  if (late) (host.crew = OFFICERS.map((o) => ({ id: o.id, lv: 3 }))), wantEvents.push("crew");
   guest.ship = late ? guest.ship : SHIPS.brig!;
   guest.shipId = "brig";
   const net = makeRng(seed * 7);

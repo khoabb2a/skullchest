@@ -1,4 +1,4 @@
-import { blueprintBlock, buildingBlock, canAfford, captainNeed, chapterStars, currentStage, featureOpen, levelBlock, loadoutFromProfile, shipBlock, shipLevel, type Command, type CommandResult, type Profile } from "../core/profile";
+import { blueprintBlock, buildingBlock, canAfford, captainNeed, chapterStars, currentStage, featureOpen, levelBlock, officerLevel, promoteBlock, loadoutFromProfile, shipBlock, shipLevel, type Command, type CommandResult, type Profile } from "../core/profile";
 import { mergeGroups, slotDef } from "../core/gear";
 import { achReady, dailyReady, loginReady } from "../core/meta";
 import { combatPower } from "../core/power";
@@ -6,7 +6,8 @@ import { currentQuest } from "../core/quests";
 import { branchOf } from "../data/evolve";
 import type { GearSlot } from "../data/gear";
 import { ACHIEVEMENTS } from "../data/meta";
-import { BUILDINGS, OFFICERS, type BuildingId } from "../data/progression";
+import { BUILDINGS, type BuildingId } from "../data/progression";
+import { officer, OFFICERS } from "../data/crew";
 import { PLAYER_SHIPS, SHIPS } from "../data/ships";
 import { CHAPTERS, stageById } from "../data/stages";
 import { featureLevel, FEATURES } from "../data/unlocks";
@@ -62,7 +63,7 @@ export function hubDots(p: Profile): Record<string, boolean> {
   const gear = betterGear(p).length > 0 || (featureOpen(p, "merge") && mergeGroups(p.gear).length > 0);
   const forge = featureOpen(p, "forge") && Object.values(WEAPONS).some((w) => w.blueprint && !blueprintBlock(p, w.id));
   const build = BUILDINGS.some((b) => !buildingBlock(p, b.id));
-  const crew = featureOpen(p, "tavern") && OFFICERS.some((o) => !p.officers.includes(o.id) && canAfford(p, o.cost));
+  const crew = featureOpen(p, "tavern") && OFFICERS.some((o) => (p.officers.includes(o.id) ? !promoteBlock(p, o.id) : canAfford(p, o.cost)));
   const voyage = CHAPTERS.some((C) => C.chests.some((t, i) => !p.campaign.chests.includes(`${C.id}:${i}`) && chapterStars(p, C.id) >= t.stars));
   return { ships, gear, forge, build, yard: ships || gear || forge || build, crew, voyage };
 }
@@ -312,7 +313,10 @@ export class HubScreen {
         run({ t: "upgradeBuilding", building: id as BuildingId }, `${BUILDINGS.find((b) => b.id === id)!.name} cấp ${(p.buildings[id as BuildingId] ?? 0) + 1}`);
         break;
       case "hire":
-        run({ t: "hire", officer: id }, `${OFFICERS.find((o) => o.id === id)!.name} gia nhập!`);
+        run({ t: "hire", officer: id }, `${officer(id)!.name} gia nhập!`);
+        break;
+      case "promote":
+        run({ t: "promote", officer: id }, `${officer(id)!.name} lên cấp ${officerLevel(p, id) + 1}`);
         break;
       case "crew":
         run({ t: "toggleCrew", officer: id }, p.crew.includes(id) ? "Ở lại quán" : "Lên tàu");
