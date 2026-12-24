@@ -29,7 +29,11 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
 
 - **Nét cao là bản chính.** Mã ở `src/render/hd/`; mô hình khai báo như cũ, tự nâng cấp vì đều đi qua `Builder`. Giao diện: `ui/hd.css` (áp khi
   `<html class="hd">`, bố cục nằm ở `style.css` và `hub.css`), chữ Chakra Petch, biểu tượng `ui/iconsHd.ts` (thêm biểu tượng thì vẽ bản véc-tơ ở đây), chân dung `ui/faces.ts`.
+- Màn đầu và trạm nhà dựng ở `render/hd/homebase.ts`: thiên thạch lớn, sáu công trình to (chỗ đặt ở `SPOTS`), giữ lại giữa các lần dựng cảnh (`kept`), nâng cấp nhà nào chỉ dựng
+  lại nhà đó. Trong trận, trạm nhà vẫn là tiểu hành tinh nhỏ ở `islands.ts`.
 - `render/hd/pace.ts` tự hạ và nâng độ phân giải theo nhịp khung hình.
+- **Shader phải dịch nhanh trên Windows** (Direct3D mở hết vòng lặp, tính lặp một hàm nhiễu nhiều lần là dịch rất lâu; bản gộp của `surface.ts` từng mất 17 giây). Mỗi shader một việc nhỏ,
+  gửi dịch cả loạt trước khi vẽ (`warm` ở surface.ts, `precompile` ở pipe.ts). Shader mới của cảnh tự vào loạt này nếu vật liệu đã nằm trong cảnh lúc `setWorld`.
 - **Pixel chỉ còn là bản nhẹ dự phòng**, người chơi không tự chọn được. Game tự lùi về đó (và nhớ tới bản build sau) khi máy không dịch được shader, không mở được WebGL,
   hoặc sập ba lần (`watchCrash`). Card đồ họa bị thu lại thì trang tự tải lại và về đúng màn. Xem bằng `?gfx=pixel`: ~300 dòng pixel, viền tối, toon bốn bậc, tranh 2D ở `src/art/*.png`
   (tools/artlab). Tính năng mới chỉ cần chạy được ở đó, không cần đẹp.

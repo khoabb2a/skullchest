@@ -4,7 +4,7 @@
 // nhiệm vụ tuần, thành tựu, trang phục, tiến hóa tàu, chợ trạm, thử thách (vô tận, phó bản, tháp, săn boss, đấu trường), chơi chung.
 // Chụp ảnh vào .tmp/ui/ và báo lỗi console. Chạy: npm run ui-check (ONLY=desktop|mobile|iphone13mini, PART=sea|meta để chạy một phần)
 import { mkdirSync } from "node:fs";
-import { booted, isShown, launch, scanFit, serve, tapOutside } from "./ui-kit.mjs";
+import { booted, isShown, launch, scanFit, serve, tapOutside, thinFrames } from "./ui-kit.mjs";
 
 const PORT = 4181;
 /** Cách vẽ để kiểm: nét cao (bản chính, mặc định) hoặc GFX=pixel cho bản nhẹ dự phòng. */
@@ -25,20 +25,7 @@ async function run(name, width, height, touch) {
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
-  // nét cao vẽ rất chậm khi không có GPU: chỉ vẽ 1/6 số khung để đồng hồ trận chạy kịp giờ thật
-  if (GFX === "hd")
-    await page.addInitScript(() => {
-      const t = setInterval(() => {
-        const v = window.__rdl?.view;
-        if (!v) return;
-        clearInterval(t);
-        const draw = v.render.bind(v);
-        let n = 0;
-        v.render = (...a) => {
-          if (n++ % 6 === 0) draw(...a);
-        };
-      }, 20);
-    });
+  if (GFX === "hd") await thinFrames(page);
   await page.goto(`http://localhost:${PORT}/?gfx=${GFX}`);
   await booted(page);
   await page.evaluate(() => localStorage.clear());

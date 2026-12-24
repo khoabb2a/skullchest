@@ -2,7 +2,7 @@
 // thanh địa chỉ 800×284, máy rất nhỏ 568×320). Kiểm: nút nằm trọn màn hình, không khung nào phải cuộn, không phần nào bị cắt, và mọi cửa sổ chi
 // tiết đóng được khi bấm ra ngoài. Chụp ảnh vào .tmp/fit/. Chạy: npm run fit-check (ONLY=740 chạy một cỡ)
 import { mkdirSync } from "node:fs";
-import { booted, isShown, launch, richProfile, scanFit, serve, tapOutside } from "./ui-kit.mjs";
+import { booted, isShown, launch, richProfile, scanFit, serve, tapOutside, thinFrames } from "./ui-kit.mjs";
 
 const PORT = 4198, SIZES = [[740, 360], [667, 375], [932, 430], [800, 284], [568, 320]].filter(([w]) => !process.env.ONLY || process.env.ONLY === String(w));
 /** Cách vẽ để kiểm: nét cao (bản chính, mặc định) hoặc GFX=pixel cho bản nhẹ dự phòng. */
@@ -16,6 +16,7 @@ try {
     const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: true });
     const fail = (name, msg) => { bads++; console.log(`  LỖI ${w}×${h} ${name}: ${msg}`); };
     p.on("pageerror", (e) => fail("trang", String(e).slice(0, 200)));
+    if (GFX === "hd") await thinFrames(p);
     await p.goto(`http://localhost:${PORT}/?coop=local&gfx=${GFX}`);
     await booted(p);
     await p.evaluate(() => localStorage.clear());

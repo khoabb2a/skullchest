@@ -21,6 +21,21 @@ export async function serve(port) {
 /** Chờ game dựng xong (màn chờ tải đã gỡ): việc nặng chạy sau sự kiện load của trang. */
 export const booted = (page) => page.waitForFunction(() => window.__rdl && !document.getElementById("bootO"), null, { timeout: 180000 });
 
+/** Nét cao vẽ rất chậm khi không có GPU: chỉ vẽ 1/n số khung để đồng hồ trận và giao diện chạy kịp giờ thật. Gọi trước khi mở trang. */
+export const thinFrames = (page, n = 6) =>
+  page.addInitScript((n) => {
+    const t = setInterval(() => {
+      const v = window.__rdl?.view;
+      if (!v) return;
+      clearInterval(t);
+      const draw = v.render.bind(v);
+      let i = 0;
+      v.render = (...a) => {
+        if (i++ % n === 0) draw(...a);
+      };
+    }, 20);
+  }, n);
+
 export const launch = () =>
   chromium.launch({ args: ["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"], executablePath: process.env.CHROME_PATH || undefined });
 
