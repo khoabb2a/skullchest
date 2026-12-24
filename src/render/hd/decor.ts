@@ -37,11 +37,19 @@ function skullField(x: number, y: number, z: number): number {
   return d;
 }
 
-let skullData: { pos: Float32Array; nor: Float32Array; col: Float32Array; mat: Float32Array } | null = null;
+interface SkullData {
+  pos: Float32Array;
+  nor: Float32Array;
+  col: Float32Array;
+  mat: Float32Array;
+}
+const skullData = new Map<number, SkullData>();
 
-function skullMesh(): NonNullable<typeof skullData> {
-  if (skullData) return skullData;
-  const g = new THREE.IcosahedronGeometry(1, 20), p = g.attributes.position as THREE.BufferAttribute, n = p.count;
+/** detail: độ mịn của lưới (đầu lâu khổng lồ 20, đầu lâu nhỏ trên nóc nhà 11). */
+function skullMesh(detail: number): SkullData {
+  const had = skullData.get(detail);
+  if (had) return had;
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position as THREE.BufferAttribute, n = p.count;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), mat = new Float32Array(n).fill(K.bone);
   const bone = new THREE.Color(0xf0e6cc), dark = new THREE.Color(0x120d18), stain = new THREE.Color(0x9a8a6c), c = new THREE.Color();
   for (let i = 0; i < n; i++) {
@@ -63,14 +71,16 @@ function skullMesh(): NonNullable<typeof skullData> {
     col.set([c.r, c.g, c.b], i * 3);
   }
   g.dispose();
-  return (skullData = { pos, nor, col, mat });
+  const out = { pos, nor, col, mat };
+  skullData.set(detail, out);
+  return out;
 }
 
 /** Đầu lâu đá khổng lồ, mắt rực; gốc ở chân, cao ~2,6 (như khối cũ). eye: màu mắt. */
 export function skullHd(b: Builder, p: Place, s: number, eye: number, ears: boolean): void {
   b.push({ ...p, s: (p.s ?? 1) * s, rx: -0.22 });
   b.push({ y: 1.5, s: 1.22 });
-  const M = skullMesh();
+  const M = skullMesh(s < 0.8 ? 11 : 20);
   b.addRaw(M.pos, M.nor, M.col, M.mat);
   for (const x of [-0.37, 0.37]) {
     b.ico(0.12, eye, { x, y: 0.07, z: 0.76 }, 1, 2.2);
@@ -138,7 +148,7 @@ export function houseHd(b: Builder, p: Place, w: number, d: number, h: number, r
   b.pop();
 }
 
-function boxAt(w: number, h: number, d: number, bevel: number): THREE.BufferGeometry {
+export function boxAt(w: number, h: number, d: number, bevel: number): THREE.BufferGeometry {
   // hộp bo góc dày: vát hai nấc bằng cách chồng hai hộp là quá tốn, một nấc rộng đã đủ bắt sáng
   const g = new THREE.BoxGeometry(w, h, d, 1, 1, 1), P = g.toNonIndexed();
   g.dispose();
@@ -188,7 +198,7 @@ function boxAt(w: number, h: number, d: number, bevel: number): THREE.BufferGeom
   return o;
 }
 
-function domeGeo(): THREE.BufferGeometry {
+export function domeGeo(): THREE.BufferGeometry {
   const g = new THREE.SphereGeometry(1, 28, 10, 0, TAU, 0, Math.PI / 2);
   g.userData.smooth = true;
   return g;

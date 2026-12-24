@@ -29,6 +29,7 @@ import { makeWater, SPACE_TONES, type WaterMesh } from "./water";
 import { HD } from "./gfx";
 import { AOBaker, setBaker } from "./hd/ao";
 import { envMat, makeEnv } from "./hd/env";
+import { makeHomeBase, type BaseModel } from "./hd/homebase";
 import { hdUniforms } from "./hd/lit";
 import { HdFx } from "./hd/fx";
 import { HDRenderer } from "./hd/pipe";
@@ -365,6 +366,11 @@ export class GameView {
     this.camera.updateMatrixWorld();
   }
 
+  /** Vị trí trên mặt phẳng bay (tính từ tâm khung hình) để vật ở độ cao lơ lửng hiện đúng chỗ (u, v): −0,5..0,5 bề ngang, bề dọc (v dương là lên). */
+  groundAt(u: number, v: number, w: number, asp: number): { x: number; z: number } {
+    return { x: u * w, z: (HOVER * this.camU.y - (v * w) / asp) / -this.camF.y };
+  }
+
   /** Điểm neo các công trình trạm nhà trên màn hình (px CSS): chân, nóc, bề ngang. Tính theo đúng khung hình đang đặt. */
   homeSpots(): Record<string, { x: number; y: number; top: number; w: number }> {
     const out: Record<string, { x: number; y: number; top: number; w: number }> = {}, H = this.homeModel, g = H?.group.position;
@@ -372,15 +378,15 @@ export class GameView {
     this.camera.position.copy(this.camTarget).add(CAM_OFF);
     this.camera.updateMatrixWorld();
     const px = this.cssW / this.worldW;
-    for (const [id, [x, z, top, w]] of Object.entries(H.anchors)) {
-      const a = this.project(g.x + x, 0.5, g.z + z), b = this.project(g.x + x, top, g.z + z);
+    for (const [id, [x, z, top, w, foot]] of Object.entries(H.anchors)) {
+      const a = this.project(g.x + x, foot, g.z + z), b = this.project(g.x + x, top, g.z + z);
       out[id] = { x: a.x, y: a.y, top: b.y, w: w * px };
     }
     return out;
   }
 
-  /** Dựng cảnh cho một chuyến mới. */
-  setWorld(state: GameState, home: HomeLevels = {}): void {
+  /** Dựng cảnh cho một chuyến mới. base: cảnh nền nét cao của màn đầu và trạm nhà (trạm lớn thay tiểu hành tinh nhà). */
+  setWorld(state: GameState, home: HomeLevels = {}, base = false): void {
     for (const m of this.islandModels.values()) this.drop(m.group);
     if (this.rocks) this.drop(this.rocks);
     this.rocks = null;
@@ -394,13 +400,13 @@ export class GameView {
     const tone = state.stage?.def.tone ?? state.stage?.def.chapter ?? 0;
     this.deepCol = SPACE_TONES[tone]?.[0] ?? PAL.deep;
     const oldSpace = this.space;
-    if (HD) this.water = this.hdWorld(state, tone);
+    if (HD) this.water = this.hdWorld(state, tone, base);
     else this.water = makeWater(state.islands, tone);
     this.scene.add(this.water);
     // cụm thiên thạch đứng yên và không có phần động: gộp hết vào một lưới
     const lumps: THREE.BufferGeometry[] = [];
     for (const I of state.islands) {
-      const m = makeIsland(I, I.kind === "home" ? home : {});
+      const m = base && I.kind === "home" ? makeHomeBase(I, home) : makeIsland(I, I.kind === "home" ? home : {});
       if (I.kind === "rock") {
         lumps.push((m.group.children[0] as THREE.Mesh).geometry.translate(I.x, 0, I.z));
         continue;
@@ -417,7 +423,7 @@ export class GameView {
     }
     this.wake.clear();
     this.sparks.clear();
-    this.birds.setWorld(state.islands, state.islands.length * 31 + Math.round(state.islands[1]?.x ?? 0));
+    this.birds.setWorld(state.islands, state.islands.length * 31 + Math.round(state.islands[1]?.x ?? 0), base ? 4 : 0);
     this.arcKey = "";
     this.buildArcs(state);
     for (const P of this.pulses) this.overlay.remove(P.mesh);
@@ -451,13 +457,14 @@ export class GameView {
   }
 
   /** Nét cao: nền tinh vân, ánh sáng môi trường và màu viền theo tông của vùng. */
-  private hdWorld(state: GameState, id: number): WaterMesh {
+  private hdWorld(state: GameState, id: number, base: boolean): WaterMesh {
     const key = HD_TONES[id] ? id : 0, T = HD_TONES[key]!;
     this.tone = T;
     if (this.space) this.scene.remove(this.space.extras);
     let half = 40;
     for (const I of state.islands) half = Math.max(half, Math.abs(I.x) + I.r + 12, Math.abs(I.z) + I.r + 12);
-    this.space = makeSpace(this.renderer, state.islands, key, T, half, SUN_OFF, Math.round((state.islands[1]?.x ?? 3) * 100) + 7);
+    // trạm lớn trôi cao hẳn trên mặt phẳng: không có bụi và bóng ôm chân như các thiên thể trong trận
+    this.space = makeSpace(this.renderer, base ? [] : state.islands, key, T, half, SUN_OFF, Math.round((state.islands[1]?.x ?? 3) * 100) + 7);
     this.scene.add(this.space.extras);
     if (this.hd) {
       this.hd.noise = this.space.noise;
@@ -469,6 +476,28 @@ export class GameView {
     hdUniforms.uRim.value.setHex(T.rim);
     hdUniforms.uMist.value.setHex(T.mist).multiplyScalar(0.8);
     return this.space.mesh;
+  }
+
+  /** Trạm nhà nét cao: lửa, khói, tàn lửa ở ống khói, hai ngọn đèn hắt sáng thật. */
+  private baseFx(t: number, dt: number): void {
+    const H = this.homeModel as BaseModel | null, F = this.hd;
+    if (!F) return;
+    if (!H?.emitters) {
+      F.hold = null;
+      return;
+    }
+    const g = H.group.position, R = Math.random;
+    H.emitters.forEach((e, i) => {
+      const x = g.x + e.x, z = g.z + e.z;
+      F.flame(x, e.y + 0.16, z, 0.24, 0xff8a2a, i * 0.37);
+      if (R() < dt * 2.6) F.puff(x + (R() - 0.5) * 0.1, e.y + 0.45, z, 0.3 + R() * 0.2, 2.4 + R(), 0x3c3852, 0.28 + R() * 0.2, 0.75, -0.1);
+      if (R() < dt * 9) this.sparks.spawn(x + (R() - 0.5) * 0.2, e.y + 0.2, z + (R() - 0.5) * 0.2, { vx: 0.2 + (R() - 0.3) * 0.5, vy: 1.1 + R() * 1.1, vz: (R() - 0.5) * 0.4, life: 0.7 + R() * 0.8, size: 0.085, grow: -0.05, color: R() < 0.5 ? 0xffc060 : 0xff6a2a });
+    });
+    const f = H.anchors!.forge!, v = H.anchors!.tavern!;
+    F.hold = [
+      { x: g.x + f[0] - 0.4, y: f[4] + 1.1, z: g.z + f[1] + 0.3, color: 0xff8a34, k: 15 + Math.sin(t * 11) * 1.6 + Math.sin(t * 17.3) * 1.2 },
+      { x: g.x + v[0], y: v[4] + 1.2, z: g.z + v[1] + 0.4, color: 0xffa850, k: 9 },
+    ];
   }
 
   /** Bỏ một mô hình khỏi cảnh và trả bộ nhớ GPU của hình (mỗi mô hình có hình riêng, vật liệu dùng chung). */
@@ -784,6 +813,7 @@ export class GameView {
       m.update(t);
     }
     this.homeModel?.setGold(state.stats.gold);
+    this.baseFx(t, dt);
 
     // đạn theo kiểu (đại bác, chùm, xích xoay, lửa, súng cối bay vòng cao)
     const counts = new Map<string, number>();

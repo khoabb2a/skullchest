@@ -4,7 +4,7 @@ import { LAYER } from "./surface";
 // Chất liệu của từng mặt trong mô hình (thuộc tính aMat). Mô hình cũ chỉ khai màu, nên chất liệu suy từ màu trong
 // bảng màu; màu lạ thì dùng chất liệu mặc định của bộ dựng (tàu: sơn, đảo: đá).
 
-export const K = { paint: 0, metal: 1, rock: 2, soil: 3, crystal: 4, glass: 5, gold: 6, plate: 7, deck: 8, cloth: 9, skin: 10, wood: 11, light: 12, solar: 13, bone: 14, rough: 15, canopy: 16 } as const;
+export const K = { paint: 0, metal: 1, rock: 2, soil: 3, crystal: 4, glass: 5, gold: 6, plate: 7, deck: 8, cloth: 9, skin: 10, wood: 11, light: 12, solar: 13, bone: 14, rough: 15, canopy: 16, dust: 17 } as const;
 export type Kind = (typeof K)[keyof typeof K];
 
 interface Def {
@@ -41,6 +41,7 @@ export const KIND_DEFS: Def[] = [
   d(LAYER.rock, 5.0, 0.4, 0.62, 0.0, 0.4, 0.5, true), // bone
   d(LAYER.metal, 2.0, 0.5, 0.7, 0.1, 0.6, 0.3), // rough
   d(-1, 1, 0, 0.07, 0.75, 0, 1.4), // canopy
+  d(LAYER.soil, 5.2, 0.48, 0.97, 0.0, 0.95, 0.2, true), // dust: đất mịn trên mặt rộng
 ];
 
 const M = new Map<number, Kind>();

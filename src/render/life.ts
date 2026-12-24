@@ -45,13 +45,14 @@ export class Birds {
     this.mesh.count = 0;
   }
 
-  setWorld(islands: Island[], seed: number): void {
+  /** lift: nâng cả đàn lên (trạm nhà nét cao nằm cao hơn mặt phẳng bay). */
+  setWorld(islands: Island[], seed: number, lift = 0): void {
     let s = seed >>> 0 || 1;
     const rnd = (): number => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
     this.gulls = [];
     const add = (cx: number, cz: number, follow: boolean, r: number): void => {
       if (this.gulls.length >= this.max) return;
-      this.gulls.push({ cx, cz, r, w: (0.25 + rnd() * 0.25) * (rnd() < 0.5 ? -1 : 1), a0: rnd() * 6.28, h: 4.2 + rnd() * 2, follow, ox: (rnd() - 0.5) * 6, oz: (rnd() - 0.5) * 6 });
+      this.gulls.push({ cx, cz, r, w: (0.25 + rnd() * 0.25) * (rnd() < 0.5 ? -1 : 1), a0: rnd() * 6.28, h: 4.2 + lift + rnd() * 2, follow, ox: (rnd() - 0.5) * 6, oz: (rnd() - 0.5) * 6 });
     };
     for (const I of islands) {
       if (I.kind === "rock") continue;

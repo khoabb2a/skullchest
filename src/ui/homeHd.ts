@@ -4,9 +4,6 @@ import { keepIn } from "./maps";
 // Trạm nhà nét cao: tranh là cảnh 3D thật, nút và bảng tên đặt theo hình chiếu của từng công trình.
 
 let last = "";
-/** Bảng tên đặt cạnh nhà thay vì trên nóc: -1 bên trái, 1 bên phải, 2 dưới chân (các nhà đứng sát nhau, bảng trên nóc sẽ che nhà phía sau). */
-const SIDE: Record<string, number> = { vault: -1, tavern: -1, forge: 1, market: 1, lighthouse: 2 };
-
 export function placeHome(view: GameView): void {
   const S = view.homeSpots(), key = `${innerWidth}x${innerHeight}|${Object.values(S).map((q) => `${Math.round(q.x)},${Math.round(q.y)},${Math.round(q.top)}`).join("|")}`;
   if (key === last) return;
@@ -32,13 +29,10 @@ export function placeHome(view: GameView): void {
       }
     }
   for (const q of Z) Object.assign(q.e.style, { left: `${((q.l + q.r) / 2).toFixed(1)}px`, top: `${q.b.toFixed(1)}px`, width: `${(q.r - q.l).toFixed(1)}px`, height: `${(q.b - q.t).toFixed(1)}px`, aspectRatio: "auto" });
-  // bảng tên trên nóc từng nhà; nhà đứng sát nhau thì đẩy bảng ra hai bên cho khỏi chồng
+  // bảng tên ở mép trước bãi của từng nhà; lấn nhau thì đẩy ra
   const R = plates.flatMap((e) => {
-    const q = S[e.dataset.p ?? ""], id = e.dataset.p!;
-    if (!q) return [];
-    const w = e.offsetWidth, h = e.offsetHeight, side = SIDE[id] ?? 0;
-    if (side === 2) return [{ e, w, h, x: q.x, y: q.y + 12 + h / 2 }];
-    return [{ e, w, h, x: q.x + side * (w / 2 + q.w * 0.36), y: side ? q.top + (q.y - q.top) * 0.42 : q.top - 4 - h / 2 }];
+    const q = S[e.dataset.p ?? ""];
+    return q ? [{ e, w: e.offsetWidth, h: e.offsetHeight, x: q.x, y: q.y + e.offsetHeight * 0.3 }] : [];
   });
   for (let n = 0; n < 30; n++)
     for (let i = 0; i < R.length; i++)

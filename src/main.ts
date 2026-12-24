@@ -315,40 +315,44 @@ function titleWorld(): void {
   if (HD) {
     // nét cao: chính cảnh này là hình nền của màn đầu và trạm nhà, chỉ giữ tàu của mình
     state.ships = state.ships.filter((s) => s === state.player);
-    // chỉ dựng những gì khung hình thấy được: trạm nhà và thiên thạch gần đó (mở game nhanh hơn)
-    state.islands = state.islands.filter((I) => I.kind === "home" || (I.kind === "rock" && Math.hypot(I.x - state.home.x, I.z - state.home.z) < 30));
-    berth = { x: state.player.x, z: state.player.z, a: state.player.a };
+    // chỉ dựng những gì khung hình thấy được: trạm nhà và thiên thạch gần đó, bỏ những khối bị trạm lớn che (mở game nhanh hơn)
+    const dx = (I: { x: number }): number => Math.abs(I.x - state.home.x), dz = (I: { z: number }): number => I.z - state.home.z;
+    state.islands = state.islands.filter((I) => I.kind === "home" || (I.kind === "rock" && dx(I) < 26 && dz(I) > -24 && dz(I) < 12 && !(dx(I) < 15 && dz(I) > -17 && dz(I) < 3)));
     homeState = state;
     stageHome(0, true);
   } else view.titleFocus = { x: state.home.x, z: state.home.z };
-  view.setWorld(state, profile.buildings);
+  view.setWorld(state, profile.buildings, HD);
   snapshot();
 }
 
 let homeState: GameState | null = null;
-let berth = { x: 0, z: 0, a: 0 };
 let orbit = 2.2;
 const shot = { x: 0, z: 0, w: 0 };
 
-/** Nét cao: khung hình và tàu cho màn đầu (tàu lượn quanh trạm, trạm lệch phải nhường chỗ cho tên game) và trạm nhà (tàu đậu ở bến). */
+/**
+ * Nét cao: khung hình và tàu cho màn đầu (tàu lượn quanh trạm, trạm lệch phải nhường chỗ cho tên game) và trạm nhà (tàu đậu góc dưới bên trái).
+ * Trạm lớn trôi cao hơn mặt phẳng bay nên tâm khung hình nằm chếch về phía bắc.
+ */
 function stageHome(dt: number, snap = false): void {
   const H = state.home, P = state.player, asp = innerWidth / innerHeight, hub = mode === "hub";
   let w: number, x: number, z: number;
+  orbit += dt * 0.16;
+  state.stats.gold = profile.res.gold;
   if (hub) {
-    Object.assign(P, berth, { v: 0 });
-    w = Math.max(22, 14.6 * asp);
+    w = Math.max(30, 16.3 * asp);
     x = H.x;
-    z = H.z + 0.7;
+    z = H.z - 7.75;
+    const c = view.groundAt(-0.385, -0.36, shot.w || w, asp);
+    Object.assign(P, { x: x + c.x + Math.sin(orbit * 2.3) * 0.25, z: z + c.z + Math.cos(orbit * 1.7) * 0.2, a: 1.15 + Math.sin(orbit * 1.9) * 0.05, v: 1.2 });
   } else {
-    orbit += dt * 0.2;
-    const Rx = H.r + 6.4, Rz = H.r + 5.4;
+    const Rx = 16, Rz = 11;
+    w = Math.max(35, 20.5 * asp);
+    x = H.x - Math.max(0, w / 2 - 14.4); // mép phải của trạm sát mép phải màn hình
+    z = H.z - 7.3;
     P.x = H.x + Math.cos(orbit) * Rx;
-    P.z = H.z + Math.sin(orbit) * Rz;
+    P.z = H.z - 5.4 + Math.sin(orbit) * Rz;
     P.a = Math.atan2(-Math.sin(orbit) * Rx, Math.cos(orbit) * Rz);
     P.v = 5;
-    w = Math.max(20, 14.5 * asp);
-    x = H.x - (asp > 1.2 ? w * 0.17 : 0);
-    z = H.z + 0.4;
   }
   const k = snap || !shot.w ? 1 : Math.min(1, dt * 3.2);
   shot.w += (w - shot.w) * k;

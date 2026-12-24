@@ -195,7 +195,21 @@ export class HdFx {
     this.light(x1, y1, z1, color, 22, 0.25);
   }
 
+  /** Cụm khói bay lên. */
+  puff(x: number, y: number, z: number, size: number, life: number, color: number, vx: number, vy: number, vz: number): void {
+    this.put("smoke", x, y, z, size, life, color, { vx, vy, vz });
+  }
+
+  /** Đèn giữ sáng (lò rèn, quán rượu ở trạm nhà); null là trả hai ngọn đèn về cho hiệu ứng nổ. */
+  hold: { x: number; y: number; z: number; color: number; k: number }[] | null = null;
+
   // ---------------- gọi mỗi khung ----------------
+
+  /** Ngọn lửa đứng ở miệng ống khói. */
+  flame(x: number, y: number, z: number, r: number, color: number, seed: number): void {
+    this.batch.add(2, S.flame, x, y, z, r, r * 1.5, color, 1, 1, seed);
+    this.batch.add(2, S.glow, x, y, z, r * 2.6, r * 2.6, color, 0.5);
+  }
 
   /** Đoạn sáng nằm ngang nối hai điểm (tia ngắm, dây hồi máu). */
   line(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, w: number, color: number, alpha: number, beam = false, seed = 0): void {
@@ -298,10 +312,17 @@ export class HdFx {
     this.chunkMesh.visible = n > 0;
     if (n) this.chunkMesh.instanceMatrix.needsUpdate = true;
     // đèn nổ
-    for (const L of this.lights) {
+    this.lights.forEach((L, i) => {
+      const H = this.hold?.[i];
+      if (H) {
+        L.l.position.set(H.x, H.y, H.z);
+        L.l.color.setHex(H.color);
+        L.l.intensity = H.k;
+        return;
+      }
       L.k = Math.max(0, L.k - dt / L.dur);
       L.l.intensity = L.base * L.k * L.k;
-    }
+    });
     // sóng bẻ cong và hố đen, đổi sang toạ độ màn hình
     const W = this.px.warps;
     let w = 0;
