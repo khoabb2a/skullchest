@@ -763,7 +763,7 @@ function endBench(done: boolean): void {
   toHub();
   if (!done) return;
   const r = B.result(), D = deviceName(view.renderer.getContext()), sharp = view.sharp, rows = playRows().length;
-  const text = [`RDL ${stamp()} ${D.os} · ${D.gpu} · ${innerWidth}x${innerHeight}@${devicePixelRatio}`, `TB ${r.fps.toFixed(1)} · 1% ${r.low.toFixed(0)} · dài nhất ${r.worst.toFixed(0)}ms · nét ${Math.round(sharp * 100)}% · ${HD ? "hd" : "nhẹ"} · mở ${(bootMs / 1000).toFixed(1)}s`, playText()].filter(Boolean).join("\n");
+  const text = [`RDL ${stamp()} ${D.os} · ${D.gpu} · ${innerWidth}x${innerHeight}@${devicePixelRatio}`, `TB ${r.fps.toFixed(1)} · 1% ${r.low.toFixed(0)} · dài nhất ${r.worst.toFixed(0)}ms · nét ${Math.round(sharp * 100)}% · ${HD ? (view.foggy ? "hd+" : "hd") : "nhẹ"} · mở ${(bootMs / 1000).toFixed(1)}s`, playText()].filter(Boolean).join("\n");
   $("benchC").innerHTML = benchHtml(r, sharp, D.gpu, text, rows);
   $("benchX").onclick = () => ($("benchO").hidden = true);
   $("benchAgainB").onclick = () => runBench();

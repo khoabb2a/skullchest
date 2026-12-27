@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Baked } from "./ao";
 
 // Hình khối nét cao thay cho khối thô của bản pixel: hộp vát mép, trụ tròn mịn có mép vát, cầu mịn, đá gồ ghề, tinh thể
 // lục giác. Mọi hình trả về không đánh chỉ số, có sẵn pháp tuyến; userData.smooth = màu tính theo đỉnh thay vì theo mặt.
@@ -362,7 +363,7 @@ export class HdBuf {
     }
   }
 
-  build(bake: ((g: THREE.BufferGeometry) => Float32Array) | null): THREE.BufferGeometry {
+  build(bake: ((g: THREE.BufferGeometry) => Baked) | null): THREE.BufferGeometry {
     const A = this.a, N = this.n, pos = new Float32Array(N * 3), nor = new Int8Array(N * 4), col = new Uint8Array(N * 4), x = new Uint8Array(N * 4), idx = N > 65535 ? new Uint32Array(N) : new Uint16Array(N);
     let cap = 1;
     while (cap < N * 2) cap <<= 1;
@@ -412,8 +413,11 @@ export class HdBuf {
     g.setAttribute("aX", new THREE.BufferAttribute(X, 4, true));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     if (bake) {
-      const ao = bake(g);
-      for (let i = 0; i < u; i++) X[i * 4 + 2] = Math.round(Math.min(1, Math.max(0, ao[i]!)) * 255);
+      const { ao, thin } = bake(g), byte = (v: number): number => Math.round(Math.min(1, Math.max(0, v)) * 255);
+      for (let i = 0; i < u; i++) {
+        X[i * 4 + 2] = byte(ao[i]!);
+        X[i * 4 + 3] = byte(thin[i]!);
+      }
     }
     g.computeBoundingSphere();
     return g;

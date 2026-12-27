@@ -305,7 +305,7 @@ export function scatterPlanet(b: Builder, R: (t: number) => number, top: number,
     const n = 3 + Math.floor(r() * 3);
     for (let j = 0; j < n; j++) {
       const h = (0.24 + r() * 0.5) * (j ? 0.75 : 1.2), lean = 0.35 + r() * 0.5, a = t + (r() - 0.5) * 1.5;
-      b.add(new THREE.OctahedronGeometry(1, 0), j % 2 ? gem[1] : gem[0], { x: x + (r() - 0.5) * 0.3, y: top - 0.08 + h * 0.4, z: z + (r() - 0.5) * 0.3, sx: h * 0.2, sy: h, sz: h * 0.2, rx: Math.sin(a) * lean, rz: -Math.cos(a) * lean, ry: r() * 3 }, 1.12);
+      b.add(new THREE.OctahedronGeometry(1, 0), j % 2 ? gem[1] : gem[0], { x: x + (r() - 0.5) * 0.3, y: top - 0.08 + h * 0.4, z: z + (r() - 0.5) * 0.3, sx: h * 0.2, sy: h, sz: h * 0.2, rx: Math.sin(a) * lean, rz: -Math.cos(a) * lean, ry: r() * 3 }, 1.06, K.crystal);
     }
   }
   // cỏ sáng: chùm mầm nhỏ

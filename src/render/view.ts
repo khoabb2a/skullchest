@@ -32,6 +32,7 @@ import { HD } from "./gfx";
 import { AOBaker, setBaker } from "./hd/ao";
 import { envMat, makeEnv } from "./hd/env";
 import { makeHomeBase, type BaseModel } from "./hd/homebase";
+import { goboUniforms, Motes, type HazeLook } from "./hd/haze";
 import { hdUniforms } from "./hd/lit";
 import { HdFx } from "./hd/fx";
 import { HDRenderer } from "./hd/pipe";
@@ -53,6 +54,10 @@ const LINES = 300;
 const HOVER = 0.5;
 const NEAR = 20;
 const FAR = 160;
+/** Sương có khối: trạm nhà nằm cao trên mây nên lớp sương dày và cao; trong trận sương thấp, mỏng để tàu và đạn luôn rõ. */
+const HZ = { warm: new THREE.Color(), cool: new THREE.Color(), mist: new THREE.Color(), dust: new THREE.Color() };
+const HAZE_BASE: HazeLook = { top: 17, fall: 9, den: 0.034, sun: 0.4, amb: 0.14, lamp: 0.8, body: 0.3, phase: 0 };
+const HAZE_SEA: HazeLook = { top: 10, fall: 4.5, den: 0.034, sun: 0.32, amb: 0.12, lamp: 1, body: 0.25, phase: 0 };
 /** Nét cao: nắng chếch từ góc trên trái màn hình, để mặt trên bắt sáng và bóng đổ về phía người chơi. */
 const SUN_OFF = HD ? new THREE.Vector3(-27, 28, 3) : new THREE.Vector3(-16, 30, 14);
 
@@ -236,6 +241,11 @@ export class GameView {
   arcHint = false;
   /** Máy quay kịch tính (ui/cine.ts): điểm nhìn phụ, mức ngả về đó 0..1, phóng gần 0..1. */
   private cine: { x: number; z: number; k: number; zoom: number } | null = null;
+  /** Đang dựng cảnh nền của màn đầu và trạm nhà. */
+  private base = false;
+  private motes: Motes | null = null;
+  /** Độ đậm của sương và tia sáng so với mức đã chỉnh (0 là tắt). */
+  hazeK = 1;
 
   constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
@@ -272,6 +282,8 @@ export class GameView {
       this.hd = new HdFx(this.scene, this.px, null, this.camR, this.camU, this.camF);
       this.hd.sparks = this.sparks;
       this.sparks.hd = this.hd;
+      this.motes = new Motes();
+      this.scene.add(this.motes.mesh);
       this.sparks.mesh.visible = false;
     }
 
@@ -419,6 +431,7 @@ export class GameView {
     const tone = state.stage?.def.tone ?? state.stage?.def.chapter ?? 0;
     this.deepCol = SPACE_TONES[tone]?.[0] ?? PAL.deep;
     const oldSpace = this.space;
+    this.base = base;
     if (HD) this.water = this.hdWorld(state, tone, base);
     else this.water = makeWater(state.islands, tone);
     this.scene.add(this.water);
@@ -487,6 +500,12 @@ export class GameView {
     // trạm lớn trôi cao hẳn trên mặt phẳng: không có bụi và bóng ôm chân như các thiên thể trong trận
     this.space = makeSpace(this.renderer, base ? [] : state.islands, key, T, half, SUN_OFF, Math.round((state.islands[1]?.x ?? 3) * 100) + 7);
     this.scene.add(this.space.extras);
+    goboUniforms.tGo.value = this.space.noise;
+    // tia sáng lọc qua mây: ở trạm nhà xen tia nắng vàng với tia lạnh; trong trận toàn màu tinh vân của vùng (tia vàng mờ trên nền xanh hoá màu bùn)
+    HZ.warm.setHex(base ? T.sun : T.rim).lerp(this.tintCol.setHex(base ? T.hot : T.b), 0.45);
+    HZ.cool.setHex(T.rim).lerp(this.tintCol.setHex(T.a), 0.35);
+    HZ.mist.setHex(T.mist);
+    HZ.dust.setHex(T.sun).lerp(this.tintCol.setHex(T.hot), 0.25);
     if (this.hd) {
       this.hd.noise = this.space.noise;
       this.hd.clear();
@@ -1005,6 +1024,16 @@ export class GameView {
     const C = this.camera.position, f = this.camF, range = FAR - NEAR;
     const dist = (yc: number): number => -(C.y + this.camU.y * yc) / f.y;
     const d0 = dist(this.camera.bottom), d1 = dist(this.camera.top);
+    if (this.px instanceof HDRenderer) {
+      const H = this.px.haze;
+      this.px.hazeSun = this.sun;
+      H.look = this.base ? HAZE_BASE : HAZE_SEA;
+      H.k = this.hazeK * (1 + 0.7 * (this.cine?.k ?? 0)); // boss ra mắt, đòn kết: tia sáng gắt hơn
+      goboUniforms.uGoK.value = this.hazeK > 0 ? (this.base ? 0.7 : 0.35) : 0;
+      this.hd?.lamps(H.glows);
+      this.motes?.update(this.base && this.px.pace.haze ? this.hazeK * 11 : 0, this.camTarget, HZ.dust, this.renderer.getPixelRatio());
+      H.place(this.camera, this.camR, this.camU, this.camF, this.sun, SUN_OFF, HZ.warm, HZ.cool, HZ.mist, t);
+    }
     this.renderer.info.reset();
     const noLine: THREE.Object3D[] = this.water ? [this.water, this.wake.mesh, this.sparks.mesh] : [this.wake.mesh, this.sparks.mesh];
     for (const v of this.ships.values()) if (v.ghost) noLine.push(v.model.group);
@@ -1221,6 +1250,11 @@ export class GameView {
   /** Độ phân giải game đang giữ được so với mức đủ nét (0..1), sau khi pace.ts tự hạ cho mượt. */
   get sharp(): number {
     return this.px instanceof HDRenderer ? this.px.pace.scale : 1;
+  }
+
+  /** Còn vẽ sương và tia sáng không (máy chậm thì pace.ts đã tắt). */
+  get foggy(): boolean {
+    return this.px instanceof HDRenderer && this.px.pace.haze && !this.px.pace.lite;
   }
 }
 

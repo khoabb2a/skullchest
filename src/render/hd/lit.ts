@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { glowUniforms } from "../glow";
-import { KIND_DEFS } from "./kinds";
+import { GOBO, goboUniforms } from "./haze";
+import { KIND_DEFS, SOFT, type Kind } from "./kinds";
 
 // Vật liệu PBR dùng chung cho mọi mô hình ở chế độ nét cao: màu và chất liệu theo đỉnh, vân lấy từ hai mảng ảnh sinh bằng
 // code (surface.ts), khe tối tính sẵn (aAO), viền sáng ngược sáng, chân vật thể chìm dần vào sương tinh vân.
+// Da quái, tinh thể, vải cho ánh sáng đi xuyên chỗ mỏng (độ mỏng đo sẵn ở ao.ts). Nắng loang theo cùng màn mây với tia sáng trong sương.
 
 const NK = KIND_DEFS.length;
 
@@ -12,6 +14,8 @@ export const hdUniforms = {
   uSN: { value: null as THREE.Texture | null },
   uKA: { value: KIND_DEFS.map((k) => new THREE.Vector4(k.layer, 1 / k.tile, k.bump, k.rough)) },
   uKB: { value: KIND_DEFS.map((k) => new THREE.Vector4(k.metal, k.tint, k.rim, k.blend ? 1 : 0)) },
+  /** Ánh sáng đi xuyên: màu ngả thêm, độ mạnh (0 là đặc). */
+  uKC: { value: KIND_DEFS.map((_, i) => new THREE.Vector4(...(SOFT[i as Kind] ?? [0, 0, 0, 0]))) },
   /** Màu viền ngược sáng, màu sương dưới chân. */
   uRim: { value: new THREE.Color(0x6fb4ff) },
   uMist: { value: new THREE.Color(0x1c4a78) },
@@ -22,14 +26,15 @@ export const hdUniforms = {
 
 const VERT_HEAD = /* glsl */ `#include <common>
 attribute vec4 aX;
-varying float vEmit, vAO, vWY;
+uniform vec3 uGoB;
+varying float vEmit, vAO, vWY, vThin, vGb;
 flat varying float vMat;
 varying vec3 vOP, vON;
 flat varying mat3 vO2V;
 uniform float uT;`;
 
 const VERT_BODY = /* glsl */ `#include <begin_vertex>
-vEmit = aX.x * 4.0; vMat = floor(aX.y * 255.0 + 0.5); vAO = aX.z; vOP = position; vON = normal;
+vEmit = aX.x * 4.0; vMat = floor(aX.y * 255.0 + 0.5); vAO = aX.z; vThin = aX.w; vOP = position; vON = normal;
 vColor.rgb *= vColor.rgb; // màu lưu dạng căn bậc hai
 mat3 o2w = mat3(modelMatrix);
 #ifdef USE_INSTANCING
@@ -41,10 +46,11 @@ vO2V = mat3(viewMatrix) * o2w;`;
 const FRAG_HEAD = /* glsl */ `#include <common>
 precision highp sampler2DArray;
 uniform sampler2DArray uSA, uSN;
-uniform vec4 uKA[${NK}], uKB[${NK}];
+uniform vec4 uKA[${NK}], uKB[${NK}], uKC[${NK}];
 uniform vec3 uRim, uMist, uGlass;
 uniform float uGlow, uGlowMix, uMistK, uEmitK, uT;
-varying float vEmit, vAO, vWY;
+${GOBO}
+varying float vEmit, vAO, vWY, vThin, vGb;
 flat varying float vMat;
 varying vec3 vOP, vON;
 flat varying mat3 vO2V;
@@ -99,12 +105,25 @@ if (gK == 4) { // tinh thể: sáng từ bên trong, mép rực
 }
 if (gK == 7) totalEmissiveRadiance += vec3(1.0, 0.78, 0.45) * gA.a * 2.2 * step(abs(normalize(vON).y), 0.6);`;
 
+// nắng lọc qua mây: chỗ nằm trong tia thì gắt, ngoài tia thì dịu
+const FRAG_SUN = `float sunK = 1.0;
+if (uGoK > 0.0) sunK = mix(1.0, 0.56 + 1.15 * gobo(vGb).x, uGoK);
+${THREE.ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );", "getDirectionalLightInfo( directionalLight, directLight );\ndirectLight.color *= sunK;")}`;
+
 const FRAG_AO = /* glsl */ `#include <aomap_fragment>
 float ao = mix(1.0, vAO, 0.92) * mix(1.0, gCav * 0.6 + 0.5, 0.7);
 reflectedLight.indirectDiffuse *= ao;
 reflectedLight.indirectSpecular *= ao * ao;
 reflectedLight.directDiffuse *= mix(1.0, vAO, 0.35);
-reflectedLight.directSpecular *= mix(1.0, vAO, 0.5);`;
+reflectedLight.directSpecular *= mix(1.0, vAO, 0.5);
+#if NUM_DIR_LIGHTS > 0
+vec4 gKC = uKC[gK];
+if (gKC.a > 0.0) { // thịt, tinh thể, vải: ranh giới sáng tối mềm, nắng từ phía sau xuyên qua chỗ mỏng
+  float nl = dot(normal, directionalLights[0].direction), wr = max(0.0, (nl + 0.5) / 1.5);
+  float through = max(0.0, wr * wr - max(nl, 0.0)) * 0.7 + vThin * (0.3 + max(0.0, 0.45 - nl) * 1.5);
+  reflectedLight.directDiffuse += directionalLights[0].color * RECIPROCAL_PI * (diffuseColor.rgb * 1.5 + gKC.rgb) * (through * gKC.a * sunK);
+}
+#endif`;
 
 const FRAG_OUT = /* glsl */ `
 float rimK = pow(1.0 - ndv, 3.0) * gKB.z * (0.35 + 0.65 * vAO);
@@ -126,11 +145,11 @@ export function hdMaterial(o: LitOpt): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, transparent: !!o.transparent });
   if (o.emissive !== undefined) m.emissive.setHex(o.emissive);
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, glowUniforms, hdUniforms);
+    Object.assign(sh.uniforms, glowUniforms, hdUniforms, goboUniforms);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", VERT_HEAD)
       .replace("#include <begin_vertex>", `${VERT_BODY}\n${o.vertex ?? ""}`)
-      .replace("#include <project_vertex>", `#include <project_vertex>\nvec4 wpY = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwpY = instanceMatrix * wpY;\n#endif\nvWY = (modelMatrix * wpY).y;`);
+      .replace("#include <project_vertex>", `#include <project_vertex>\nvec4 wpY = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwpY = instanceMatrix * wpY;\n#endif\nvec3 wp3 = (modelMatrix * wpY).xyz;\nvWY = wp3.y;\nvGb = dot(wp3, uGoB);`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", FRAG_HEAD)
       .replace("void main() {", `void main() {\n${o.start ?? ""}`)
@@ -139,6 +158,7 @@ export function hdMaterial(o: LitOpt): THREE.MeshStandardMaterial {
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = mix(gKB.x, 1.0, wear * 0.8);")
       .replace("#include <normal_fragment_maps>", FRAG_NORMAL)
       .replace("#include <emissivemap_fragment>", FRAG_EMIT)
+      .replace("#include <lights_fragment_begin>", FRAG_SUN)
       .replace("#include <aomap_fragment>", FRAG_AO)
       .replace("#include <opaque_fragment>", `${o.end ?? ""}\n${FRAG_OUT}`);
   };

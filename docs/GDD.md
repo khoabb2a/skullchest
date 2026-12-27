@@ -4,7 +4,7 @@ Bản đầy đủ (cập nhật liên tục): https://claude.ai/artifact/32UW7a
 Từ 09/12/2026 game đi theo GDD v2: chương → màn 2–4 phút. Từ 17/12/2026 đổi bối cảnh sang **không gian** ở nhánh `space`; khung chơi,
 kinh tế, lộ trình của GDD giữ nguyên. Phần "Bản biển" ở cuối là lịch sử.
 
-## Bản không gian — trạng thái 24/12/2026
+## Bản không gian — trạng thái 27/12/2026
 
 Đổi chữ khi đọc GDD: biển → không gian · đảo → tiểu hành tinh, trạm bỏ hoang · đảo nhà → trạm nhà · hải đồ → tinh đồ · Ngọc Biển → Ngọc Sao ·
 gỗ → sợi carbon · chìm → nổ · bến → cảng trạm · hải quân → đội tuần tra · cá voi giữ tên, bơi trong tinh vân.
@@ -81,6 +81,15 @@ Sĩ quan làm lại (25/12/2026, việc cuối của giai đoạn B): bảy ngư
 - bốn cặp ăn ý (Lão Sẹo với Mắt Ưng, Bà Ba với Chú Rùa, Út Đục với Cô Tư, Thầy Lù với Lão Sẹo) thêm một chỉ số nhỏ khi cùng lên tàu.
 
 Chỉ số nền cấp 1 thấp hơn trước một chút (ví dụ Pháo thủ +6% thay vì +10%) để bù cho tài lẻ. Sim 14 ngày: lực chiến khi vào màn mới, giữa 1,23–1,45 lần gợi ý (trước 1,21–1,31), Tàu Lướt cao nhất.
+
+Sương và ánh sáng (27/12/2026, từ danh sách 12 kỹ thuật đồ họa Khoa gửi; tám cái đã có sẵn trong bản nét cao):
+
+- Sương có tia sáng: nắng rọi qua màn mây, vật thể chắn tia thì để lại vệt tối. Ở màn đầu và trạm nhà, mảng nắng trôi chậm trên mặt đất và bụi loé lên khi bay vào tia.
+  Lò rèn, quán rượu và vụ nổ thắp sáng sương quanh nó. Lúc boss ra mắt và đòn kết, tia gắt hơn 1,7 lần.
+- Trong trận, sương phủ lên tàu chỉ bằng một phần tư so với phủ lên nền, để tàu và đạn vẫn rõ. Tia vàng chỉ có ở trạm nhà; trong trận tia mang màu tinh vân của vùng.
+- Ánh sáng xuyên qua chỗ mỏng: da Quái Xúc Tu, cá voi, tinh thể, mái vải.
+- Bỏ hai cái không hợp: phản chiếu phẳng (phải vẽ cả cảnh hai lần mỗi khung) và vân sáng dưới nước (game không còn nước).
+- Máy chậm thì tắt sương trước, rồi mới giảm độ nét. Chưa đo trên điện thoại thật.
 
 Khác GDD, cần nhớ khi đọc:
 

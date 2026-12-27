@@ -94,16 +94,16 @@ export class Builder {
   }
 
   /** Thêm một hình học tô một màu. */
-  add(geo: THREE.BufferGeometry, color: number, p: Place = {}, emit = 0): this {
-    return this.addFn(geo, () => color, p, emit);
+  add(geo: THREE.BufferGeometry, color: number, p: Place = {}, emit = 0, kind?: Kind): this {
+    return this.addFn(geo, () => color, p, emit, kind);
   }
 
   /**
    * Thêm hình học, màu từng mặt do hàm quyết định theo pháp tuyến (sau khi đặt vào thế giới),
    * tâm mặt và số thứ tự mặt. Dùng cho đá (mặt trên sáng, mặt dưới tối), mái ngói...
    */
-  addFn(geo: THREE.BufferGeometry, colorOf: (n: THREE.Vector3, c: THREE.Vector3, face: number) => number, p: Place = {}, emit = 0): this {
-    if (HD) return this.addHd(refine(geo, this.seedN++), colorOf, p, emit);
+  addFn(geo: THREE.BufferGeometry, colorOf: (n: THREE.Vector3, c: THREE.Vector3, face: number) => number, p: Place = {}, emit = 0, kind?: Kind): this {
+    if (HD) return this.addHd(refine(geo, this.seedN++), colorOf, p, emit, kind);
     let g = geo.index ? geo.toNonIndexed() : geo.clone();
     for (const k of Object.keys(g.attributes)) if (k !== "position") g.deleteAttribute(k);
     g.applyMatrix4(this.top().clone().multiply(placeMatrix(p)));

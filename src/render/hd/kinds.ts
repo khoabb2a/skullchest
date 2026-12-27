@@ -44,6 +44,13 @@ export const KIND_DEFS: Def[] = [
   d(LAYER.soil, 5.2, 0.48, 0.97, 0.0, 0.95, 0.2, true), // dust: đất mịn trên mặt rộng
 ];
 
+/** Chất liệu cho ánh sáng đi xuyên: màu ngả thêm khi xuyên qua (tuyến tính), độ mạnh. Chất liệu không kể ở đây thì đặc. */
+export const SOFT: Partial<Record<Kind, [number, number, number, number]>> = {
+  [K.skin]: [0.55, 0.07, 0.18, 2.2], // thịt: ửng đỏ hồng
+  [K.crystal]: [0, 0, 0, 1.4],
+  [K.cloth]: [0.02, 0.012, 0.006, 0.8],
+};
+
 const M = new Map<number, Kind>();
 const put = (k: Kind, ...c: number[]): void => c.forEach((x) => M.set(x, k));
 put(K.metal, PAL.iron, PAL.ironDark, PAL.black, PAL.gull, PAL.gullWing, 0x2a2f3c, 0x262c40, 0x5c6a8e, 0x4a4e5e, 0x9a9eb0, 0x2a2024);

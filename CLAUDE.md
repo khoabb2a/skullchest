@@ -21,7 +21,7 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
 - Chơi chung hai người qua mạng (lockstep), phòng mã 4 chữ.
 - Tiếng Việt là bản gốc, có bản tiếng Anh (nút ở màn đầu và Cài đặt).
 - Phong cách (**Khoa chọn nét cao 24/12/2026**): độ phân giải thật + khử răng cưa, vật liệu PBR có vân và khe tối, ánh sáng môi trường từ tinh vân, bóng mềm,
-  quầng sáng, bẻ cong hình (sóng nổ, hố đen). Mọi thứ vẫn sinh bằng code. Phe ta xanh ngọc, địch đỏ: quầng sáng dưới tàu, lửa động cơ và đạn đều theo màu phe.
+  sương có tia sáng, quầng sáng, bẻ cong hình (sóng nổ, hố đen). Mọi thứ vẫn sinh bằng code. Phe ta xanh ngọc, địch đỏ: quầng sáng dưới tàu, lửa động cơ và đạn đều theo màu phe.
 - Giao diện ngoài trận: màn đầu và trạm nhà là cảnh 3D thật (`stageHome` trong `main.ts`, `view.setShot`); tinh đồ 6 vùng và bản đồ chương là ảnh chụp cảnh 3D +
   lớp động `ui/live/mapsHd.ts`; ảnh tàu, trang bị, boss, rương chụp từ chính mô hình trong game. Cài vào màn hình chính (PWA) để chơi toàn màn hình; điện thoại
   dựng đứng thì nhắc xoay ngang.
@@ -32,7 +32,11 @@ vẫn đúng). Bản không gian và trạng thái từng phần: `docs/GDD.md`.
   `<html class="hd">`, bố cục nằm ở `style.css` và `hub.css`), chữ Chakra Petch, biểu tượng `ui/iconsHd.ts` (thêm biểu tượng thì vẽ bản véc-tơ ở đây), chân dung `ui/faces.ts`.
 - Màn đầu và trạm nhà dựng ở `render/hd/homebase.ts`: thiên thạch lớn, sáu công trình to (chỗ đặt ở `SPOTS`), giữ lại giữa các lần dựng cảnh (`kept`), nâng cấp nhà nào chỉ dựng
   lại nhà đó. Trong trận, trạm nhà vẫn là tiểu hành tinh nhỏ ở `islands.ts`.
-- `render/hd/pace.ts` tự hạ và nâng độ phân giải theo nhịp khung hình.
+- `render/hd/pace.ts` giữ nhịp khung hình: chậm thì tắt sương trước, rồi mới hạ độ phân giải; nhanh lại thì nâng lên.
+- `render/hd/haze.ts`: sương có khối và tia sáng xuyên mây. Vẽ ở 1/4 độ phân giải (máy tính 1/3), đọc lại ảnh bóng đổ nên vật thể chắn được tia, trộn vào hình theo độ sâu.
+  Dáng sương ở `HAZE_BASE`, `HAZE_SEA` (`view.ts`); trong trận giữ `body` thấp để tàu không mờ. Hàm `gobo` (màn mây che nắng) dùng chung với `lit.ts` (nắng loang trên mặt vật thể)
+  và `Motes` (bụi trong tia). Muốn so có và không: `__rdl.view.hazeK = 0`.
+- Ánh sáng xuyên vật thể: `ao.ts` đo độ mỏng của từng đỉnh vào kênh thứ tư của `aX`, `lit.ts` dùng cho da quái, tinh thể, vải. Độ mạnh ở `SOFT` (`kinds.ts`).
 - **Shader phải dịch nhanh trên Windows** (Direct3D mở hết vòng lặp, tính lặp một hàm nhiễu nhiều lần là dịch rất lâu; bản gộp của `surface.ts` từng mất 17 giây). Mỗi shader một việc nhỏ,
   gửi dịch cả loạt trước khi vẽ (`warm` ở surface.ts, `precompile` ở pipe.ts). Shader mới của cảnh tự vào loạt này nếu vật liệu đã nằm trong cảnh lúc `setWorld`.
 - **Pixel chỉ còn là bản nhẹ dự phòng**, người chơi không tự chọn được. Game tự lùi về đó (và nhớ tới bản build sau) khi máy không dịch được shader, không mở được WebGL,

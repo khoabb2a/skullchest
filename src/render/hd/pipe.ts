@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+import { Haze } from "./haze";
 import { Pace } from "./pace";
 import { warm } from "./surface";
 
@@ -16,6 +17,8 @@ export const ACES = /* glsl */ `vec3 aces(vec3 v) {
         v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
         return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * v, 0.0, 1.0);
       }`;
+
+const coarse = (): boolean => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 
 export class HDRenderer {
   readonly renderer: THREE.WebGLRenderer;
@@ -36,8 +39,12 @@ export class HDRenderer {
   private readonly upM: THREE.ShaderMaterial;
   private readonly outM: THREE.ShaderMaterial;
   private readonly size = new THREE.Vector2();
+  /** Sương có khối và tia sáng; view.ts đặt cảnh rồi gán đèn nắng để đọc ảnh bóng đổ. */
+  readonly haze: Haze;
+  hazeSun: THREE.DirectionalLight | null = null;
   private args: [number, number, number] = [1, 1, 1];
   private frame = 0;
+  private checked = false;
   /** Sóng nổ và thấu kính hấp dẫn: xy = tâm (0..1), z = bán kính (theo chiều cao màn hình), w = độ mạnh (âm = hút vào). */
   readonly warps = Array.from({ length: MAX_WARP }, () => new THREE.Vector4());
   warpN = 0;
@@ -46,7 +53,10 @@ export class HDRenderer {
     this.renderer = renderer;
     const ext = renderer.extensions, hdr = ext.has("EXT_color_buffer_float") || ext.has("EXT_color_buffer_half_float");
     const type = hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, lin = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, type } as const;
-    this.main = new THREE.WebGLRenderTarget(2, 2, { ...lin, samples: 4 });
+    this.main = new THREE.WebGLRenderTarget(2, 2, { ...lin, samples: 4, depthTexture: new THREE.DepthTexture(2, 2, THREE.UnsignedIntType) });
+    this.pace.haze = hdr;
+    this.pace.noHaze = !hdr; // máy không vẽ được ảnh số thực thì bỏ sương: 256 mức xám không đủ mịn
+    this.haze = new Haze(this.main.depthTexture!, coarse() ? 8 : 10);
     for (let i = 0; i < LEVELS; i++) {
       this.down.push(new THREE.WebGLRenderTarget(2, 2, { ...lin, depthBuffer: false }));
       if (i < LEVELS - 1) this.up.push(new THREE.WebGLRenderTarget(2, 2, { ...lin, depthBuffer: false }));
@@ -87,9 +97,18 @@ export class HDRenderer {
       {
         t: { value: this.main.texture }, tB: { value: null }, uBloom: { value: 0.16 }, uExp: { value: 1 }, uAsp: { value: 1.7 }, uW: { value: this.warps }, uWN: { value: 0 }, uT: { value: 0 },
         uLift: { value: new THREE.Color(0x02040c) }, uVig: { value: 0.34 },
+        tH: { value: this.haze.rt.texture }, tZ: { value: this.main.depthTexture }, uHs: { value: new THREE.Vector2(2, 2) }, uHz: { value: 0 }, uHb: { value: 1 }, uHy: { value: new THREE.Vector4() },
       },
       /* glsl */ `uniform sampler2D t, tB; uniform float uBloom, uExp, uAsp, uT, uVig; uniform vec4 uW[${MAX_WARP}]; uniform int uWN; uniform vec3 uLift; varying vec2 vUv;
+      uniform sampler2D tH, tZ; uniform vec2 uHs; uniform float uHz, uHb; uniform vec4 uHy;
       ${ACES}
+      /** Phóng ảnh sương lên: bốn điểm quanh chỗ này, điểm nào khác độ sâu thì coi nhẹ (mép tàu, mép nhà không bị viền sương). */
+      vec3 haze(vec2 uv, float z) {
+        vec2 q = uv * uHs - 0.5, f = fract(q), e = 1.0 / uHs, b = (floor(q) + 0.5) * e;
+        vec4 h0 = texture2D(tH, b), h1 = texture2D(tH, b + vec2(e.x, 0.0)), h2 = texture2D(tH, b + vec2(0.0, e.y)), h3 = texture2D(tH, b + e);
+        vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y) / (abs(vec4(h0.a, h1.a, h2.a, h3.a) - z) * 900.0 + 0.08);
+        return (h0.rgb * w.x + h1.rgb * w.y + h2.rgb * w.z + h3.rgb * w.w) / (w.x + w.y + w.z + w.w);
+      }
       void main() {
         vec2 uv = vUv;
         float ring = 0.0, core = 1.0;
@@ -114,6 +133,10 @@ export class HDRenderer {
           vec2 o = vec2(0.0016, 0.0) * min(ring, 1.0);
           c.r = texture2D(t, uv + o).r;
           c.b = texture2D(t, uv - o).b;
+        }
+        if (uHz > 0.0) { // sương: nuốt bớt hình phía sau theo quãng đường nhìn xuyên qua, rồi cộng ánh sáng trong sương
+          float z = texture2D(tZ, uv).r, y = max(uHy.x + uHy.y * uv.y + uHy.z * z, 0.0);
+          c = c * exp(-uHz * exp(-y * uHy.w) * mix(1.0, uHb, smoothstep(0.1, 0.45, y))) + haze(uv, z);
         }
         c *= core;
         c += texture2D(tB, uv).rgb * uBloom * (0.3 + 0.7 * core);
@@ -140,7 +163,7 @@ export class HDRenderer {
 
   /** Số điểm ảnh tối đa mỗi khung: điện thoại ~1,5 triệu, máy tính ~3 triệu. */
   private cap(): number {
-    return typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches ? 1.5e6 : 3.2e6;
+    return coarse() ? 1.5e6 : 3.2e6;
   }
 
   setSize(cssW: number, cssH: number, dpr: number): void {
@@ -158,11 +181,14 @@ export class HDRenderer {
       this.up[i]?.setSize(w, h);
     }
     this.outM.uniforms.uAsp!.value = this.bufW / this.bufH;
+    const hz = coarse() ? 4 : 3;
+    this.haze.setSize(Math.ceil(this.bufW / hz), Math.ceil(this.bufH / hz));
+    (this.outM.uniforms.uHs!.value as THREE.Vector2).set(this.haze.rt.width, this.haze.rt.height);
   }
 
   /** Tự chỉnh độ phân giải theo nhịp khung hình thật (pace.ts). Trả về true khi vừa đổi cỡ: view cần tính lại khung nhìn. */
   tick(dt: number): boolean {
-    const P = this.pace, lite = P.lite;
+    const P = this.pace, { lite, scale } = P;
     if (!P.push(dt)) return false;
     if (P.lite !== lite) {
       if (P.lite === 2) {
@@ -171,6 +197,7 @@ export class HDRenderer {
       }
       return false;
     }
+    if (P.scale === scale) return false; // chỉ bật hay tắt sương
     this.setSize(...this.args);
     return true;
   }
@@ -184,14 +211,41 @@ export class HDRenderer {
     warm(r, [this.downM, this.upM]);
     r.setRenderTarget(null);
     warm(r, [this.outM]);
+    r.setRenderTarget(this.haze.rt);
+    warm(r, [this.haze.mat, this.haze.soft]);
     r.setRenderTarget(old);
+  }
+
+  /** Sương cần ảnh độ sâu chép ra từ ảnh khử răng cưa. Máy nào chép không được thì cả khung hình hỏng theo: dò ngay khung đầu, hỏng thì bỏ sương và vẽ lại. */
+  private firstFrame(scene: THREE.Scene, camera: THREE.Camera): void {
+    const r = this.renderer, gl = r.getContext();
+    this.checked = true;
+    for (let i = 0; i < 8 && gl.getError(); i++);
+    r.render(scene, camera);
+    if (!gl.getError()) return;
+    this.pace.haze = false;
+    this.pace.noHaze = true;
+    this.main.dispose();
+    this.main.depthTexture = null;
+    r.setRenderTarget(this.main);
+    r.render(scene, camera);
   }
 
   render(scene: THREE.Scene, _overlay: THREE.Scene, camera: THREE.Camera): void {
     const r = this.renderer;
     r.shadowMap.needsUpdate = !this.pace.lite || this.frame++ % 2 === 0;
     r.setRenderTarget(this.main);
-    r.render(scene, camera);
+    if (!this.checked) this.firstFrame(scene, camera);
+    else r.render(scene, camera);
+    const H = this.haze, foggy = H.k > 0.001 && this.hazeSun !== null && this.pace.haze && !this.pace.lite, o = this.outM.uniforms;
+    o.uHz!.value = 0;
+    if (foggy) {
+      H.render(r, this.hazeSun!);
+      const cam = camera as THREE.OrthographicCamera, m = H.mat.uniforms, F = m.uF!.value as THREE.Vector3, L = H.look;
+      o.uHb!.value = L.body;
+      o.uHz!.value = (L.den * H.k * L.fall * 0.7) / -F.y;
+      (o.uHy!.value as THREE.Vector4).set((m.uO!.value as THREE.Vector3).y, (m.uY!.value as THREE.Vector3).y, F.y * (cam.far - cam.near), 1 / L.fall);
+    }
     // quầng sáng
     let src: THREE.WebGLRenderTarget = this.main;
     const d = this.downM.uniforms;

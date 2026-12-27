@@ -246,7 +246,7 @@ function crystals(b: Builder, seed: number, x: number, z: number, s: number, c0:
   const r = rng(seed);
   for (let i = 0; i < n; i++) {
     const a = r() * TAU, d = i ? (0.2 + r() * 0.5) * s : 0, h = (i ? 0.4 + r() * 0.55 : 1.05) * s, lean = i ? 0.25 + r() * 0.35 : 0.06;
-    b.add(new THREE.OctahedronGeometry(1, 0), i % 2 ? c1 : c0, { x: x + Math.cos(a) * d, y: TOP + h * 0.62, z: z + Math.sin(a) * d, sx: h * 0.24, sy: h, sz: h * 0.24, rx: Math.sin(a) * lean, rz: -Math.cos(a) * lean, ry: r() * 3 }, 1.32);
+    b.add(new THREE.OctahedronGeometry(1, 0), i % 2 ? c1 : c0, { x: x + Math.cos(a) * d, y: TOP + h * 0.62, z: z + Math.sin(a) * d, sx: h * 0.24, sy: h, sz: h * 0.24, rx: Math.sin(a) * lean, rz: -Math.cos(a) * lean, ry: r() * 3 }, 1.1, K.crystal);
   }
 }
 

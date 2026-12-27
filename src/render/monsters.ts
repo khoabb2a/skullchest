@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { Builder } from "./builder";
 import { HD } from "./gfx";
 import { krakenHd, tentacleHd } from "./hd/decor";
+import { K } from "./hd/kinds";
 import { litMaterial } from "./materials";
 import { PAL } from "./palette";
 
@@ -108,7 +109,7 @@ export function makeTentacle(seed = 0): THREE.Group {
 
 /** Cá voi xanh xám bụng trắng, dài ~6, đầu về +z, đuôi ở -z. Gốc ở giữa thân, mặt nước y = 0. */
 export function makeWhale(): { group: THREE.Group; tail: THREE.Object3D } {
-  const b = new Builder();
+  const b = new Builder(K.skin);
   // Cá voi sao (không gian): thân xanh đêm, bụng xanh nhạt, chấm sao phát sáng dọc lưng
   const BODY = 0x2b3a7a, BELLY = 0x8fd0ff, DARK = 0x1c2656;
   b.addFn(new THREE.SphereGeometry(1, 14, 9), (n) => (n.y < -0.25 ? BELLY : n.y > 0.75 ? DARK : BODY), { sx: 1.15, sy: 0.85, sz: 2.9 });
@@ -123,7 +124,7 @@ export function makeWhale(): { group: THREE.Group; tail: THREE.Object3D } {
   const group = new THREE.Group();
   group.add(mesh(b));
   // vây đuôi: mesh riêng để vẫy
-  const tb = new Builder();
+  const tb = new Builder(K.skin);
   tb.cyl(0.42, 0.25, 1.3, 8, BODY, { rx: -Math.PI / 2, z: 0 });
   for (const s of [-1, 1]) tb.box(1.25, 0.08, 0.6, DARK, { x: s * 0.6, z: -1.35, ry: s * 0.35 });
   const tail = mesh(tb);

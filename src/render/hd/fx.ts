@@ -3,6 +3,7 @@ import { Builder } from "../builder";
 import { litMaterial } from "../materials";
 import { PAL } from "../palette";
 import type { Sparks } from "../sparks";
+import type { Glow } from "./haze";
 import { MAX_WARP, type HDRenderer } from "./pipe";
 import { Ribbons, S, SpriteBatch } from "./sprites";
 
@@ -345,6 +346,11 @@ export class HdFx {
       W[w++]!.set(p.x / cssW, 1 - p.y / cssH, (v.r * (0.15 + 0.85 * Math.sqrt(k))) / wpp / this.px.bufH, v.k * (1 - k));
     }
     this.px.warpN = w;
+  }
+
+  /** Đèn đang sáng (nổ, lò rèn, quán rượu): sương quanh đó sáng theo. */
+  lamps(out: Glow[]): void {
+    for (const { l } of this.lights) if (l.intensity > 0.2) out.push({ x: l.position.x, y: l.position.y, z: l.position.z, c: l.color, k: l.intensity * 0.012, r: 7 });
   }
 
   /** Cuối khung, sau khi mọi lớp đã thêm tấm sáng. */

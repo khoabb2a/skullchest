@@ -2,9 +2,19 @@ import * as THREE from "three";
 
 // Khe tối tính sẵn cho từng mô hình, trên GPU lúc dựng: vẽ độ sâu của mô hình từ nhiều hướng quanh nó, mỗi hướng cộng dồn
 // "đỉnh này có nhìn thấy trời không" (nhân cos với pháp tuyến) vào một ảnh mà mỗi điểm ảnh là một đỉnh, rồi đọc lại thành aAO.
-// Không tốn gì lúc chơi.
+// Cùng ảnh độ sâu đó cho biết luôn chỗ này mỏng tới đâu: nhìn từ phía sau tới, ánh sáng phải đi xuyên bao nhiêu thịt mới ra tới đỉnh
+// (lit.ts dùng cho da quái, tinh thể, vải). Không tốn gì lúc chơi.
 
 const ROW = 1024;
+/** Quãng đường ánh sáng còn lại 1/e khi đi xuyên vật thể (đơn vị thế giới). */
+const FREE = 0.42;
+
+export interface Baked {
+  /** Khe tối: 1 là thoáng. */
+  ao: Float32Array;
+  /** Độ mỏng: 1 là ánh sáng xuyên qua gần hết. */
+  thin: Float32Array;
+}
 
 export class AOBaker {
   private readonly depthRT: THREE.WebGLRenderTarget;
@@ -27,7 +37,7 @@ export class AOBaker {
       fragmentShader: "varying float vD; void main() { gl_FragColor = vec4(1.0 - vD, 0.0, 0.0, 1.0); }",
     });
     this.accMat = new THREE.ShaderMaterial({
-      uniforms: { tD: { value: this.depthRT.texture }, uVP: { value: new THREE.Matrix4() }, uDir: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector2() }, uBias: { value: 0.01 }, uOff: { value: 0.01 } },
+      uniforms: { tD: { value: this.depthRT.texture }, uVP: { value: new THREE.Matrix4() }, uDir: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector2() }, uBias: { value: 0.01 }, uThick: { value: 1 }, uOff: { value: 0.01 } },
       vertexShader: /* glsl */ `
         uniform mat4 uVP; uniform vec2 uSize; uniform float uOff;
         varying vec3 vP, vN;
@@ -41,13 +51,13 @@ export class AOBaker {
           gl_PointSize = 1.0;
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D tD; uniform vec3 uDir; uniform float uBias;
+        uniform sampler2D tD; uniform vec3 uDir; uniform float uBias, uThick;
         varying vec3 vP, vN;
         void main() {
-          float w = max(0.0, dot(normalize(vN), uDir));
+          float nd = dot(normalize(vN), uDir), w = max(0.0, nd), b = max(0.0, -nd);
           float occ = 1.0 - texture2D(tD, vP.xy).r; // độ sâu gần nhất theo hướng này (1 = không có gì)
           float vis = vP.z <= occ + uBias ? 1.0 : 0.0;
-          gl_FragColor = vec4(w * vis, w, 0.0, 1.0);
+          gl_FragColor = vec4(w * vis, w, b * exp(-max(0.0, vP.z - occ) * uThick), b);
         }`,
       depthTest: false, depthWrite: false, transparent: true,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
@@ -64,9 +74,9 @@ export class AOBaker {
     }
   }
 
-  /** Tính aAO (0..1 mỗi đỉnh) cho hình đã có position, normal. */
-  bake(g: THREE.BufferGeometry): Float32Array {
-    const N = g.attributes.position!.count, out = new Float32Array(N).fill(1);
+  /** Tính khe tối và độ mỏng (0..1 mỗi đỉnh) cho hình đã có position, normal. */
+  bake(g: THREE.BufferGeometry): Baked {
+    const N = g.attributes.position!.count, ao = new Float32Array(N).fill(1), thin = new Float32Array(N), out = { ao, thin };
     if (!this.ok || N < 3) return out;
     g.computeBoundingSphere();
     const S = g.boundingSphere!, R = S.radius * 1.02, r = this.r, H = Math.ceil(N / ROW);
@@ -84,6 +94,7 @@ export class AOBaker {
     (u.uSize!.value as THREE.Vector2).set(ROW, H);
     u.uBias!.value = 0.006 + 0.004 / Math.max(0.2, R);
     u.uOff!.value = Math.min(0.03, R * 0.006 + 0.004);
+    u.uThick!.value = (2 * R) / FREE;
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(acc);
     r.clear();
@@ -108,8 +119,9 @@ export class AOBaker {
     gl.readPixels(0, 0, ROW, H, gl.RGBA, gl.FLOAT, buf);
     if (!buf.some((v) => v > 0)) return out; // máy không cho đọc ngược ảnh thực: bỏ khe tối, không làm sai màu
     for (let i = 0; i < N; i++) {
-      const w = buf[i * 4 + 1]!;
-      out[i] = w > 1e-4 ? Math.pow(buf[i * 4]! / w, 1.25) : 0.6;
+      const w = buf[i * 4 + 1]!, b = buf[i * 4 + 3]!;
+      ao[i] = w > 1e-4 ? Math.pow(buf[i * 4]! / w, 1.25) : 0.6;
+      thin[i] = b > 1e-4 ? buf[i * 4 + 2]! / b : 0;
     }
     r.setRenderTarget(old);
     r.autoClear = auto;
