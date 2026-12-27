@@ -62,6 +62,8 @@ self.addEventListener("fetch", (e) => {
 
 // base "./" để bản build chạy được trong WebView của Capacitor (đường dẫn tương đối).
 export default defineConfig({
+  // chỉ đưa địa chỉ máy chủ vào mã trang; mặc định Vite chép cả biến VITE_VERCEL_* (lời ghi commit, mã dự án) vào file công khai
+  envPrefix: "VITE_SUPABASE_",
   base: "./",
   plugins: [serviceWorker()],
   server: { host: true, port: 5173 },
